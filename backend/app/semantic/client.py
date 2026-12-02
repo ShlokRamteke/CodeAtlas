@@ -89,6 +89,13 @@ class SystemOneClient:
         )
         self._http_client = http_client
 
+    @classmethod
+    def for_indexing(cls) -> SystemOneClient:
+        """Return a SystemOneClient scoped by DECISION_MODEL_INDEXING_ENABLED."""
+        return cls(
+            enabled=settings.DECISION_MODEL_ENABLED and settings.DECISION_MODEL_INDEXING_ENABLED
+        )
+
     @staticmethod
     def _looks_like_cloudflare_url(url: str) -> bool:
         return "api.cloudflare.com" in url or "/ai/run/" in url

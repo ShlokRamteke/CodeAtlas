@@ -434,9 +434,10 @@ OpenRouter provides vendor-agnostic routing across Anthropic, OpenAI, Meta, and 
    - Evaluates input state against typed questions: `choice` (`criteria` dict), `noul` (boolean yes/no), and `score` (`criteria` ordered list).
    - Cloudflare Workers AI (`DECISION_MODEL_PROVIDER=cloudflare`) routes via `POST https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/cloudflare/{clef-flash|clef}`, unwraps the Workers AI `result` envelope, enforces Cloudflare's 64-question-per-request limit via automatic batch chunking, and authenticates with `Authorization: Bearer <CLOUDFLARE_AUTH_TOKEN>`.
    - Local/self-hosted Kev (`DECISION_MODEL_PROVIDER=kev`) runs via `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` and probes `GET /v1/models` (with `/health` fallback).
-2. Enforce strict calibrated probability thresholds ($P \ge 0.85$ or certainty $\max(P, 1 - P) \ge 0.85$) before accepting any decision into the canonical `ProjectContext`.
-3. Require deterministic rule-based fallbacks for every decision primitive whenever the server is offline, disabled, or confidence falls below the $0.85$ threshold.
-4. Implement `MockSystemOneClient` for fast, reproducible, offline unit tests without requiring a running model daemon in CI.
+2. Enforce strict calibrated probability thresholds ($P \ge 0.85$ or certainty $\max(P, 1 - P) \ge 0.85$) before accepting any decision into investigations or `ProjectContext`.
+3. Require deterministic rule-based fallbacks whenever the server is offline, disabled, unconfigured, or below the $0.85$ threshold.
+4. Scope Clef execution by ROI: keep `DECISION_MODEL_INDEXING_ENABLED=false` by default (bulk AST symbol/commit/doc indexing uses 0ms deterministic heuristics with 0 Neuron cost unless explicitly opted in), while keeping `DECISION_MODEL_ENABLED=true` active for high-ROI tasks such as **`InvestigationEngine.verify()` semantic claim groundedness entailment** (and future Phase 6–8 webhook triage, MCP filtering, and evaluation).
+5. Implement `MockSystemOneClient` for fast, reproducible, offline unit tests without requiring a running model daemon or network keys in CI.
 
 **Reason**
 

@@ -1179,3 +1179,66 @@ async def test_investigation_resolves_llm_file_for_openai_query(db_session: Asyn
     assert own_sig["overall_bus_factor"] >= 1
     assert len(own_sig["recommended_reviewers"]) >= 1
     assert own_sig["recommended_reviewers"][0]["author_name"] == "Shlok Dev"
+
+
+@pytest.mark.asyncio
+async def test_investigation_verify_clef_semantic_groundedness(
+    db_session: AsyncSession,
+):
+    """Verify Clef entailment check in verify() downgrades unsupported FACT claims despite valid IDs."""
+    from app.investigation.state import ClaimClassification, InvestigationClaim, InvestigationState
+    from app.semantic.client import MockSystemOneClient
+
+    mock_claims = [
+        InvestigationClaim(
+            id="claim-supported",
+            classification=ClaimClassification.FACT,
+            statement="AuthService calls validate_token before issuing a session.",
+            evidence_ids=["ev-1"],
+            confidence=0.95,
+        ),
+        InvestigationClaim(
+            id="claim-unsupported",
+            classification=ClaimClassification.FACT,
+            statement="AuthService deletes all user records on logout.",
+            evidence_ids=["ev-1"],
+            confidence=0.95,
+        ),
+    ]
+    mock_sys1 = MockSystemOneClient(confidence_threshold=0.85)
+    mock_sys1.set_noul_response("claim_0", 0.96)  # Supported
+    mock_sys1.set_noul_response(
+        "claim_1", 0.04
+    )  # Contradicted / unsupported (0.96 certainty False)
+
+    engine = InvestigationEngine(
+        llm_provider=MockLLMProvider(mock_claims=mock_claims),
+        system_one=mock_sys1,
+    )
+    state = InvestigationState(
+        investigation_id=uuid.uuid4(),
+        repository_id=uuid.uuid4(),
+        query="Modify AuthService",
+        claims=mock_claims,
+        gathered_evidence=[
+            {
+                "id": "ev-1",
+                "source_id": "app/auth/service.py",
+                "title": "Code: app/auth/service.py",
+                "snippet": "def login(): validate_token()",
+            }
+        ],
+    )
+
+    verified = await engine.verify(state)
+    assert verified[0].classification == ClaimClassification.FACT
+    assert verified[0].confidence == 0.95
+
+    assert verified[1].classification == ClaimClassification.INFERENCE
+    assert verified[1].confidence < 0.5
+    assert state.gathered_signals["claim_groundedness"]["flagged_unsupported"] == [
+        "claim-unsupported"
+    ]
+
+    brief = await engine.synthesize(state, db_session)
+    assert any("claim-unsupported" in u for u in brief.unknowns)

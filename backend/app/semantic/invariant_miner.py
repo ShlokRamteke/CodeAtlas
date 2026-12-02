@@ -124,7 +124,7 @@ class SemanticInvariantMiner:
     """Mines natural-language architectural invariants using System One and heuristics."""
 
     def __init__(self, client: Optional[SystemOneClient] = None) -> None:
-        self.client = client or SystemOneClient()
+        self.client = client or SystemOneClient.for_indexing()
 
     @staticmethod
     def _generate_title(statement: str) -> str:

@@ -470,20 +470,18 @@ podman compose up -d (or make up)
 
 ## 21. Semantic Indexing & System One Decision Pipeline (Phase 5)
 
-Enriches the deterministic repository index with fast, typed, non-autoregressive "System One" decision models — defaulting to **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B / `@cf/cloudflare/clef` 27B) with drop-in local **Kev** (`jaredpalmer/kev`) support via the shared System One contract.
+Provides fast, typed, non-autoregressive "System One" decision models — defaulting to **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B / `@cf/cloudflare/clef` 27B) with drop-in local **Kev** (`jaredpalmer/kev`) support via the shared System One contract.
 
 ```text
-Raw Codebase & Docs
-      ↓
-Tree-sitter AST & Git Indexer (Deterministic Baseline)
-      ↓
-SystemOneClient (Cloudflare Workers AI Clef or POST /v1/systemone)
-      ├── PH5-02: Symbol Architectural Role (controller, service, repository, entity)
-      ├── PH5-03: Semantic Invariant Mining (security, data_integrity, performance)
-      ├── PH5-04: Commit Intent & Bug-Fix Defect Mining (refines Kamei defect pressure)
-      └── PH5-05: C4 Container Boundary Classification (monorepo container roles)
-      ↓
-Enriched ProjectContext & C4 Architecture Models
+Investigation & Indexing Consumers
+      ├── InvestigationEngine.verify() (Default Active: DECISION_MODEL_ENABLED=true)
+      │     └── Batch Noul entailment: checks if cited evidence supports each FACT claim
+      ├── Future Phases 6–8 (PR webhook triage, MCP relevance filtering, groundedness eval)
+      └── Repository Indexing (Opt-in: DECISION_MODEL_INDEXING_ENABLED=false by default)
+            ├── PH5-02: Symbol Architectural Role (defaults to 0ms AST/path heuristics)
+            ├── PH5-03: Semantic Invariant Mining (defaults to RFC 2119 doc heuristics)
+            ├── PH5-04: Commit Intent & Defect Mining (defaults to commit message heuristics)
+            └── PH5-05: C4 Container Boundary Classification (deterministic manifest heuristics)
 ```
 
 ### Protocol Primitives
@@ -492,12 +490,11 @@ Enriched ProjectContext & C4 Architecture Models
 3. **score**: Ordered numeric rating against a `criteria` scale returning expected score, `legend` map, and confidence score.
 
 ### Calibration & Deterministic Fallback
-- **Strict Gating**: Classifications require calibrated confidence $\ge 0.85$ to be accepted into the canonical `ProjectContext`.
-- **Graceful Fallback**: If credentials are missing, the endpoint is unavailable/offline, or confidence is $< 0.85$, the engine falls back immediately to deterministic rule heuristics without failing ingestion.
+- **Strict Gating**: Decisions require calibrated confidence $\ge 0.85$ to be accepted.
+- **Graceful Fallback**: If credentials are missing, the endpoint is unavailable/offline, or confidence is $< 0.85$, the engine falls back immediately to deterministic rules without failing investigations or ingestion.
+- **High-ROI Routing**: Bulk repository indexing defaults to `DECISION_MODEL_INDEXING_ENABLED=false` (0ms heuristics, 0 Neurons) while keeping `DECISION_MODEL_ENABLED=true` active for `InvestigationEngine.verify()` semantic claim groundedness checking.
 
 ### Hosted & Local Serving (Cloudflare Clef & Kev)
 - **Cloudflare Workers AI (Default)**: `DECISION_MODEL_PROVIDER=cloudflare` targets `https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/cloudflare/{clef-flash|clef}` with `CLOUDFLARE_AUTH_TOKEN` Bearer auth, unwraps the Workers AI `result` envelope, and automatically chunks batches to Cloudflare's 64-question limit.
 - **Local Serving Fallback (Kev)**: Set `DECISION_MODEL_PROVIDER=kev` and `DECISION_MODEL_URL=http://localhost:8009` (or `http://host.docker.internal:8009` from containers) to run `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` locally.
-- **Health & Models**: Probes Cloudflare's `/ai/models/search?search=clef` (or `/v1/models` with `/health` fallback for local servers) and configures `DECISION_MODEL_NAME`, `DECISION_MODEL_ENABLED`, and `DECISION_MODEL_TIMEOUT`.
-- **Batch Throughput**: Heterogeneous batch evaluations (`evaluate_batch`) execute in single prefill forward passes (or 64-question slices on Cloudflare), amortizing latency across questions per state.
-- **Enriched Metadata Quality**: Enriches AST symbols with verified `ArchitecturalRole`, mines unformatted doc invariants into `DesignConstraint`, refines Kamei defect pressure through semantic defect tags, and dynamically assigns C4 container roles across monorepo layouts.
+- **Health & Models**: Probes Cloudflare's `/ai/models/search?search=clef` (or `/v1/models` with `/health` fallback for local servers) and configures `DECISION_MODEL_NAME`, `DECISION_MODEL_ENABLED`, `DECISION_MODEL_INDEXING_ENABLED`, and `DECISION_MODEL_TIMEOUT`.

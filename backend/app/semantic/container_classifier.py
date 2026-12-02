@@ -53,7 +53,7 @@ class ContainerClassifier:
     """Classifies container boundaries and deployable unit roles using System One with heuristic fallback."""
 
     def __init__(self, client: Optional[SystemOneClient] = None) -> None:
-        self.client = client or SystemOneClient()
+        self.client = client or SystemOneClient.for_indexing()
 
     @staticmethod
     def heuristic_classify(

@@ -566,3 +566,15 @@ async def test_cloudflare_clef_missing_credentials_and_error_envelope():
         assert err_res.value == "b"
         assert err_res.source == "fallback"
         assert "RuntimeError" in err_res.fallback_reason
+
+
+def test_systemone_for_indexing_respects_indexing_flag(monkeypatch):
+    """Verify SystemOneClient.for_indexing() stays disabled unless explicitly opted in."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "DECISION_MODEL_ENABLED", True)
+    monkeypatch.setattr(settings, "DECISION_MODEL_INDEXING_ENABLED", False)
+    assert SystemOneClient.for_indexing().enabled is False
+
+    monkeypatch.setattr(settings, "DECISION_MODEL_INDEXING_ENABLED", True)
+    assert SystemOneClient.for_indexing().enabled is True

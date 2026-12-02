@@ -270,10 +270,12 @@ developer understand a proposed change before implementation.
     - Intent Presets: 1-click query framing chips ("Refactor API", "Schema Migration", "Bug Fix", "Add Endpoint", "Security Patch").
     - Pre-flight Impact Scorecard: Instant blast radius, guarding tests count, change risk tier, and PR collision warning banner, plus "Copy Impact Summary" action.
   - 100% automated test pass rate across 221 pytest tests (4 new unit/integration tests in `test_investigation_entry_flow.py`), ruff format/lint clean, and clean contracts and Next.js frontend production builds.
-- **System One Runtime Upgrade — Cloudflare Clef & Kev (`feat/cloudflare-clef-systemone`)**:
+- **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
+  - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
+  - Wired Cloudflare Clef into `InvestigationEngine.verify()` (`backend/app/investigation/planner.py`) to perform batch semantic entailment verification over cited evidence, downgrading unsupported `FACT` claims to `INFERENCE` and surfacing groundedness warnings in `unknowns`.
   - Added `DECISION_MODEL_PROVIDER` (`cloudflare`), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AUTH_TOKEN`, `DECISION_MODEL_NAME` (`clef-flash`), `DECISION_MODEL_API_KEY`, `DECISION_MODEL_URL` (`https://api.cloudflare.com/client/v4`), and `DECISION_MODEL_TIMEOUT` (`10.0`) in `app.core.config`, `.env.example`, `compose.yaml`, and `podman-compose.yml`.
-  - Updated `DECISIONS.md` (ADR-019) and `ARCHITECTURE.md` (Section 21), added Cloudflare Clef unit/integration tests in `backend/tests/test_systemone_client.py`, and verified 224/224 pytest tests and ruff lint/format clean.
+  - Updated `DECISIONS.md` (ADR-019) and `ARCHITECTURE.md` (Section 21), and added Cloudflare Clef + `verify()` entailment tests in `test_systemone_client.py` and `test_investigation_engine.py`.
 
 ## Remaining
 

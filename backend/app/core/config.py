@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     CLOUDFLARE_ACCOUNT_ID: str | None = None
     CLOUDFLARE_AUTH_TOKEN: str | None = None
     DECISION_MODEL_ENABLED: bool = True
+    DECISION_MODEL_INDEXING_ENABLED: bool = False
     DECISION_MODEL_TIMEOUT: float = 10.0
     DECISION_CONFIDENCE_THRESHOLD: float = 0.85
 
