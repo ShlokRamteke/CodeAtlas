@@ -35,10 +35,15 @@ class Settings(BaseSettings):
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_TIMEOUT: float = 90.0
 
-    # Semantic Decision Models (System One / Laya)
-    DECISION_MODEL_URL: str = "http://localhost:8081"
+    # Semantic Decision Models (System One: Cloudflare Workers AI Clef / Kev)
+    DECISION_MODEL_PROVIDER: str = "cloudflare"
+    DECISION_MODEL_URL: str = "https://api.cloudflare.com/client/v4"
+    DECISION_MODEL_NAME: str = "clef-flash"
+    DECISION_MODEL_API_KEY: str | None = None
+    CLOUDFLARE_ACCOUNT_ID: str | None = None
+    CLOUDFLARE_AUTH_TOKEN: str | None = None
     DECISION_MODEL_ENABLED: bool = True
-    DECISION_MODEL_TIMEOUT: float = 2.0
+    DECISION_MODEL_TIMEOUT: float = 10.0
     DECISION_CONFIDENCE_THRESHOLD: float = 0.85
 
     # CORS

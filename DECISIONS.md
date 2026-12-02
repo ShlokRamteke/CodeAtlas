@@ -422,17 +422,18 @@ OpenRouter provides vendor-agnostic routing across Anthropic, OpenAI, Meta, and 
 
 ---
 
-## ADR-019 — System One Non-Autoregressive Decision Models & `/v1/systemone` Protocol Adapter
+## ADR-019 — System One Non-Autoregressive Decision Models (Cloudflare Clef / Kev) & `/v1/systemone` Protocol Adapter
 
-**Status:** Accepted
+**Status:** Accepted (Updated for Cloudflare Clef & Kev)
 
-**Date:** 2026-10-06
+**Date:** 2026-10-06 (Updated 2026-11-30)
 
 **Decision**
 
-1. Adopt the open `/v1/systemone` decision model protocol for Phase 5 semantic indexing:
-   - Evaluates input state against typed questions: `choice` (categorical), `noul` (boolean yes/no), and `score` (ordered numeric).
-   - Non-autoregressive forward evaluation running on local CPU (Laya / ModernBERT) with sub-40ms latency and zero per-token cloud costs.
+1. Adopt the open System One decision model protocol with **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) as the primary hosted runtime and **Kev (`jaredpalmer/kev`, Apache 2.0)** as the local/self-hosted drop-in alternative:
+   - Evaluates input state against typed questions: `choice` (`criteria` dict), `noul` (boolean yes/no), and `score` (`criteria` ordered list).
+   - Cloudflare Workers AI (`DECISION_MODEL_PROVIDER=cloudflare`) routes via `POST https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/cloudflare/{clef-flash|clef}`, unwraps the Workers AI `result` envelope, enforces Cloudflare's 64-question-per-request limit via automatic batch chunking, and authenticates with `Authorization: Bearer <CLOUDFLARE_AUTH_TOKEN>`.
+   - Local/self-hosted Kev (`DECISION_MODEL_PROVIDER=kev`) runs via `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` and probes `GET /v1/models` (with `/health` fallback).
 2. Enforce strict calibrated probability thresholds ($P \ge 0.85$ or certainty $\max(P, 1 - P) \ge 0.85$) before accepting any decision into the canonical `ProjectContext`.
 3. Require deterministic rule-based fallbacks for every decision primitive whenever the server is offline, disabled, or confidence falls below the $0.85$ threshold.
 4. Implement `MockSystemOneClient` for fast, reproducible, offline unit tests without requiring a running model daemon in CI.

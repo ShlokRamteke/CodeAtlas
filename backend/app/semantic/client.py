@@ -30,8 +30,11 @@ from app.semantic.systemone import (
 logger = logging.getLogger(__name__)
 
 
+CLOUDFLARE_MAX_QUESTIONS = 64
+
+
 class SystemOneClient:
-    """Async client for /v1/systemone decision models with calibrated fallback."""
+    """Async client for System One decision models (Cloudflare Clef & Kev) with fallback."""
 
     def __init__(
         self,
@@ -39,7 +42,10 @@ class SystemOneClient:
         timeout: float | None = None,
         enabled: bool | None = None,
         confidence_threshold: float | None = None,
-        model: str = "laya-latest",
+        model: str | None = None,
+        api_key: str | None = None,
+        provider: str | None = None,
+        account_id: str | None = None,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self.base_url = (base_url or settings.DECISION_MODEL_URL).rstrip("/")
@@ -50,8 +56,80 @@ class SystemOneClient:
             if confidence_threshold is not None
             else settings.DECISION_CONFIDENCE_THRESHOLD
         )
-        self.model = model
+        if provider is not None:
+            self.provider = provider.lower()
+        elif base_url is not None and not self._looks_like_cloudflare_url(self.base_url):
+            # Explicit non-Cloudflare URL (e.g. local Kev server or test mock) uses /v1/systemone
+            self.provider = "systemone"
+        else:
+            self.provider = settings.DECISION_MODEL_PROVIDER.lower()
+
+        if model is not None:
+            self.model = model
+        elif self.provider == "cloudflare":
+            self.model = settings.DECISION_MODEL_NAME
+        elif settings.DECISION_MODEL_NAME in (
+            "clef",
+            "clef-flash",
+            "@cf/cloudflare/clef",
+            "@cf/cloudflare/clef-flash",
+        ):
+            self.model = "kev-latest"
+        else:
+            self.model = settings.DECISION_MODEL_NAME
+
+        self.account_id = account_id if account_id is not None else settings.CLOUDFLARE_ACCOUNT_ID
+        self.api_key = (
+            api_key
+            if api_key is not None
+            else (
+                settings.DECISION_MODEL_API_KEY
+                or (settings.CLOUDFLARE_AUTH_TOKEN if self.provider == "cloudflare" else None)
+            )
+        )
         self._http_client = http_client
+
+    @staticmethod
+    def _looks_like_cloudflare_url(url: str) -> bool:
+        return "api.cloudflare.com" in url or "/ai/run/" in url
+
+    def _is_cloudflare(self) -> bool:
+        return self.provider == "cloudflare" or self._looks_like_cloudflare_url(self.base_url)
+
+    @staticmethod
+    def _cloudflare_model_slug(model: str) -> str:
+        slug = model.strip()
+        if slug.startswith("@cf/cloudflare/"):
+            slug = slug.removeprefix("@cf/cloudflare/")
+        if slug in ("clef", "clef-flash"):
+            return slug
+        return "clef-flash"
+
+    def _unavailable_reason(self) -> str | None:
+        if not self.enabled:
+            return "client_disabled"
+        if (
+            self._is_cloudflare()
+            and "/ai/run/" not in self.base_url
+            and (not self.account_id or not self.api_key)
+        ):
+            return "cloudflare_credentials_missing"
+        return None
+
+    def _endpoint_url(self, model: str | None = None) -> str:
+        if not self._is_cloudflare():
+            return f"{self.base_url}/v1/systemone"
+        if "/ai/run/" in self.base_url:
+            return self.base_url
+        if not self.account_id:
+            raise ValueError("CLOUDFLARE_ACCOUNT_ID is required for Cloudflare Workers AI Clef")
+        slug = self._cloudflare_model_slug(model or self.model)
+        return f"{self.base_url}/accounts/{self.account_id}/ai/run/@cf/cloudflare/{slug}"
+
+    def _headers(self) -> dict[str, str]:
+        if self.api_key:
+            return {"Authorization": f"Bearer {self.api_key}"}
+        return {}
 
     async def _get_client(self) -> httpx.AsyncClient:
         if self._http_client is not None:
@@ -59,29 +137,52 @@ class SystemOneClient:
         return httpx.AsyncClient(timeout=self.timeout)
 
     async def ask(self, request: SystemOneRequest) -> SystemOneResponse:
-        """Issue raw wire request to POST /v1/systemone."""
-        endpoint = f"{self.base_url}/v1/systemone"
-        payload = request.model_dump()
+        """Issue wire request to Cloudflare Workers AI Clef or POST /v1/systemone."""
+        is_cf = self._is_cloudflare()
+        model_override = self._cloudflare_model_slug(request.model) if is_cf else None
+        endpoint = self._endpoint_url(request.model)
+        payload = request.to_wire_payload(model_override=model_override)
 
         client = await self._get_client()
         should_close = self._http_client is None
         try:
-            response = await client.post(endpoint, json=payload)
+            response = await client.post(endpoint, json=payload, headers=self._headers())
             response.raise_for_status()
-            return SystemOneResponse.model_validate(response.json())
+            body = response.json()
+            if isinstance(body, dict) and "result" in body and "answers" not in body:
+                if body.get("success") is False:
+                    raise RuntimeError(f"Cloudflare Workers AI error: {body.get('errors')}")
+                body = body["result"]
+            return SystemOneResponse.model_validate(body)
         finally:
             if should_close:
                 await client.aclose()
 
     async def check_health(self) -> bool:
-        """Check if System One decision model server is reachable and healthy."""
-        if not self.enabled:
+        """Check if Cloudflare Workers AI Clef or System One server is reachable."""
+        if self._unavailable_reason() is not None:
             return False
         client = await self._get_client()
         should_close = self._http_client is None
+        headers = self._headers()
         try:
-            response = await client.get(f"{self.base_url}/health")
-            return response.status_code == 200
+            if self._is_cloudflare():
+                if not self.account_id:
+                    return False
+                response = await client.get(
+                    f"{self.base_url}/accounts/{self.account_id}/ai/models/search",
+                    params={"search": "clef"},
+                    headers=headers,
+                )
+                return response.status_code == 200
+            # Kev exposes GET /v1/models; fall back to GET /health for legacy servers
+            response = await client.get(f"{self.base_url}/v1/models", headers=headers)
+            if response.status_code == 200:
+                return True
+            if response.status_code == 404:
+                fallback = await client.get(f"{self.base_url}/health", headers=headers)
+                return fallback.status_code == 200
+            return False
         except Exception:
             return False
         finally:
@@ -99,13 +200,13 @@ class SystemOneClient:
         """Evaluate a boolean yes/no question with calibrated certainty gating."""
         target_threshold = threshold if threshold is not None else self.confidence_threshold
 
-        if not self.enabled:
+        if reason := self._unavailable_reason():
             return DecisionResult(
                 accepted=False,
                 value=fallback,
                 confidence=0.0,
                 source="fallback",
-                fallback_reason="client_disabled",
+                fallback_reason=reason,
             )
 
         question = NoulQuestion(instructions=instructions)
@@ -167,13 +268,13 @@ class SystemOneClient:
         """Evaluate categorical choice with calibrated confidence gating."""
         target_threshold = threshold if threshold is not None else self.confidence_threshold
 
-        if not self.enabled:
+        if reason := self._unavailable_reason():
             return DecisionResult(
                 accepted=False,
                 value=fallback,
                 confidence=0.0,
                 source="fallback",
-                fallback_reason="client_disabled",
+                fallback_reason=reason,
             )
 
         question = ChoiceQuestion(instructions=instructions, options=options)
@@ -244,13 +345,13 @@ class SystemOneClient:
         """Evaluate continuous/ordinal score rating with confidence gating."""
         target_threshold = threshold if threshold is not None else self.confidence_threshold
 
-        if not self.enabled:
+        if reason := self._unavailable_reason():
             return DecisionResult(
                 accepted=False,
                 value=fallback,
                 confidence=0.0,
                 source="fallback",
-                fallback_reason="client_disabled",
+                fallback_reason=reason,
             )
 
         question = ScoreQuestion(instructions=instructions, legend=legend)
@@ -310,123 +411,130 @@ class SystemOneClient:
         target_threshold = threshold if threshold is not None else self.confidence_threshold
         results: dict[str, DecisionResult[Any]] = {}
 
-        if not self.enabled:
+        if reason := self._unavailable_reason():
             for q_id, fb in fallbacks.items():
                 results[q_id] = DecisionResult(
                     accepted=False,
                     value=fb,
                     confidence=0.0,
                     source="fallback",
-                    fallback_reason="client_disabled",
+                    fallback_reason=reason,
                 )
             return results
 
-        request = SystemOneRequest(
-            model=self.model,
-            state=state,
-            questions=questions,
-        )
+        if not questions:
+            return results
 
-        try:
-            response = await self.ask(request)
-            for q_id, q_spec in questions.items():
-                fb = fallbacks.get(q_id)
-                ans = response.answers.get(q_id)
+        items = list(questions.items())
+        chunk_size = CLOUDFLARE_MAX_QUESTIONS if self._is_cloudflare() else len(items)
 
-                if ans is None:
+        for start in range(0, len(items), chunk_size):
+            chunk_questions = dict(items[start : start + chunk_size])
+            request = SystemOneRequest(
+                model=self.model,
+                state=state,
+                questions=chunk_questions,
+            )
+
+            try:
+                response = await self.ask(request)
+                for q_id, q_spec in chunk_questions.items():
+                    fb = fallbacks.get(q_id)
+                    ans = response.answers.get(q_id)
+
+                    if ans is None:
+                        results[q_id] = DecisionResult(
+                            accepted=False,
+                            value=fb,
+                            confidence=0.0,
+                            source="fallback",
+                            fallback_reason="question_id_not_in_response",
+                        )
+                    elif isinstance(ans, NoulAnswer):
+                        cert = ans.certainty
+                        if cert >= target_threshold:
+                            results[q_id] = DecisionResult(
+                                accepted=True,
+                                value=ans.boolean_value,
+                                confidence=cert,
+                                source="model",
+                                raw_answer=ans,
+                            )
+                        else:
+                            results[q_id] = DecisionResult(
+                                accepted=False,
+                                value=fb,
+                                confidence=cert,
+                                source="fallback",
+                                raw_answer=ans,
+                                fallback_reason=f"confidence_{cert:.3f}_below_threshold_{target_threshold:.3f}",
+                            )
+                    elif isinstance(ans, ChoiceAnswer):
+                        options = q_spec.option_keys() if isinstance(q_spec, ChoiceQuestion) else []
+                        if options and ans.choice not in options:
+                            results[q_id] = DecisionResult(
+                                accepted=False,
+                                value=fb,
+                                confidence=ans.confidence,
+                                source="fallback",
+                                raw_answer=ans,
+                                fallback_reason=f"choice_{ans.choice}_not_in_options",
+                            )
+                        elif ans.confidence >= target_threshold:
+                            results[q_id] = DecisionResult(
+                                accepted=True,
+                                value=ans.choice,
+                                confidence=ans.confidence,
+                                source="model",
+                                raw_answer=ans,
+                            )
+                        else:
+                            results[q_id] = DecisionResult(
+                                accepted=False,
+                                value=fb,
+                                confidence=ans.confidence,
+                                source="fallback",
+                                raw_answer=ans,
+                                fallback_reason=f"confidence_{ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
+                            )
+                    elif isinstance(ans, ScoreAnswer):
+                        if ans.confidence >= target_threshold:
+                            results[q_id] = DecisionResult(
+                                accepted=True,
+                                value=ans.score,
+                                confidence=ans.confidence,
+                                source="model",
+                                raw_answer=ans,
+                            )
+                        else:
+                            results[q_id] = DecisionResult(
+                                accepted=False,
+                                value=fb,
+                                confidence=ans.confidence,
+                                source="fallback",
+                                raw_answer=ans,
+                                fallback_reason=f"confidence_{ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
+                            )
+                    else:
+                        results[q_id] = DecisionResult(
+                            accepted=False,
+                            value=fb,
+                            confidence=0.0,
+                            source="fallback",
+                            raw_answer=ans,
+                            fallback_reason="unsupported_answer_type",
+                        )
+            except Exception as exc:
+                logger.warning("SystemOne batch evaluation failed, falling back: %s", exc)
+                for q_id in chunk_questions:
                     results[q_id] = DecisionResult(
                         accepted=False,
-                        value=fb,
+                        value=fallbacks.get(q_id),
                         confidence=0.0,
                         source="fallback",
-                        fallback_reason="question_id_not_in_response",
+                        fallback_reason=f"error_{type(exc).__name__}: {exc}",
                     )
-                elif isinstance(ans, NoulAnswer):
-                    cert = ans.certainty
-                    if cert >= target_threshold:
-                        results[q_id] = DecisionResult(
-                            accepted=True,
-                            value=ans.boolean_value,
-                            confidence=cert,
-                            source="model",
-                            raw_answer=ans,
-                        )
-                    else:
-                        results[q_id] = DecisionResult(
-                            accepted=False,
-                            value=fb,
-                            confidence=cert,
-                            source="fallback",
-                            raw_answer=ans,
-                            fallback_reason=f"confidence_{cert:.3f}_below_threshold_{target_threshold:.3f}",
-                        )
-                elif isinstance(ans, ChoiceAnswer):
-                    options = getattr(q_spec, "options", [])
-                    if options and ans.choice not in options:
-                        results[q_id] = DecisionResult(
-                            accepted=False,
-                            value=fb,
-                            confidence=ans.confidence,
-                            source="fallback",
-                            raw_answer=ans,
-                            fallback_reason=f"choice_{ans.choice}_not_in_options",
-                        )
-                    elif ans.confidence >= target_threshold:
-                        results[q_id] = DecisionResult(
-                            accepted=True,
-                            value=ans.choice,
-                            confidence=ans.confidence,
-                            source="model",
-                            raw_answer=ans,
-                        )
-                    else:
-                        results[q_id] = DecisionResult(
-                            accepted=False,
-                            value=fb,
-                            confidence=ans.confidence,
-                            source="fallback",
-                            raw_answer=ans,
-                            fallback_reason=f"confidence_{ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
-                        )
-                elif isinstance(ans, ScoreAnswer):
-                    if ans.confidence >= target_threshold:
-                        results[q_id] = DecisionResult(
-                            accepted=True,
-                            value=ans.score,
-                            confidence=ans.confidence,
-                            source="model",
-                            raw_answer=ans,
-                        )
-                    else:
-                        results[q_id] = DecisionResult(
-                            accepted=False,
-                            value=fb,
-                            confidence=ans.confidence,
-                            source="fallback",
-                            raw_answer=ans,
-                            fallback_reason=f"confidence_{ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
-                        )
-                else:
-                    results[q_id] = DecisionResult(
-                        accepted=False,
-                        value=fb,
-                        confidence=0.0,
-                        source="fallback",
-                        raw_answer=ans,
-                        fallback_reason="unsupported_answer_type",
-                    )
-            return results
-        except Exception as exc:
-            logger.warning("SystemOne batch evaluation failed, falling back: %s", exc)
-            for q_id, fb in fallbacks.items():
-                results[q_id] = DecisionResult(
-                    accepted=False,
-                    value=fb,
-                    confidence=0.0,
-                    source="fallback",
-                    fallback_reason=f"error_{type(exc).__name__}: {exc}",
-                )
-            return results
+        return results
 
 
 class MockSystemOneClient(SystemOneClient):

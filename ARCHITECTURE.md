@@ -470,14 +470,14 @@ podman compose up -d (or make up)
 
 ## 21. Semantic Indexing & System One Decision Pipeline (Phase 5)
 
-Enriches the deterministic repository index with fast, typed, non-autoregressive "System One" decision models (Laya / ModernBERT / `/v1/systemone` protocol) running locally on CPU at sub-40ms latency and zero per-token cloud costs.
+Enriches the deterministic repository index with fast, typed, non-autoregressive "System One" decision models — defaulting to **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B / `@cf/cloudflare/clef` 27B) with drop-in local **Kev** (`jaredpalmer/kev`) support via the shared System One contract.
 
 ```text
 Raw Codebase & Docs
       ↓
 Tree-sitter AST & Git Indexer (Deterministic Baseline)
       ↓
-SystemOneClient (POST /v1/systemone on local CPU / 40ms)
+SystemOneClient (Cloudflare Workers AI Clef or POST /v1/systemone)
       ├── PH5-02: Symbol Architectural Role (controller, service, repository, entity)
       ├── PH5-03: Semantic Invariant Mining (security, data_integrity, performance)
       ├── PH5-04: Commit Intent & Bug-Fix Defect Mining (refines Kamei defect pressure)
@@ -487,16 +487,17 @@ Enriched ProjectContext & C4 Architecture Models
 ```
 
 ### Protocol Primitives
-1. **choice**: Categorical classification over discrete options with probability distribution and confidence score.
+1. **choice**: Categorical classification over `criteria` options with probability distribution and confidence score.
 2. **noul**: Boolean yes/no question returning calibrated probability $P \in [0, 1]$. Certainty is measured as $\max(P, 1 - P)$.
-3. **score**: Ordered numeric rating against a defined legend with confidence score.
+3. **score**: Ordered numeric rating against a `criteria` scale returning expected score, `legend` map, and confidence score.
 
 ### Calibration & Deterministic Fallback
 - **Strict Gating**: Classifications require calibrated confidence $\ge 0.85$ to be accepted into the canonical `ProjectContext`.
-- **Graceful Fallback**: If the decision engine is unavailable, offline, or confidence is $< 0.85$, the engine falls back immediately to deterministic rule heuristics without failing ingestion.
+- **Graceful Fallback**: If credentials are missing, the endpoint is unavailable/offline, or confidence is $< 0.85$, the engine falls back immediately to deterministic rule heuristics without failing ingestion.
 
-### Containerized Serving & Performance Guarantees (PH5-06)
-- **Local Container Serving**: Packaged as a dedicated `laya` service (`ghcr.io/nandakishorm/laya-serve:latest` on port 8081) in `compose.yaml` and `podman-compose.yml`. Configured via `DECISION_MODEL_URL` and `DECISION_MODEL_ENABLED`.
-- **Latency SLA**: Sub-40ms execution on local CPU for single decision primitives (`choice`, `noul`, `score`) with health monitoring (`/health`).
-- **Batch Throughput**: Heterogeneous batch evaluations (`evaluate_batch`) execute in single forward passes, amortizing to sub-millisecond per-question latency (>1,000 decisions/second).
+### Hosted & Local Serving (Cloudflare Clef & Kev)
+- **Cloudflare Workers AI (Default)**: `DECISION_MODEL_PROVIDER=cloudflare` targets `https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/cloudflare/{clef-flash|clef}` with `CLOUDFLARE_AUTH_TOKEN` Bearer auth, unwraps the Workers AI `result` envelope, and automatically chunks batches to Cloudflare's 64-question limit.
+- **Local Serving Fallback (Kev)**: Set `DECISION_MODEL_PROVIDER=kev` and `DECISION_MODEL_URL=http://localhost:8009` (or `http://host.docker.internal:8009` from containers) to run `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` locally.
+- **Health & Models**: Probes Cloudflare's `/ai/models/search?search=clef` (or `/v1/models` with `/health` fallback for local servers) and configures `DECISION_MODEL_NAME`, `DECISION_MODEL_ENABLED`, and `DECISION_MODEL_TIMEOUT`.
+- **Batch Throughput**: Heterogeneous batch evaluations (`evaluate_batch`) execute in single prefill forward passes (or 64-question slices on Cloudflare), amortizing latency across questions per state.
 - **Enriched Metadata Quality**: Enriches AST symbols with verified `ArchitecturalRole`, mines unformatted doc invariants into `DesignConstraint`, refines Kamei defect pressure through semantic defect tags, and dynamically assigns C4 container roles across monorepo layouts.
