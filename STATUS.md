@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-04 Complete &mdash; Change-Investigation Entry Flow & Multi-Target Selector
+PH6-05 Complete &mdash; Pre-Change Investigation Brief Interactive UI
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-04 Complete / Ready for PH6-05
+IN PROGRESS &mdash; Phase 6 Task PH6-05 Complete / Ready for PH6-06
 
 
 
@@ -270,6 +270,14 @@ developer understand a proposed change before implementation.
     - Intent Presets: 1-click query framing chips ("Refactor API", "Schema Migration", "Bug Fix", "Add Endpoint", "Security Patch").
     - Pre-flight Impact Scorecard: Instant blast radius, guarding tests count, change risk tier, and PR collision warning banner, plus "Copy Impact Summary" action.
   - 100% automated test pass rate across 221 pytest tests (4 new unit/integration tests in `test_investigation_entry_flow.py`), ruff format/lint clean, and clean contracts and Next.js frontend production builds.
+- **Phase 6 — Task PH6-05 (Pre-Change Investigation Brief Interactive UI)**:
+  - Executive decision header: 4 high-signal summary tiles (Blast Radius size, Quantitative Risk Tier, Invariants at Risk, Guarding Tests Count) derived from `selectedInv.evidence` metadata with `projection.contentJson` fallback, tolerant of both camelCase and snake_case payloads.
+  - Progressive disclosure layout: primary scannable blueprint (recommended checks, affected callers, reach-ranked test priorities, invariant warnings, code-change cards, PR collisions) with secondary expandable drawers for Kamei mathematical breakdown ($LA, LD, NF, ND, NS, H(P)$, defect pressure), Shannon churn entropy, modular PR split decomposition, and the full evidence catalog.
+  - Ownership & reviewer cards with maintainer role badges, recency/decay rationale, `mailto:` contact links, copy-email actions, and a collapsible File Authorship drawer.
+  - Accessible 3-way projection switcher (`role="tablist"`, arrow-key navigation): Visual Analysis, rendered/raw Human Markdown GFM, and Dense Agent JSON, with 1-click token budget presets (Uncapped, 4k, 2k, 1k, 500), live token telemetry, copy and download export controls, and `Esc`-dismissing omission-reference modal.
+  - Backend alignment: `InvestigationEngine` now always persists a full `blast-radius-analysis` evidence record when target files exist (including target-only changes with no callers); `_reconstruct_brief_data()` widened to restore `guarding-tests`, `blast-radius-analysis`, `synthesized-invariants`, and co-change evidence, deduplicates constraints, and synthesizes non-empty `recommended_checks` from blast radius, untested changes, overlaps, ownership, and invariants.
+  - Added `backend/tests/test_brief_ui_projection.py` covering blast-radius/guarding-test signal reconstruction into the projection and target-only blast-radius persistence.
+  - 100% automated test pass rate across the full backend pytest suite, ruff format/lint clean, and clean contracts/Next.js frontend production builds.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -280,7 +288,7 @@ developer understand a proposed change before implementation.
 ## Remaining
 
 - **Phase 6**: SaaS Experience & Core:
-  - *Part A (SaaS Experience & Investigation UI)*: PH6-05 (Brief UI Polish), PH6-06 (Evidence Deep Links & Source Inspector), PH6-07 (Unknowns, Risk & Confidence).
+  - *Part A (SaaS Experience & Investigation UI)*: PH6-06 (Evidence Deep Links & Source Inspector), PH6-07 (Unknowns, Risk & Confidence).
   - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 (GitHub App), PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging).
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
@@ -291,7 +299,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-05 (Pre-Change Investigation Brief Interactive UI Polish).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-06 (Evidence Navigation, Deep Links & Source Inspector).
 
 ## Session Rule
 
@@ -308,7 +316,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-10-22
+2026-12-02
 
 
 

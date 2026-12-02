@@ -93,12 +93,12 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 
 
 #### PH6-05: Pre-Change Investigation Brief Interactive UI
-- [ ] Executive decision header: 4 high-signal summary tiles (Blast Radius size, Quantitative Risk Tier, Invariants at Risk, Guarding Tests Count).
-- [ ] Progressive disclosure layout:
+- [x] Executive decision header: 4 high-signal summary tiles (Blast Radius size, Quantitative Risk Tier, Invariants at Risk, Guarding Tests Count).
+- [x] Progressive disclosure layout:
   - **Primary**: Scannable blueprint (action items, affected callers, test priorities, invariant warnings).
   - **Secondary (Expandable Drawers)**: Kamei mathematical breakdown ($LA, LD, NF, ND, NS, H(P)$), Shannon churn entropy, and Modular PR split decomposition.
-- [ ] Ownership & reviewer cards with maintainer role badges and contact metadata.
-- [ ] Accessible 3-way projection switcher (Visual Analysis, Human Markdown GFM, Dense Agent JSON) with 1-click token budget presets (Uncapped, 4k, 2k, 1k, 500) and copy controls.
+- [x] Ownership & reviewer cards with maintainer role badges and contact metadata.
+- [x] Accessible 3-way projection switcher (Visual Analysis, Human Markdown GFM, Dense Agent JSON) with 1-click token budget presets (Uncapped, 4k, 2k, 1k, 500) and copy controls.
 
 #### PH6-06: Evidence Navigation, Deep Links & Source Inspector
 - [ ] Accessible source inspector modal: syntax-highlighted code with line numbers, breadcrumbs, and `Esc` keyboard dismiss.
@@ -152,7 +152,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-03**: Evolution timeline supports repository-wide and component-scoped views with monthly velocity and net churn.
 - [x] **PH6-04**: Developers can select investigation targets via accessible autocomplete dropdown, component picker, or open PRs without raw manual typing.
 
-- [ ] **PH6-05**: Pre-Change Investigation Brief interactive UI presents actionable conclusions first (blast radius, risk tier, guarding tests, broken invariants) with deep statistical math (Kamei metrics, Shannon entropy, split decomposition) accessible via progressive disclosure drawers.
+- [x] **PH6-05**: Pre-Change Investigation Brief interactive UI presents actionable conclusions first (blast radius, risk tier, guarding tests, broken invariants) with deep statistical math (Kamei metrics, Shannon entropy, split decomposition) accessible via progressive disclosure drawers.
 - [ ] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
 - [ ] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
 - [ ] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
