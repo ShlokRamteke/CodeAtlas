@@ -91,7 +91,7 @@ class CommitIntentClassifier:
     """Classifies git commits into semantic intents and defect status using System One."""
 
     def __init__(self, client: Optional[SystemOneClient] = None) -> None:
-        self.client = client or SystemOneClient()
+        self.client = client or SystemOneClient.for_indexing()
 
     @staticmethod
     def heuristic_classify(

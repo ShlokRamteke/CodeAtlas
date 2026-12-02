@@ -275,20 +275,26 @@ async def test_client_disabled_configuration():
 
 @pytest.mark.asyncio
 async def test_http_mock_transport_integration():
-    """Verify SystemOneClient over httpx MockTransport with wire HTTP payload."""
+    """Verify SystemOneClient sends TypeSafe/Kev criteria wire payload and parses response."""
 
     def mock_handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/systemone"
         import json
 
         data = json.loads(request.content)
-        assert data["model"] == "laya-latest"
+        assert data["model"] == "kev-latest"
         assert "q1" in data["questions"]
+        # Wire format must use TypeSafe/Kev 'criteria' mapping for choice questions
+        assert data["questions"]["q1"]["criteria"] == {
+            "controller": None,
+            "service": None,
+        }
+        assert "options" not in data["questions"]["q1"]
 
         return httpx.Response(
             200,
             json={
-                "model": "laya-latest",
+                "model": "kev-latest",
                 "answers": {
                     "q1": {
                         "type": "choice",
@@ -297,13 +303,15 @@ async def test_http_mock_transport_integration():
                         "probabilities": {"controller": 0.98, "service": 0.02},
                     }
                 },
+                "usage": {"input_tokens": 24, "output_tokens": 4},
+                "latency_ms": 18.4,
             },
         )
 
     transport = httpx.MockTransport(mock_handler)
     async with httpx.AsyncClient(transport=transport) as http_client:
         client = SystemOneClient(
-            base_url="http://mock-server:8081",
+            base_url="http://localhost:8009",
             http_client=http_client,
             confidence_threshold=0.85,
         )
@@ -319,3 +327,254 @@ async def test_http_mock_transport_integration():
         assert res.value == "controller"
         assert res.confidence == 0.98
         assert res.source == "model"
+
+
+@pytest.mark.asyncio
+async def test_kev_full_wire_contract_auth_and_health():
+    """Verify Kev /v1/models health check, Bearer auth, criteria dicts/lists, and dict legend."""
+    import json
+
+    def kev_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("authorization") == "Bearer kev-secret-token"
+
+        if request.url.path == "/v1/models":
+            return httpx.Response(
+                200,
+                json={"models": [{"name": "kev-latest"}, {"name": "jev-latest"}]},
+            )
+
+        if request.url.path == "/v1/systemone":
+            payload = json.loads(request.content)
+            assert payload["model"] == "kev-latest"
+            qs = payload["questions"]
+            assert qs["dept"]["criteria"] == {
+                "returns": "Exchanges and refunds",
+                "billing": "Charges and invoices",
+            }
+            assert qs["urgent"]["type"] == "noul"
+            assert qs["severity"]["criteria"] == ["low", "medium", "high"]
+
+            return httpx.Response(
+                200,
+                json={
+                    "model": "kev-latest",
+                    "answers": {
+                        "dept": {
+                            "type": "choice",
+                            "choice": "billing",
+                            "confidence": 0.91,
+                            "probabilities": {"returns": 0.04, "billing": 0.96},
+                        },
+                        "urgent": {"type": "noul", "noul": 0.94},
+                        "severity": {
+                            "type": "score",
+                            "score": 1.88,
+                            "confidence": 0.89,
+                            "legend": {"0": "low", "1": "medium", "2": "high"},
+                            "probabilities": {"0": 0.02, "1": 0.08, "2": 0.90},
+                        },
+                    },
+                    "usage": {
+                        "input_tokens": 42,
+                        "output_tokens": 12,
+                        "state_tokens": 30,
+                        "state_tokens_used": 30,
+                    },
+                    "latency_ms": 22.5,
+                    "truncated": False,
+                },
+            )
+
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(kev_handler)
+    async with httpx.AsyncClient(transport=transport) as http_client:
+        client = SystemOneClient(
+            base_url="http://localhost:8009",
+            api_key="kev-secret-token",
+            http_client=http_client,
+            confidence_threshold=0.85,
+        )
+
+        assert await client.check_health() is True
+
+        results = await client.evaluate_batch(
+            state="I was charged twice on my invoice.",
+            questions={
+                "dept": ChoiceQuestion(
+                    instructions="Which team handles this?",
+                    criteria={
+                        "returns": "Exchanges and refunds",
+                        "billing": "Charges and invoices",
+                    },
+                ),
+                "urgent": NoulQuestion(instructions="Needs urgent attention?"),
+                "severity": ScoreQuestion(
+                    instructions="How severe?",
+                    criteria=["low", "medium", "high"],
+                ),
+            },
+            fallbacks={"dept": "returns", "urgent": False, "severity": 0.0},
+        )
+
+        assert results["dept"].accepted is True
+        assert results["dept"].value == "billing"
+        assert results["urgent"].accepted is True
+        assert results["urgent"].value is True
+        assert results["severity"].accepted is True
+        assert results["severity"].value == 1.88
+        assert isinstance(results["severity"].raw_answer, ScoreAnswer)
+        assert results["severity"].raw_answer.legend == {
+            "0": "low",
+            "1": "medium",
+            "2": "high",
+        }
+
+
+@pytest.mark.asyncio
+async def test_cloudflare_clef_wire_contract_and_chunking():
+    """Verify Cloudflare Workers AI Clef endpoint, result unwrapping, health, and 64-question chunking."""
+    import json
+
+    seen_batch_sizes: list[int] = []
+
+    def cf_handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers.get("authorization") == "Bearer cf-test-token"
+
+        if request.url.path == "/client/v4/accounts/acct-123/ai/models/search":
+            assert request.url.params.get("search") == "clef"
+            return httpx.Response(
+                200, json={"success": True, "result": [{"name": "@cf/cloudflare/clef-flash"}]}
+            )
+
+        if request.url.path == "/client/v4/accounts/acct-123/ai/run/@cf/cloudflare/clef-flash":
+            payload = json.loads(request.content)
+            assert payload["model"] == "clef-flash"
+            qs = payload["questions"]
+            seen_batch_sizes.append(len(qs))
+            answers = {}
+            for q_id, q_spec in qs.items():
+                if q_spec["type"] == "choice":
+                    first_key = next(iter(q_spec["criteria"].keys()))
+                    answers[q_id] = {
+                        "type": "choice",
+                        "choice": first_key,
+                        "confidence": 0.93,
+                        "probabilities": {first_key: 0.96},
+                    }
+                elif q_spec["type"] == "noul":
+                    answers[q_id] = {"type": "noul", "noul": 0.95}
+
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "errors": [],
+                    "messages": [],
+                    "result": {
+                        "model": "clef-flash",
+                        "answers": answers,
+                        "usage": {"input_tokens": 50, "output_tokens": 0},
+                    },
+                },
+            )
+
+        return httpx.Response(404)
+
+    transport = httpx.MockTransport(cf_handler)
+    async with httpx.AsyncClient(transport=transport) as http_client:
+        client = SystemOneClient(
+            provider="cloudflare",
+            base_url="https://api.cloudflare.com/client/v4",
+            account_id="acct-123",
+            api_key="cf-test-token",
+            model="@cf/cloudflare/clef-flash",
+            http_client=http_client,
+            confidence_threshold=0.85,
+        )
+
+        assert await client.check_health() is True
+
+        # 70 questions should automatically split into 64 + 6 for Cloudflare's limit
+        questions = {
+            f"q_{i}": ChoiceQuestion(
+                instructions="Classify role",
+                options=["service", "utility"],
+            )
+            for i in range(70)
+        }
+        fallbacks = {f"q_{i}": "utility" for i in range(70)}
+
+        results = await client.evaluate_batch(
+            state="class BillingService: ...",
+            questions=questions,
+            fallbacks=fallbacks,
+        )
+
+        assert seen_batch_sizes == [64, 6]
+        assert len(results) == 70
+        assert all(r.accepted is True and r.value == "service" for r in results.values())
+
+
+@pytest.mark.asyncio
+async def test_cloudflare_clef_missing_credentials_and_error_envelope():
+    """Verify missing Cloudflare credentials or Workers AI failure triggers deterministic fallback."""
+    client_no_creds = SystemOneClient(
+        provider="cloudflare",
+        base_url="https://api.cloudflare.com/client/v4",
+        account_id="",
+        api_key="",
+    )
+    assert await client_no_creds.check_health() is False
+    res = await client_no_creds.decide_noul(
+        state="sample",
+        instructions="Is invariant?",
+        fallback=False,
+    )
+    assert res.accepted is False
+    assert res.value is False
+    assert res.source == "fallback"
+    assert res.fallback_reason == "cloudflare_credentials_missing"
+
+    def cf_error_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "success": False,
+                "errors": [{"code": 1000, "message": "Workers AI error"}],
+                "result": None,
+            },
+        )
+
+    transport = httpx.MockTransport(cf_error_handler)
+    async with httpx.AsyncClient(transport=transport) as http_client:
+        client_err = SystemOneClient(
+            provider="cloudflare",
+            base_url="https://api.cloudflare.com/client/v4",
+            account_id="acct-123",
+            api_key="cf-test-token",
+            model="clef",
+            http_client=http_client,
+        )
+        err_res = await client_err.decide_choice(
+            state="sample",
+            instructions="Pick",
+            options=["a", "b"],
+            fallback="b",
+        )
+        assert err_res.accepted is False
+        assert err_res.value == "b"
+        assert err_res.source == "fallback"
+        assert "RuntimeError" in err_res.fallback_reason
+
+
+def test_systemone_for_indexing_respects_indexing_flag(monkeypatch):
+    """Verify SystemOneClient.for_indexing() stays disabled unless explicitly opted in."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "DECISION_MODEL_ENABLED", True)
+    monkeypatch.setattr(settings, "DECISION_MODEL_INDEXING_ENABLED", False)
+    assert SystemOneClient.for_indexing().enabled is False
+
+    monkeypatch.setattr(settings, "DECISION_MODEL_INDEXING_ENABLED", True)
+    assert SystemOneClient.for_indexing().enabled is True

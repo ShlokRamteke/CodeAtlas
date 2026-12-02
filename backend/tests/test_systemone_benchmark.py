@@ -42,8 +42,11 @@ def _build_benchmark_mock_server() -> httpx.MockTransport:
     """Fast in-process mock transport simulating non-autoregressive CPU inference."""
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"models": [{"name": "kev-latest"}]})
+
         if request.url.path == "/health":
-            return httpx.Response(200, json={"status": "ok", "model": "laya-latest"})
+            return httpx.Response(200, json={"status": "ok", "model": "kev-latest"})
 
         if request.url.path == "/v1/systemone":
             payload = json.loads(request.content)
@@ -53,7 +56,11 @@ def _build_benchmark_mock_server() -> httpx.MockTransport:
             for q_id, q_spec in questions.items():
                 q_type = q_spec.get("type")
                 if q_type == "choice":
-                    options = q_spec.get("options", ["unknown"])
+                    raw_criteria = q_spec.get("criteria")
+                    if isinstance(raw_criteria, dict):
+                        options = list(raw_criteria.keys())
+                    else:
+                        options = q_spec.get("options", ["unknown"])
                     choice = options[0]
                     # Dynamic classification based on instructions / key
                     if "role" in q_id or "role" in q_spec.get("instructions", "").lower():
@@ -86,22 +93,29 @@ def _build_benchmark_mock_server() -> httpx.MockTransport:
                         "noul": 0.96,
                     }
                 elif q_type == "score":
+                    raw_levels = q_spec.get("criteria") or q_spec.get("legend") or ["low", "high"]
+                    legend_map = (
+                        {str(idx): str(lbl) for idx, lbl in enumerate(raw_levels)}
+                        if isinstance(raw_levels, list)
+                        else raw_levels
+                    )
                     answers[q_id] = {
                         "type": "score",
                         "score": 0.85,
                         "confidence": 0.92,
-                        "legend": q_spec.get("legend", ["low", "high"]),
+                        "legend": legend_map,
                     }
 
             return httpx.Response(
                 200,
                 json={
-                    "model": payload.get("model", "laya-latest"),
+                    "model": payload.get("model", "kev-latest"),
                     "answers": answers,
                     "usage": {
                         "input_tokens": len(str(payload.get("state", ""))) // 4,
                         "output_tokens": len(questions) * 2,
                     },
+                    "latency_ms": 1.2,
                 },
             )
 

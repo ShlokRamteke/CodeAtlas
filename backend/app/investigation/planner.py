@@ -39,7 +39,7 @@ from app.investigation.intent import (
 from app.investigation.invariants import (
     InvariantSynthesizer,
 )
-from app.investigation.llm import LLMProvider, get_default_llm_provider
+from app.investigation.llm import LLMProvider, MockLLMProvider, get_default_llm_provider
 from app.investigation.ownership import CodeOwnershipAnalyzer
 from app.investigation.state import (
     ClaimClassification,
@@ -56,6 +56,8 @@ from app.models.evidence import Evidence, EvidenceSourceType
 from app.models.investigation import Investigation, InvestigationStatus
 from app.models.source_file import SourceFile
 from app.models.symbol import Symbol
+from app.semantic.client import SystemOneClient
+from app.semantic.systemone import NoulQuestion, SystemOneQuestion
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +69,18 @@ class InvestigationEngine:
     Runs deterministic gathering and risk calculations prior to LLM reasoning.
     """
 
-    def __init__(self, llm_provider: Optional[LLMProvider] = None):
+    def __init__(
+        self,
+        llm_provider: Optional[LLMProvider] = None,
+        system_one: Optional[SystemOneClient] = None,
+    ):
         self.llm = llm_provider or get_default_llm_provider()
+        if system_one is not None:
+            self.system_one = system_one
+        elif isinstance(self.llm, MockLLMProvider):
+            self.system_one = SystemOneClient(enabled=False)
+        else:
+            self.system_one = SystemOneClient()
 
     async def initialize_state(
         self,
@@ -927,7 +939,11 @@ class InvestigationEngine:
             return claims
 
     async def verify(self, state: InvestigationState) -> List[InvestigationClaim]:
-        """Step 5: Claim Verification against Gathered Evidence."""
+        """Step 5: Claim Verification against Gathered Evidence.
+
+        Combines deterministic citation-ID checking with optional System One (Clef)
+        semantic entailment gating so hallucinated citations are downgraded.
+        """
         state.step = InvestigationStep.VERIFY
 
         verified_claims, tokens = await self.llm.verify_claims(
@@ -940,6 +956,65 @@ class InvestigationEngine:
                     prompt_tokens=tokens.get("prompt_tokens", 0),
                     completion_tokens=tokens.get("completion_tokens", 0),
                 )
+
+        if verified_claims and self.system_one._unavailable_reason() is None:
+            evidence_lookup = {
+                str(e.get("id") or e.get("source_id")): e for e in state.gathered_evidence
+            }
+            questions: Dict[str, SystemOneQuestion] = {}
+            fallbacks: Dict[str, bool] = {}
+            claim_index_by_qid: Dict[str, int] = {}
+            cited_ids_used: Set[str] = set()
+
+            for idx, claim in enumerate(verified_claims):
+                if not claim.evidence_ids:
+                    continue
+                q_id = f"claim_{idx}"
+                questions[q_id] = NoulQuestion(
+                    instructions=(
+                        f"Does the cited evidence ({', '.join(claim.evidence_ids)}) "
+                        f"support this claim: {claim.statement}"
+                    )
+                )
+                fallbacks[q_id] = True
+                claim_index_by_qid[q_id] = idx
+                cited_ids_used.update(str(eid) for eid in claim.evidence_ids)
+
+            if questions:
+                cited_evidence_state = {}
+                for eid in sorted(cited_ids_used):
+                    ev = evidence_lookup.get(eid)
+                    if ev is not None:
+                        cited_evidence_state[eid] = {
+                            "source": ev.get("source_id"),
+                            "title": ev.get("title"),
+                            "snippet": str(ev.get("content") or ev.get("snippet") or "")[:1200],
+                        }
+
+                entailment = await self.system_one.evaluate_batch(
+                    state={"cited_evidence": cited_evidence_state},
+                    questions=questions,
+                    fallbacks=fallbacks,
+                )
+                flagged_unsupported: List[str] = []
+                for q_id, idx in claim_index_by_qid.items():
+                    res = entailment.get(q_id)
+                    if res is not None and res.accepted and res.value is False:
+                        claim = verified_claims[idx]
+                        flagged_unsupported.append(claim.id)
+                        if claim.classification == ClaimClassification.FACT:
+                            claim.classification = ClaimClassification.INFERENCE
+                        claim.confidence = min(
+                            claim.confidence, round(max(0.2, 1.0 - res.confidence), 3)
+                        )
+
+                state.gathered_signals["claim_groundedness"] = {
+                    "provider": self.system_one.provider,
+                    "model": self.system_one.model,
+                    "checked_count": len(questions),
+                    "flagged_unsupported": flagged_unsupported,
+                }
+
         state.claims = verified_claims
         return verified_claims
 
@@ -955,6 +1030,13 @@ class InvestigationEngine:
         unknowns: List[str] = [
             c.statement for c in state.claims if c.classification == ClaimClassification.UNKNOWN
         ]
+        groundedness_sig = state.gathered_signals.get("claim_groundedness", {})
+        flagged_claims = groundedness_sig.get("flagged_unsupported", [])
+        if flagged_claims:
+            unknowns.append(
+                f"Semantic groundedness check flagged {len(flagged_claims)} claim(s) "
+                f"({', '.join(flagged_claims[:3])}) whose cited evidence may not fully support the statement."
+            )
         recommended_checks: List[str] = [
             "Verify all inbound callers before modifying interface signatures.",
             "Run guarding test suite covering modified symbols.",
