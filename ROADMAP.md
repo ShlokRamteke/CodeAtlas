@@ -144,7 +144,7 @@ Turn the change-investigation engine into a clear developer-facing web experienc
 - **PH6-03 — Historical Timeline & Evolution View** *(Completed)*: Dual repository-wide and component-scoped evolution timeline, monthly activity cadence & velocity ribbon, commit intent and defect repair badges, net churn telemetry, touched files inspector, and 1-click pre-change investigation prefill.
 - **PH6-04 — Change-Investigation Entry Flow** *(Completed)*: Interactive target selector with Phase 2 AST files/symbols, component scope, open PR prefill with collision warning, 1-click intent templates, and instant pre-flight impact preview.
 
-- **PH6-05 — Pre-Change Investigation Brief Interactive UI**: Comprehensive visual brief unifying all Phase 4 & 5 synthesized intelligence cards with dual-format projections.
+- **PH6-05 — Pre-Change Investigation Brief Interactive UI** *(Completed)*: Executive decision tiles, progressive-disclosure blueprint with Kamei/entropy/decomposition drawers, ownership & reviewer cards, and accessible Visual/Markdown/JSON projection switcher with token budget presets.
 - **PH6-06 — Evidence Navigation & Source Deep Links**: Interactive source code inspector modal, GitHub URLs, and cross-tab navigation.
 - **PH6-07 — Unknowns, Risk & Confidence Presentation**: Unresolved risks, missing evidence alerts, model confidence gauge, and architectural role warnings.
 

@@ -488,18 +488,30 @@ class InvestigationEngine:
                 "total_affected_count": blast_radius.total_affected_count,
             }
 
-            # Add blast radius evidence if callers or callees found
-            if blast_radius.upstream_callers:
-                ev = {
-                    "id": f"ev-blast-up-{len(evidence_items) + 1}",
-                    "source_type": EvidenceSourceType.CODE,
-                    "source_id": "blast-radius-upstream",
-                    "title": f"Upstream Callers ({len(blast_radius.upstream_callers)} files)",
-                    "snippet": f"Direct and transitive upstream callers: {', '.join(n.path for n in blast_radius.upstream_callers[:5])}",
-                    "confidence": 1.0,
-                    "extra_metadata": {"affected_count": len(blast_radius.upstream_callers)},
-                }
-                evidence_items.append(ev)
+            # Add blast radius evidence
+            up_paths = [n.path for n in blast_radius.upstream_callers[:5]]
+            down_paths = [n.path for n in blast_radius.downstream_dependencies[:5]]
+            ev = {
+                "id": f"ev-blast-up-{len(evidence_items) + 1}",
+                "source_type": EvidenceSourceType.CODE,
+                "source_id": "blast-radius-analysis",
+                "title": (
+                    f"Blast Radius: {blast_radius.total_affected_count} affected files "
+                    f"({len(blast_radius.upstream_callers)} upstream callers, "
+                    f"{len(blast_radius.downstream_dependencies)} downstream dependencies)"
+                ),
+                "snippet": (
+                    f"Affected components: {', '.join(blast_radius.affected_components[:5]) or 'None'}. "
+                    f"Upstream callers: {', '.join(up_paths) or 'None'}. "
+                    f"Downstream dependencies: {', '.join(down_paths) or 'None'}."
+                ),
+                "confidence": 1.0,
+                "extra_metadata": {
+                    **signals["blast_radius"],
+                    "affected_count": len(blast_radius.upstream_callers),
+                },
+            }
+            evidence_items.append(ev)
 
             # Query historical commit diffs for co-change mining
             cfc_query = (

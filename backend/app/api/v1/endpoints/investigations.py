@@ -223,9 +223,9 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
         meta = e.extra_metadata or {}
         if e.source_id == "kamei-change-risk":
             signals["change_risk"] = meta
-        elif e.source_id == "guarding-tests-report":
+        elif e.source_id in ("guarding-tests", "guarding-tests-report"):
             signals["guarding_tests"] = meta
-        elif e.source_id == "blast-radius-analysis":
+        elif e.source_id in ("blast-radius-analysis", "blast-radius-upstream"):
             signals["blast_radius"] = meta
         elif e.source_id == "co-change-signals":
             signals["co_change"] = meta
@@ -235,19 +235,37 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
             signals["decomposition"] = meta
         elif e.source_id in ("code-ownership", "code-ownership-report"):
             signals["ownership"] = meta
+        elif e.source_id == "synthesized-invariants":
+            signals["invariants"] = meta
+            if not constraints and isinstance(meta.get("invariants"), list):
+                constraints.extend(meta["invariants"])
         elif e.source_id.startswith("inv-") or meta.get("governing_status"):
-            constraints.append(
+            inv_id = meta.get("id", e.source_id)
+            if not any(c.get("id") == inv_id for c in constraints):
+                constraints.append(
+                    {
+                        "id": inv_id,
+                        "title": meta.get("title", e.title),
+                        "statement": meta.get("statement", e.snippet),
+                        "level": meta.get("level", "must"),
+                        "category": meta.get("category", "general"),
+                        "governing_status": meta.get("governing_status", "governing"),
+                        "superseded_by": meta.get("superseded_by"),
+                        "source_doc_title": meta.get("source_doc_title", ""),
+                        "source_doc_path": meta.get("source_doc_path", e.path or ""),
+                        "rationale": meta.get("rationale", ""),
+                    }
+                )
+        elif "frequency" in meta and "co_change_count" in meta:
+            signals.setdefault("co_change", {"hidden_coupling_warnings": []})
+            signals["co_change"].setdefault("hidden_coupling_warnings", []).append(
                 {
-                    "id": meta.get("id", e.source_id),
-                    "title": meta.get("title", e.title),
-                    "statement": meta.get("statement", e.snippet),
-                    "level": meta.get("level", "must"),
-                    "category": meta.get("category", "general"),
-                    "governing_status": meta.get("governing_status", "governing"),
-                    "superseded_by": meta.get("superseded_by"),
-                    "source_doc_title": meta.get("source_doc_title", ""),
-                    "source_doc_path": meta.get("source_doc_path", e.path or ""),
-                    "rationale": meta.get("rationale", ""),
+                    "target_file": meta.get("target_file", ""),
+                    "omitted_partner": e.source_id,
+                    "frequency": meta.get("frequency", 0.0),
+                    "co_change_count": meta.get("co_change_count", 0),
+                    "has_static_import": "Hidden Coupling" not in (e.title or ""),
+                    "explanation": e.snippet,
                 }
             )
 
@@ -278,6 +296,44 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
         recommended_checks.append(
             f"Execute high-reach guarding test suite '{top_t.get('test_file')}' first."
         )
+    if guarding_sig.get("untested_files"):
+        recommended_checks.append(
+            f"Author guarding test coverage for untested targets ({', '.join(guarding_sig['untested_files'][:3])})."
+        )
+
+    blast_sig = signals.get("blast_radius", {})
+    if blast_sig.get("upstream_callers"):
+        recommended_checks.append(
+            f"Verify {len(blast_sig['upstream_callers'])} upstream caller(s) across affected components."
+        )
+
+    for c in constraints:
+        if c.get("governing_status") == "governing" and c.get("level") in ("must", "must_not"):
+            recommended_checks.append(
+                f"Verify compliance with governing invariant: {c.get('statement', '')}"
+            )
+
+    overlap_sig = signals.get("concurrent_overlaps", {})
+    if overlap_sig.get("has_direct_conflicts"):
+        for ov in overlap_sig.get("overlapping_prs", [])[:2]:
+            if ov.get("overlap_type") == "direct_target":
+                recommended_checks.append(
+                    ov.get("recommendation")
+                    or f"Resolve direct file conflict with PR #{ov.get('pr_number')}."
+                )
+
+    ownership_sig = signals.get("ownership", {})
+    if ownership_sig.get("recommended_reviewers"):
+        top_rev = ownership_sig["recommended_reviewers"][0]
+        recommended_checks.append(
+            f"Request code review from domain expert {top_rev.get('author_name')} ({top_rev.get('role')})."
+        )
+
+    if not recommended_checks:
+        recommended_checks = [
+            "Verify all inbound callers before modifying interface signatures.",
+            "Run guarding test suite covering modified symbols.",
+        ]
 
     return {
         "summary": inv.summary or inv.query,
