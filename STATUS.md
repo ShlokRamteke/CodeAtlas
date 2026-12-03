@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-05 Complete &mdash; Pre-Change Investigation Brief Interactive UI
+PH6-06 Complete &mdash; Evidence Navigation, Deep Links & Source Inspector
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-05 Complete / Ready for PH6-06
+IN PROGRESS &mdash; Phase 6 Task PH6-06 Complete / Ready for PH6-07
 
 
 
@@ -278,6 +278,13 @@ developer understand a proposed change before implementation.
   - Backend alignment: `InvestigationEngine` now always persists a full `blast-radius-analysis` evidence record when target files exist (including target-only changes with no callers); `_reconstruct_brief_data()` widened to restore `guarding-tests`, `blast-radius-analysis`, `synthesized-invariants`, and co-change evidence, deduplicates constraints, and synthesizes non-empty `recommended_checks` from blast radius, untested changes, overlaps, ownership, and invariants.
   - Added `backend/tests/test_brief_ui_projection.py` covering blast-radius/guarding-test signal reconstruction into the projection and target-only blast-radius persistence.
   - 100% automated test pass rate across the full backend pytest suite, ruff format/lint clean, and clean contracts/Next.js frontend production builds.
+- **Phase 6 — Task PH6-06 (Evidence Navigation, Deep Links & Source Inspector)**:
+  - Accessible source inspector modal over indexed evidence snippets: syntax-highlighted code via a dependency-free deterministic tokenizer, line numbers, repository/path breadcrumb, `role="dialog"`/`aria-modal`, focus move on open and restore on close, and `Esc` dismissal.
+  - GitHub deep links: validated blob URLs with line anchors, commit/PR/issue URLs, external-link icons, and descriptive `aria-label`s. Unresolvable hops are omitted rather than fabricated.
+  - Compact provenance trace pills per claim (`Claim › evidence › commit › PR › issue › ADR`), resolving only hops present in cited evidence metadata.
+  - Blast-radius cross-tab shortcuts: target-aware jumps into Component Explorer (pre-filled search), Architecture Topology (focused edges with clear-focus banner), and Evolution Timeline (resolved to the matching major component).
+  - Backend provenance fix: persisted claims now remap logical evidence citations (`ev-code-3`) to stored evidence UUIDs at write time, with a legacy ordinal fallback in the frontend.
+  - Added `backend/tests/test_brief_ui_projection.py::test_claim_citations_are_remapped_to_persisted_evidence_ids`; full backend suite `229 passed`, ruff clean, `npm run typecheck` and `next build` clean.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -288,7 +295,7 @@ developer understand a proposed change before implementation.
 ## Remaining
 
 - **Phase 6**: SaaS Experience & Core:
-  - *Part A (SaaS Experience & Investigation UI)*: PH6-06 (Evidence Deep Links & Source Inspector), PH6-07 (Unknowns, Risk & Confidence).
+  - *Part A (SaaS Experience & Investigation UI)*: PH6-07 (Unknowns, Risk & Confidence).
   - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 (GitHub App), PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging).
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
@@ -299,7 +306,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-06 (Evidence Navigation, Deep Links & Source Inspector).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-07 (Unknowns, Risk & Confidence Presentation).
 
 ## Session Rule
 

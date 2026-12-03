@@ -101,10 +101,10 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] Accessible 3-way projection switcher (Visual Analysis, Human Markdown GFM, Dense Agent JSON) with 1-click token budget presets (Uncapped, 4k, 2k, 1k, 500) and copy controls.
 
 #### PH6-06: Evidence Navigation, Deep Links & Source Inspector
-- [ ] Accessible source inspector modal: syntax-highlighted code with line numbers, breadcrumbs, and `Esc` keyboard dismiss.
-- [ ] External GitHub deep links with visual external-link icons and descriptive `aria-label`s for screen readers.
-- [ ] Compact provenance trace pills: claim &rarr; evidence &rarr; commit &rarr; PR &rarr; issue &rarr; ADR.
-- [ ] Cross-tab shortcuts: 1-click jumps from blast-radius files into Component Explorer, Architecture Topology, and Evolution Timeline.
+- [x] Accessible source inspector modal: syntax-highlighted code with line numbers, breadcrumbs, and `Esc` keyboard dismiss.
+- [x] External GitHub deep links with visual external-link icons and descriptive `aria-label`s for screen readers.
+- [x] Compact provenance trace pills: claim &rarr; evidence &rarr; commit &rarr; PR &rarr; issue &rarr; ADR.
+- [x] Cross-tab shortcuts: 1-click jumps from blast-radius files into Component Explorer, Architecture Topology, and Evolution Timeline.
 
 #### PH6-07: Unknowns, Risk & Confidence Presentation
 - [ ] High-contrast, dismissible Unknowns & Risk Alerts card: clear callouts for unindexed dependencies, ambiguous queries, and missing test coverage.
@@ -153,7 +153,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-04**: Developers can select investigation targets via accessible autocomplete dropdown, component picker, or open PRs without raw manual typing.
 
 - [x] **PH6-05**: Pre-Change Investigation Brief interactive UI presents actionable conclusions first (blast radius, risk tier, guarding tests, broken invariants) with deep statistical math (Kamei metrics, Shannon entropy, split decomposition) accessible via progressive disclosure drawers.
-- [ ] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
+- [x] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
 - [ ] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
 - [ ] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
 - [ ] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
