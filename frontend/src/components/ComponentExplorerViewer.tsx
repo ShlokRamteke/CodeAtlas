@@ -45,6 +45,7 @@ interface ComponentExplorerViewerProps {
   onNavigateTab: (tab: string, target?: string) => void;
   onSelectComponentForContext?: (path: string) => void;
   onSelectComponentForTimeline?: (path: string) => void;
+  initialSearchQuery?: string;
 }
 
 const ROLE_COLORS: Record<string, { bg: string; text: string; border: string }> = {
@@ -91,8 +92,9 @@ export function ComponentExplorerViewer({
   onNavigateTab,
   onSelectComponentForContext,
   onSelectComponentForTimeline,
+  initialSearchQuery,
 }: ComponentExplorerViewerProps) {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery || "");
   const [selectedRole, setSelectedRole] = useState<string>("all");
   const [coverageFilter, setCoverageFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"symbols" | "name" | "fanIn" | "fanOut">("symbols");

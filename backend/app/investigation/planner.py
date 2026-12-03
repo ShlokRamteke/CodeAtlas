@@ -1206,16 +1206,6 @@ class InvestigationEngine:
             inv.status = InvestigationStatus.COMPLETED
             inv.summary = brief.summary
             inv.answer = brief.intent_summary
-            inv.claims = [
-                {
-                    "id": c.id,
-                    "classification": c.classification.value,
-                    "statement": c.statement,
-                    "evidence_ids": c.evidence_ids,
-                    "confidence": c.confidence,
-                }
-                for c in state.claims
-            ]
             inv.token_usage = state.token_usage
             inv.latency_ms = state.latency_ms
 
@@ -1236,7 +1226,8 @@ class InvestigationEngine:
                 }
                 state.gathered_evidence.append(ev_changes)
 
-            # Persist Evidence records
+            # Persist Evidence records and align claim citations with persisted IDs.
+            logical_to_persisted_ids: Dict[str, str] = {}
             for ev_data in state.gathered_evidence:
                 ev_record = Evidence(
                     investigation=inv,
@@ -1251,6 +1242,23 @@ class InvestigationEngine:
                     extra_metadata=ev_data.get("extra_metadata", {}),
                 )
                 db.add(ev_record)
+                await db.flush()
+                logical_id = ev_data.get("id")
+                if logical_id:
+                    logical_to_persisted_ids[str(logical_id)] = str(ev_record.id)
+
+            inv.claims = [
+                {
+                    "id": c.id,
+                    "classification": c.classification.value,
+                    "statement": c.statement,
+                    "evidence_ids": [
+                        logical_to_persisted_ids.get(eid, eid) for eid in c.evidence_ids
+                    ],
+                    "confidence": c.confidence,
+                }
+                for c in state.claims
+            ]
 
             await db.commit()
             await db.refresh(inv, attribute_names=["evidence"])

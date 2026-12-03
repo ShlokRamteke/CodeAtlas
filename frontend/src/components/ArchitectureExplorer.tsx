@@ -377,6 +377,8 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     "timeline" | "commits" | "trace" | "prs" | "issues" | "retrieval"
   >("timeline");
   const [selectedTimelineComponent, setSelectedTimelineComponent] = useState<string>("");
+  const [componentSearchTarget, setComponentSearchTarget] = useState<string>("");
+  const [topologyFocusPath, setTopologyFocusPath] = useState<string>("");
   const [architecture, setArchitecture] = useState<ArchitectureOverview | null>(null);
   const [symbols, setSymbols] = useState<SymbolItem[]>([]);
   const [symbolQuery, setSymbolQuery] = useState("");
@@ -893,6 +895,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
               <ComponentExplorerViewer
                 repository={repository}
                 architecture={architecture}
+                initialSearchQuery={componentSearchTarget}
                 onNavigateTab={(tab, target) => {
                   if (tab === "investigation" && target) {
                     setPrefilledInvestigationTarget(target);
@@ -1043,10 +1046,34 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
               </div>
             ) : (
               <div className="space-y-2">
-                {architecture.relationships.map((rel, idx) => (
+                {topologyFocusPath && (
+                  <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-indigo-300">
+                      Focused on edges touching{" "}
+                      <span className="font-mono text-white">{topologyFocusPath}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTopologyFocusPath("")}
+                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[11px] text-slate-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      Clear focus
+                    </button>
+                  </div>
+                )}
+                {architecture.relationships.map((rel, idx) => {
+                  const isFocused =
+                    !!topologyFocusPath &&
+                    (rel.sourcePath === topologyFocusPath ||
+                      rel.targetPath === topologyFocusPath);
+                  return (
                   <div
                     key={idx}
-                    className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs"
+                    className={`p-3 rounded-lg bg-slate-950/60 border flex items-center justify-between text-xs ${
+                      isFocused
+                        ? "border-indigo-500/60 ring-1 ring-indigo-500/30"
+                        : "border-slate-800/80"
+                    }`}
                   >
                     <div className="flex items-center gap-2 font-mono">
                       <span className="text-white font-semibold">{rel.sourceName}</span>
@@ -1074,7 +1101,8 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       <span className="text-slate-500">({rel.targetPath})</span>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2109,6 +2137,27 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           <PreChangeInvestigationViewer
             repository={repository}
             initialTargetPath={prefilledInvestigationTarget}
+            onNavigateTab={(tab, target) => {
+              if (tab === "components") {
+                setComponentSearchTarget(target || "");
+              }
+              if (tab === "relationships") {
+                setTopologyFocusPath(target || "");
+              }
+              if (tab === "timeline") {
+                const componentPath =
+                  target && architecture?.majorComponents
+                    ? architecture.majorComponents
+                        .map((component) => component.path)
+                        .filter(
+                          (path) => target === path || target.startsWith(`${path}/`)
+                        )
+                        .sort((a, b) => b.length - a.length)[0]
+                    : undefined;
+                setSelectedTimelineComponent(componentPath || "all");
+              }
+              setActiveTab(tab as any);
+            }}
           />
         ) : (
 

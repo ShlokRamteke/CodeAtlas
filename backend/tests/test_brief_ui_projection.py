@@ -9,6 +9,7 @@ from app.api.v1.endpoints.investigations import _reconstruct_brief_data
 from app.investigation.distillation import TokenBudgetDistiller
 from app.investigation.llm import MockLLMProvider
 from app.investigation.planner import InvestigationEngine
+from app.investigation.state import ClaimClassification, InvestigationClaim
 from app.models.commit import Commit
 from app.models.commit_file_change import ChangeType, CommitFileChange
 from app.models.dependency import CodeDependency
@@ -198,3 +199,52 @@ async def test_brief_reconstruction_keeps_blast_radius_without_callers(
     assert blast_sig["upstream_callers"] == []
     # Blast radius counts the target itself, so a lone target reports 1 affected file.
     assert blast_sig["total_affected_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_claim_citations_are_remapped_to_persisted_evidence_ids(
+    db_session: AsyncSession,
+):
+    """PH6-06: provenance traces need claim citations that resolve to stored evidence."""
+    repo = await _seed_repository(db_session)
+    target = SourceFile(
+        repository_id=repo.id,
+        path="app/auth/session.py",
+        language="python",
+        content_hash="session-hash",
+    )
+    db_session.add(target)
+    await db_session.commit()
+    await db_session.refresh(target)
+
+    inv = Investigation(
+        repository_id=repo.id,
+        query="Refactor session token issuance in app/auth/session.py",
+    )
+    db_session.add(inv)
+    await db_session.commit()
+    await db_session.refresh(inv)
+
+    provider = MockLLMProvider(
+        mock_claims=[
+            InvestigationClaim(
+                id="claim-1",
+                classification=ClaimClassification.FACT,
+                statement="Session token issuance is grounded in indexed code.",
+                evidence_ids=["ev-code-1"],
+                confidence=1.0,
+            )
+        ]
+    )
+    engine = InvestigationEngine(llm_provider=provider)
+    await engine.run(
+        investigation_id=inv.id,
+        db=db_session,
+        target_path="app/auth/session.py",
+    )
+
+    await db_session.refresh(inv, attribute_names=["claims", "evidence"])
+    persisted_ids = {str(e.id) for e in inv.evidence}
+    cited_ids = inv.claims[0]["evidence_ids"]
+    assert cited_ids
+    assert all(cited_id in persisted_ids for cited_id in cited_ids)
