@@ -22,7 +22,6 @@ from app.core.session import (
 from app.integrations.github_app import (
     GitHubAppClient,
     GitHubAppError,
-    is_read_only_permissions,
     verify_webhook_signature,
 )
 from app.integrations.sync import (
@@ -563,9 +562,3 @@ async def github_webhook(
     delivery.status = "processed"
     await db.commit()
     return GitHubWebhookResponse(status="accepted", event=event, action=payload.get("action"))
-
-
-def _assert_read_only(permissions: Dict[str, Any]) -> None:
-    """Exposed for tests; mirrors installation read-only enforcement."""
-    if not is_read_only_permissions(permissions):
-        raise GitHubAppError("GitHub App installation must be read-only.")
