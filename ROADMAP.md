@@ -146,7 +146,7 @@ Turn the change-investigation engine into a clear developer-facing web experienc
 
 - **PH6-05 — Pre-Change Investigation Brief Interactive UI** *(Completed)*: Executive decision tiles, progressive-disclosure blueprint with Kamei/entropy/decomposition drawers, ownership & reviewer cards, and accessible Visual/Markdown/JSON projection switcher with token budget presets.
 - **PH6-06 — Evidence Navigation & Source Deep Links** *(Completed)*: Accessible evidence-snippet source inspector with line numbers, breadcrumbs, and `Esc` dismissal; validated GitHub blob/commit/PR/issue deep links with descriptive `aria-label`s; provenance trace pills; and target-aware one-click jumps from blast radius into Component Explorer, Architecture Topology, and Evolution Timeline.
-- **PH6-07 — Unknowns, Risk & Confidence Presentation**: Unresolved risks, missing evidence alerts, model confidence gauge, and architectural role warnings.
+- **PH6-07 — Unknowns, Risk & Confidence Presentation** *(Completed)*: Dismissible high-contrast unknowns/risk alert card (unindexed dependencies, ambiguous targets, missing coverage, PR collisions, high-risk roles, incomplete evidence) with remediation guidance; accessible dual-bar model confidence meter with groundedness rating; per-target architectural role badges; and per-claim missing-evidence warnings.
 
 #### Part B: SaaS Core, Multi-Tenancy & Platform Security
 - **PH6-08 — GitHub App Integration**: OAuth authentication, webhook handlers, automatic repository sync, and read-only enforcement.

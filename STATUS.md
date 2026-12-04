@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-06 Complete &mdash; Evidence Navigation, Deep Links & Source Inspector
+PH6-07 Complete &mdash; Unknowns, Risk & Confidence Presentation
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-06 Complete / Ready for PH6-07
+IN PROGRESS &mdash; Phase 6 Task PH6-07 Complete / Ready for PH6-08
 
 
 
@@ -285,6 +285,14 @@ developer understand a proposed change before implementation.
   - Blast-radius cross-tab shortcuts: target-aware jumps into Component Explorer (pre-filled search), Architecture Topology (focused edges with clear-focus banner), and Evolution Timeline (resolved to the matching major component).
   - Backend provenance fix: persisted claims now remap logical evidence citations (`ev-code-3`) to stored evidence UUIDs at write time, with a legacy ordinal fallback in the frontend.
   - Added `backend/tests/test_brief_ui_projection.py::test_claim_citations_are_remapped_to_persisted_evidence_ids`; full backend suite `229 passed`, ruff clean, `npm run typecheck` and `next build` clean.
+- **Phase 6 — Task PH6-07 (Unknowns, Risk & Confidence Presentation)**:
+  - High-contrast, dismissible **Unknowns & Risk Alerts** card in `PreChangeInvestigationViewer`: callouts for unindexed external dependencies (resolved via `GET /api/v1/repositories/{id}/dependencies` per target file), ambiguous queries / unresolved targets, missing test coverage (untested changes + stale guarding tests), concurrent in-flight PR collisions, high-risk architectural roles, and claims with incomplete evidence backing; projection `unknowns` surfaced in the UI; explicit remediation guidance per alert; reset + re-show on investigation change.
+  - Accessible **Model Confidence** meter: dual progress bars (`role="progressbar"`, aria min/max/now) for model confidence and citation coverage with numeric percentages, groundedness rating badge (`HIGH`/`MODERATE`/`LOW`/`UNVERIFIED`), and cited/unsupported claim counts; `InvestigationClaim.confidence` mapped end-to-end (backend schema already persists it; `@codeatlas/contracts` + `mapInvestigation` updated) with conservative classification-based fallback for legacy claims.
+  - **Architectural role impact** warnings: per-target role badges resolved from indexed `ArchitectureOverview.majorComponents` (longest-prefix ownership, `dominantRole` or `symbolRoles` fallback); high-risk `entity`/`middleware` roles flagged; `architecture` prop wired from `ArchitectureExplorer`.
+  - **Missing evidence** warnings: per-claim `Missing evidence` badge + aggregated alert when claims are uncited or lack AST (`code` + `path`) or historical (`commit`/`pull_request`/`issue`) backing; claim-level confidence display; `resolveClaimEvidence` extracted (legacy `ev-*-N` ordinal fallback preserved).
+  - New pure logic module `frontend/src/lib/investigationRisk.ts`.
+  - Frontend unit tests: added minimal test runner (`sucrase` + Node `node:test`, `npm test` in `frontend/`); `frontend/tests/investigationRisk.test.ts` — 16 tests, all passing.
+  - Verification: full backend suite `229 passed`, ruff-clean baseline unaffected, `@codeatlas/contracts` build, `npm run typecheck`, `next build`, `npm test` clean.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -295,7 +303,7 @@ developer understand a proposed change before implementation.
 ## Remaining
 
 - **Phase 6**: SaaS Experience & Core:
-  - *Part A (SaaS Experience & Investigation UI)*: PH6-07 (Unknowns, Risk & Confidence).
+  - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
   - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 (GitHub App), PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging).
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
@@ -306,7 +314,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-07 (Unknowns, Risk & Confidence Presentation).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-08 (GitHub App Integration).
 
 ## Session Rule
 
@@ -323,7 +331,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-12-02
+2026-12-04
 
 
 

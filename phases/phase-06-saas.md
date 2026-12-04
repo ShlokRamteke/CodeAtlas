@@ -107,10 +107,10 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] Cross-tab shortcuts: 1-click jumps from blast-radius files into Component Explorer, Architecture Topology, and Evolution Timeline.
 
 #### PH6-07: Unknowns, Risk & Confidence Presentation
-- [ ] High-contrast, dismissible Unknowns & Risk Alerts card: clear callouts for unindexed dependencies, ambiguous queries, and missing test coverage.
-- [ ] Accessible model confidence meter: dual visual progress bar and numerical percentage with groundedness rating.
-- [ ] Architectural role impact warning badges: contextual alerts when modifying high-risk `entity` or `middleware` components.
-- [ ] Missing evidence warnings: prominent visual badges when assertions lack historical commit or AST backing.
+- [x] High-contrast, dismissible Unknowns & Risk Alerts card: clear callouts for unindexed dependencies, ambiguous queries, and missing test coverage, with explicit remediation guidance.
+- [x] Accessible model confidence meter: dual visual progress bar and numerical percentage with groundedness rating.
+- [x] Architectural role impact warning badges: contextual alerts when modifying high-risk `entity` or `middleware` components.
+- [x] Missing evidence warnings: prominent visual badges when assertions lack historical commit or AST backing.
 
 ---
 
@@ -154,7 +154,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 
 - [x] **PH6-05**: Pre-Change Investigation Brief interactive UI presents actionable conclusions first (blast radius, risk tier, guarding tests, broken invariants) with deep statistical math (Kamei metrics, Shannon entropy, split decomposition) accessible via progressive disclosure drawers.
 - [x] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
-- [ ] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
+- [x] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
 - [ ] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
 - [ ] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
 - [ ] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.

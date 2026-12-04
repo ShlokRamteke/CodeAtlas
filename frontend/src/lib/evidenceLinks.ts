@@ -128,6 +128,26 @@ export interface ProvenanceHop {
 }
 
 /**
+ * Resolve a claim's cited evidence IDs to persisted evidence records. Supports the
+ * legacy logical-ID format (`ev-code-3`) written before PH6-06.
+ */
+export function resolveClaimEvidence(
+  claim: InvestigationClaim,
+  evidence: EvidenceItem[]
+): EvidenceItem[] {
+  const evidenceById = new Map(evidence.map((item) => [item.id, item]));
+  return (claim.evidenceIds || [])
+    .map((id) => {
+      const direct = evidenceById.get(id);
+      if (direct) return direct;
+      // Legacy investigations persisted logical IDs (ev-code-3) instead of UUIDs.
+      const ordinal = /^ev-[\w-]*?(\d+)$/.exec(id);
+      return ordinal ? evidence[Number(ordinal[1]) - 1] : undefined;
+    })
+    .filter((item): item is EvidenceItem => Boolean(item));
+}
+
+/**
  * Build a compact claim -> evidence -> commit -> PR -> issue -> ADR trace using only
  * identifiers actually present in the cited evidence. Missing hops are omitted rather
  * than fabricated.
@@ -137,16 +157,7 @@ export function claimProvenance(
   claim: InvestigationClaim,
   evidence: EvidenceItem[]
 ): ProvenanceHop[] {
-  const evidenceById = new Map(evidence.map((item) => [item.id, item]));
-  const cited = (claim.evidenceIds || [])
-    .map((id) => {
-      const direct = evidenceById.get(id);
-      if (direct) return direct;
-      // Legacy investigations persisted logical IDs (ev-code-3) instead of UUIDs.
-      const ordinal = /^ev-[\w-]*?(\d+)$/.exec(id);
-      return ordinal ? evidence[Number(ordinal[1]) - 1] : undefined;
-    })
-    .filter((item): item is EvidenceItem => Boolean(item));
+  const cited = resolveClaimEvidence(claim, evidence);
 
   const hops: ProvenanceHop[] = [
     { id: "claim", kind: "claim", label: "Claim", url: null },
