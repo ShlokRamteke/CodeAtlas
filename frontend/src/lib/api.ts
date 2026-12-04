@@ -46,6 +46,8 @@ import type {
   RepositoryFileItem,
   PreFlightImpactRequest,
   PreFlightImpactResponse,
+  GitHubSessionResponse,
+  GitHubInstallation,
 } from "@codeatlas/contracts";
 
 
@@ -1774,4 +1776,64 @@ export function exportRepositoryArchitectureUrl(
   const params = new URLSearchParams({ format });
   if (component) params.append("component", component);
   return `${API_BASE}/api/v1/repositories/${repositoryId}/architecture/export?${params.toString()}`;
+}
+
+// ---------------------------------------------------------------------------
+// GitHub App integration (read-only)
+// ---------------------------------------------------------------------------
+
+function mapGitHubInstallation(raw: any): GitHubInstallation {
+  return {
+    installationId: raw.installation_id ?? raw.installationId,
+    accountLogin: raw.account_login ?? raw.accountLogin,
+    accountType: raw.account_type ?? raw.accountType ?? "User",
+    repositorySelection: raw.repository_selection ?? raw.repositorySelection ?? "selected",
+    readOnly: raw.read_only ?? raw.readOnly ?? true,
+    suspended: raw.suspended ?? false,
+    repositoriesCount: raw.repositories_count ?? raw.repositoriesCount ?? 0,
+  };
+}
+
+export async function fetchGitHubSession(): Promise<GitHubSessionResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/github/session`, {
+      cache: "no-store",
+      credentials: "include",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      authenticated: Boolean(data.authenticated),
+      user: data.user
+        ? {
+            id: data.user.id,
+            login: data.user.login,
+            avatarUrl: data.user.avatar_url || data.user.avatarUrl,
+            htmlUrl: data.user.html_url || data.user.htmlUrl,
+          }
+        : undefined,
+      installations: Array.isArray(data.installations)
+        ? data.installations.map(mapGitHubInstallation)
+        : [],
+      appConfigured: Boolean(data.app_configured ?? data.appConfigured),
+      oauthConfigured: Boolean(data.oauth_configured ?? data.oauthConfigured),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function githubOAuthStartUrl(nextPath = "/"): string {
+  return `${API_BASE}/api/v1/github/oauth/start?next=${encodeURIComponent(nextPath)}`;
+}
+
+export function githubInstallStartUrl(nextPath = "/"): string {
+  return `${API_BASE}/api/v1/github/install/start?next=${encodeURIComponent(nextPath)}`;
+}
+
+export async function logoutGitHub(): Promise<void> {
+  await fetch(`${API_BASE}/api/v1/github/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
 }

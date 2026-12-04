@@ -18,6 +18,7 @@ import {
 import type { HealthResponse, Repository } from "@codeatlas/contracts";
 import { fetchHealth, fetchRepositories, connectGitHubRepository, reindexRepository } from "@/lib/api";
 import { ArchitectureExplorer } from "@/components/ArchitectureExplorer";
+import { GitHubAppConnection } from "@/components/GitHubAppConnection";
 
 export default function Home() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -206,6 +207,9 @@ export default function Home() {
                 </div>
               )}
             </form>
+            <div className="mt-4">
+              <GitHubAppConnection />
+            </div>
           </div>
         </section>
 

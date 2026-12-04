@@ -149,7 +149,7 @@ Turn the change-investigation engine into a clear developer-facing web experienc
 - **PH6-07 — Unknowns, Risk & Confidence Presentation** *(Completed)*: Dismissible high-contrast unknowns/risk alert card (unindexed dependencies, ambiguous targets, missing coverage, PR collisions, high-risk roles, incomplete evidence) with remediation guidance; accessible dual-bar model confidence meter with groundedness rating; per-target architectural role badges; and per-claim missing-evidence warnings.
 
 #### Part B: SaaS Core, Multi-Tenancy & Platform Security
-- **PH6-08 — GitHub App Integration**: OAuth authentication, webhook handlers, automatic repository sync, and read-only enforcement.
+- **PH6-08 — GitHub App Integration** *(Completed)*: Read-only GitHub App manifest and OAuth login with signed, expiring state and HttpOnly session cookie; installation flow with server-side session binding; verified, idempotent webhook handlers for `installation`, `installation_repositories`, `push`, and `pull_request`; automatic repository sync on install using existing ingestion/history services; read-only permission enforcement that blocks write-granted installations; and an on-page GitHub connection panel.
 - **PH6-09 — Multi-Tenant Data Isolation & Authorization**: Tenant/User/Organization models, tenant row-level authorization, and permission enforcement.
 - **PH6-10 — Asynchronous Indexing Workers**: Background worker queue (Inngest), async repository ingestion, and real-time progress reporting.
 - **PH6-11 — Rate Limiting, Token Tracking & Cost Controls**: Per-tenant token budget enforcement, API rate limiting, and cost accounting dashboards.

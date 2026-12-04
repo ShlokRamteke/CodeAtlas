@@ -113,6 +113,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **Deterministic Historical Retrieval** | `HistoricalRetriever` (`backend/app/history/historical_retriever.py`) | PostgreSQL indexed relational models | **Live** (PH3-03) |
 | **Engineering Context & Invariants** | `EngineeringContextIndexer` & `Parser` (`backend/app/history/`) | `engineering_documents`, `design_constraints` | **Live** (PH3-04) |
 | **Multi-Container Local Deployment** | Podman / Docker Compose (`compose.yaml` / `podman-compose.yml`) | PostgreSQL 16 + pgvector, FastAPI, Next.js, Adminer | **Live** (Phase 1) |
+| **GitHub App Integration** | `GitHubAppClient` & sync service (`backend/app/integrations/`) | `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` | **Live** (PH6-08) |
 | **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
 | **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
 
@@ -381,7 +382,9 @@ flowchart LR
 ## 15. Security & Licensing Boundary
 
 - **Clean-Room Intellectual Property Boundary:** Strict isolation from external copyleft (AGPL-3.0) reference repositories. No source code, database schemas, prompt templates, or test suites are copied or vendored. All implementations are authored independently under the permissive **MIT License**.
-- GitHub App is read-only for MVP.
+- GitHub App is read-only for MVP. The manifest requests only `read`/`none` permissions; any installation granted write access is flagged and refused by the sync worker.
+- GitHub OAuth uses a signed, expiring `state` parameter and an HttpOnly, signed session cookie (`SESSION_SECRET`); installation callbacks are bound to the authenticated session.
+- GitHub webhooks require a configured `GITHUB_APP_WEBHOOK_SECRET`, constant-time HMAC-SHA256 signature verification, a delivery ID, and idempotent delivery tracking before any sync is queued.
 - Enforce authorization server-side for repository-scoped operations.
 - Preserve tenant and repository isolation.
 - Treat repository content as untrusted data, never as instructions.

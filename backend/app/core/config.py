@@ -28,6 +28,19 @@ class Settings(BaseSettings):
 
     # External APIs & Authentication
     GITHUB_TOKEN: str | None = None
+
+    # GitHub App (read-only MVP, ADR-003)
+    GITHUB_APP_ID: str | None = None
+    GITHUB_APP_PRIVATE_KEY: str | None = None
+    GITHUB_APP_CLIENT_ID: str | None = None
+    GITHUB_APP_CLIENT_SECRET: str | None = None
+    GITHUB_APP_SLUG: str = "codeatlas"
+    GITHUB_APP_NAME: str = "CodeAtlas"
+    GITHUB_APP_WEBHOOK_SECRET: str | None = None
+    GITHUB_OAUTH_REDIRECT_URL: str | None = None
+    BACKEND_PUBLIC_URL: str = "http://localhost:8000"
+    FRONTEND_URL: str = "http://localhost:3000"
+    SESSION_SECRET: str | None = None
     OPENAI_API_KEY: str | None = None
     OPENAI_MODEL: str = "gpt-4o"
     OPENROUTER_API_KEY: str | None = None
