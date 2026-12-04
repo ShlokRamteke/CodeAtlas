@@ -2137,6 +2137,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           <PreChangeInvestigationViewer
             repository={repository}
             initialTargetPath={prefilledInvestigationTarget}
+            architecture={architecture}
             onNavigateTab={(tab, target) => {
               if (tab === "components") {
                 setComponentSearchTarget(target || "");

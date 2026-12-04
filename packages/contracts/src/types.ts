@@ -548,6 +548,7 @@ export interface InvestigationClaim {
   classification: ClaimClassification;
   statement: string;
   evidenceIds: string[];
+  confidence?: number;
 }
 
 export interface KameiMetrics {

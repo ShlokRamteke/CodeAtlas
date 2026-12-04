@@ -619,6 +619,7 @@ function mapInvestigation(data: any): InvestigationResponse {
       classification: c.classification,
       statement: c.statement,
       evidenceIds: c.evidence_ids || [],
+      confidence: typeof c.confidence === "number" ? c.confidence : undefined,
     })),
     tokenUsage: data.token_usage ? {
       promptTokens: data.token_usage.prompt_tokens || 0,

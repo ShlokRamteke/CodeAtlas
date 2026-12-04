@@ -39,6 +39,8 @@ import {
   History,
 } from "lucide-react";
 import type {
+  ArchitectureOverview,
+  CodeDependencyItem,
   InvestigationResponse,
   Repository,
   InvestigationProjectionResponse,
@@ -53,16 +55,33 @@ import {
   fetchInvestigationProjection,
   fetchInvestigationReference,
   fetchInvestigationOwnership,
+  fetchRepositoryDependencies,
 } from "@/lib/api";
 import { InvestigationEntryFlow } from "./InvestigationEntryFlow";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { claimProvenance, evidenceLink } from "@/lib/evidenceLinks";
+import {
+  deriveClaimEvidenceGaps,
+  deriveRoleImpacts,
+  deriveUnindexedDependencies,
+  summarizeClaimConfidence,
+} from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
 
 interface PreChangeInvestigationViewerProps {
   repository: Repository;
   initialTargetPath?: string;
+  architecture?: ArchitectureOverview | null;
   onNavigateTab?: (tab: string, target?: string) => void;
+}
+
+interface RiskAlert {
+  id: string;
+  severity: "high" | "medium" | "low";
+  title: string;
+  description: string;
+  remediation?: string;
+  items?: string[];
 }
 
 function isFallbackInvestigation(inv: InvestigationResponse | null): boolean {
@@ -85,6 +104,7 @@ function isFallbackInvestigation(inv: InvestigationResponse | null): boolean {
 export function PreChangeInvestigationViewer({
   repository,
   initialTargetPath,
+  architecture,
   onNavigateTab,
 }: PreChangeInvestigationViewerProps) {
   const [investigations, setInvestigations] = useState<InvestigationResponse[]>([]);
@@ -105,6 +125,8 @@ export function PreChangeInvestigationViewer({
   const [loadingRef, setLoadingRef] = useState(false);
   const [sourceEvidence, setSourceEvidence] = useState<EvidenceItem | null>(null);
   const sourceCloseRef = useRef<HTMLButtonElement | null>(null);
+  const [riskAlertsDismissed, setRiskAlertsDismissed] = useState(false);
+  const [targetDependencies, setTargetDependencies] = useState<CodeDependencyItem[]>([]);
 
   // Interactive checklist state
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
@@ -145,6 +167,8 @@ export function PreChangeInvestigationViewer({
     setShowFileOwnershipDrawer(false);
     setShowEvidenceDrawer(false);
     setSourceEvidence(null);
+    setRiskAlertsDismissed(false);
+    setTargetDependencies([]);
   }, [selectedInv?.id]);
 
   // Load ownership report for selected investigation
@@ -556,6 +580,188 @@ export function PreChangeInvestigationViewer({
     return targetPath || callerPath || synthesizedBrief?.affectedComponents?.[0] || undefined;
   }, [synthesizedBrief]);
 
+  const targetFileKey = synthesizedBrief?.targetFiles?.join("\u0000") || "";
+
+  // Fetch dependency records for target files so unindexed external packages can be
+  // surfaced without pretending they are part of the local blast-radius graph.
+  useEffect(() => {
+    if (!selectedInv || !targetFileKey) {
+      setTargetDependencies([]);
+      return;
+    }
+    let cancelled = false;
+    const targets = targetFileKey.split("\u0000").filter(Boolean).slice(0, 8);
+    Promise.all(
+      targets.map((path) => fetchRepositoryDependencies(repository.id, path))
+    ).then((results) => {
+      if (!cancelled) setTargetDependencies(results.flat());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [repository.id, selectedInv?.id, targetFileKey]);
+
+  const confidenceSummary = useMemo(
+    () => summarizeClaimConfidence(selectedInv?.claims || [], selectedInv?.evidence || []),
+    [selectedInv?.claims, selectedInv?.evidence]
+  );
+
+  const claimEvidenceGaps = useMemo(
+    () => deriveClaimEvidenceGaps(selectedInv?.claims || [], selectedInv?.evidence || []),
+    [selectedInv?.claims, selectedInv?.evidence]
+  );
+
+  const claimGapById = useMemo(
+    () => new Map(claimEvidenceGaps.map((gap) => [gap.claimId, gap])),
+    [claimEvidenceGaps]
+  );
+
+  const roleImpacts = useMemo(
+    () => deriveRoleImpacts(synthesizedBrief?.targetFiles || [], architecture),
+    [synthesizedBrief?.targetFiles, architecture]
+  );
+
+  const unindexedDependencies = useMemo(
+    () => deriveUnindexedDependencies(targetDependencies, synthesizedBrief?.targetFiles || []),
+    [targetDependencies, synthesizedBrief?.targetFiles]
+  );
+
+  const knownUnknowns = useMemo(() => {
+    const raw = ((projection?.contentJson || {}) as any).unknowns;
+    if (!Array.isArray(raw)) return [] as string[];
+    return raw
+      .filter(
+        (value: unknown): value is string =>
+          typeof value === "string" && value.trim().length > 0
+      )
+      // The coverage-gaps alert renders untested targets with file-level detail.
+      .filter((value: string) => !value.startsWith("Untested targets:"));
+  }, [projection?.contentJson]);
+
+  const riskAlerts = useMemo<RiskAlert[]>(() => {
+    if (!selectedInv || !synthesizedBrief) return [];
+    const alerts: RiskAlert[] = [];
+
+    if (synthesizedBrief.targetFiles.length === 0) {
+      alerts.push({
+        id: "ambiguous-target",
+        severity: "high",
+        title: "Target resolution incomplete",
+        description:
+          "No concrete target files were resolved from this query. The investigation may be ambiguous — refine the query or choose an AST file/symbol before relying on the brief.",
+        remediation:
+          "Remediation: re-run with an explicit target file or symbol from the indexed AST selector; avoid free-form queries.",
+      });
+    }
+
+    const highRiskRoles = roleImpacts.filter((impact) => impact.highRisk);
+    if (highRiskRoles.length > 0) {
+      alerts.push({
+        id: "role-impact",
+        severity: "high",
+        title: "High-risk architectural role in change scope",
+        description:
+          "Target files belong to Entity or Middleware components, where contract, ordering, or persistence changes can ripple across consumers.",
+        items: highRiskRoles.map(
+          (impact) =>
+            `${impact.path} → ${impact.role} component (${impact.componentPath})`
+        ),
+        remediation:
+          "Remediation: verify all inbound callers and persisted data contracts, preserve backwards compatibility, and run the full guarding suite for this component.",
+      });
+    }
+
+    if (unindexedDependencies.length > 0) {
+      alerts.push({
+        id: "unindexed-dependencies",
+        severity: "medium",
+        title: "External dependencies outside the indexed graph",
+        description: `${unindexedDependencies.length} external package${
+          unindexedDependencies.length === 1 ? "" : "s"
+        } imported by target files cannot be resolved by local blast-radius analysis.`,
+        items: unindexedDependencies.map((dep) => dep.packageName),
+        remediation:
+          "Remediation: manually verify upstream API contracts of these packages and check their changelogs; external changes are invisible to this repository's blast-radius graph.",
+      });
+    }
+
+    if (synthesizedBrief.hasCoverageGaps) {
+      const untested = synthesizedBrief.untestedChanges
+        .map((item: any) => item.target_file || item.targetFile)
+        .filter((value: unknown): value is string => typeof value === "string" && value.length > 0);
+      const stale = synthesizedBrief.staleTests
+        .map((item: any) => item.target_file || item.targetFile)
+        .filter((value: unknown): value is string => typeof value === "string" && value.length > 0);
+      alerts.push({
+        id: "coverage-gaps",
+        severity: untested.length > 0 ? "high" : "medium",
+        title: "Missing guarding test coverage",
+        description:
+          untested.length > 0
+            ? `${untested.length} target file${untested.length === 1 ? "" : "s"} have no linked guarding tests.`
+            : `${stale.length} guarding test file${stale.length === 1 ? "" : "s"} appear stale for the proposed change.`,
+        items: Array.from(new Set([...untested, ...stale])).slice(0, 8),
+        remediation: untested.length > 0
+          ? "Remediation: author guarding tests for the listed files and run them before deployment."
+          : "Remediation: update the stale guarding tests to assert modified behavior for this change.",
+      });
+    }
+
+    if (synthesizedBrief.hasDirectConflicts) {
+      alerts.push({
+        id: "direct-pr-conflict",
+        severity: "high",
+        title: "Concurrent PR collision",
+        description:
+          "Another in-flight pull request modifies a target file directly. Rebase or coordinate before implementation.",
+        remediation:
+          "Remediation: sync with the listed PR author, rebase on their branch or wait for merge, then re-run this investigation.",
+        items: synthesizedBrief.overlappingPrs
+          .slice(0, 5)
+          .map((pr: any) => `PR #${pr.pr_number ?? pr.prNumber}: ${pr.pr_title ?? pr.prTitle ?? ""}`),
+      });
+    }
+
+    if (claimEvidenceGaps.length > 0) {
+      alerts.push({
+        id: "missing-evidence",
+        severity: "medium",
+        title: "Claims with incomplete evidence backing",
+        description: `${claimEvidenceGaps.length} synthesised claim${
+          claimEvidenceGaps.length === 1 ? "" : "s"
+        } lack AST or historical commit/PR/issue support. Treat them as hypotheses, not verified facts.`,
+        remediation:
+          "Remediation: manually verify these assertions against the source tree or history; cite supporting evidence before acting on them.",
+        items: claimEvidenceGaps.slice(0, 6).map((gap) => {
+          const missing = [
+            gap.uncited ? "uncited" : null,
+            gap.missingAst ? "no AST" : null,
+            gap.missingHistory ? "no history" : null,
+          ]
+            .filter(Boolean)
+            .join(", ");
+          return `${gap.claimId} — ${missing}`;
+        }),
+      });
+    }
+
+    return alerts;
+  }, [selectedInv, synthesizedBrief, roleImpacts, unindexedDependencies, claimEvidenceGaps]);
+
+  const riskAlertCount = riskAlerts.length + knownUnknowns.length;
+
+  const groundednessBadgeClass =
+    confidenceSummary.groundedness === "HIGH"
+      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+      : confidenceSummary.groundedness === "MODERATE"
+      ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+      : confidenceSummary.groundedness === "LOW"
+      ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
+      : "bg-slate-800/80 text-slate-400 border-slate-700";
+
+  const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
+  const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
+
   return (
     <div className="space-y-8">
       {/* Header Banner */}
@@ -719,14 +925,30 @@ export function PreChangeInvestigationViewer({
                         <Target className="w-3.5 h-3.5 text-indigo-400" />
                         Target Scope:
                       </span>
-                      {synthesizedBrief.targetFiles.map((tf, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-mono text-xs"
-                        >
-                          {tf}
-                        </span>
-                      ))}
+                      {synthesizedBrief.targetFiles.map((tf, idx) => {
+                        const impact = roleImpacts.find((item) => item.path === tf);
+                        return (
+                          <span
+                            key={idx}
+                            className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-mono text-xs inline-flex items-center gap-1.5"
+                          >
+                            <span>{tf}</span>
+                            {impact && (
+                              <span
+                                className={`text-[9px] font-bold uppercase px-1 py-0.5 rounded border ${
+                                  impact.highRisk
+                                    ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                                    : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                }`}
+                                title={`${impact.role} component: ${impact.componentPath}`}
+                              >
+                                {impact.role}
+                                {impact.highRisk ? " !" : ""}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -1078,6 +1300,183 @@ export function PreChangeInvestigationViewer({
               {/* ===================================================================== */}
               {activeTab === "visual" && (
                 <div id="panel-visual" role="tabpanel" className="space-y-6">
+                  {/* PRIMARY SECTION 0: Unknowns, Risk Alerts & Confidence Meter */}
+                  <div className="grid gap-4 lg:grid-cols-3">
+                    {!riskAlertsDismissed &&
+                      (riskAlerts.length > 0 || knownUnknowns.length > 0) && (
+                        <div
+                          role="region"
+                          aria-label="Unknowns and risk alerts"
+                          className="lg:col-span-2 rounded-xl border border-amber-500/40 bg-amber-950/20 p-5 space-y-3 shadow-lg shadow-amber-950/20"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+                              <h4 className="text-sm font-bold text-amber-200">
+                                Unknowns &amp; Risk Alerts
+                                <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 align-middle">
+                                  {riskAlertCount}
+                                </span>
+                              </h4>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setRiskAlertsDismissed(true)}
+                              aria-label="Dismiss unknowns and risk alerts"
+                              className="p-1 rounded text-amber-300/70 hover:text-amber-100 hover:bg-amber-500/10 transition focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+
+                          <p className="text-[11px] text-amber-200/70 leading-relaxed">
+                            Signals below are derived from persisted investigation evidence and
+                            indexed metadata. They mark where this brief is incomplete, not
+                            confirmed defects.
+                          </p>
+
+                          <ul className="space-y-2">
+                            {riskAlerts.map((alert) => (
+                              <li
+                                key={alert.id}
+                                className="p-3 rounded-lg bg-slate-950/60 border border-amber-500/20 space-y-1"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
+                                      alert.severity === "high"
+                                        ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                                        : alert.severity === "medium"
+                                        ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                                        : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                    }`}
+                                  >
+                                    {alert.severity}
+                                  </span>
+                                  <span className="text-xs font-semibold text-slate-100">
+                                    {alert.title}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-400 leading-relaxed">
+                                  {alert.description}
+                                </p>
+                                {alert.remediation && (
+                                  <p className="text-[10px] text-emerald-300/90 leading-relaxed">
+                                    {alert.remediation}
+                                  </p>
+                                )}
+                                {alert.items && alert.items.length > 0 && (
+                                  <ul className="space-y-0.5 pt-0.5">
+                                    {alert.items.map((item, itemIdx) => (
+                                      <li
+                                        key={itemIdx}
+                                        className="text-[10px] font-mono text-amber-200/80 break-words"
+                                      >
+                                        {item}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            ))}
+                            {knownUnknowns.map((unknown, idx) => (
+                              <li
+                                key={`unknown-${idx}`}
+                                className="p-3 rounded-lg bg-slate-950/60 border border-amber-500/20"
+                              >
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border bg-slate-800/80 text-slate-300 border-slate-700">
+                                    unknown
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-300 leading-relaxed">
+                                  {unknown}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                    <div
+                      className={`rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 ${
+                        riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
+                          ? "lg:col-span-3"
+                          : ""
+                      }`}
+                      aria-label="Model confidence and groundedness"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Activity className="w-4 h-4 text-cyan-400" />
+                          <h4 className="text-sm font-bold text-white">Model Confidence</h4>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${groundednessBadgeClass}`}
+                          title="Groundedness is derived from the share of claims backed by cited evidence."
+                        >
+                          {confidenceSummary.groundedness}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        <div>
+                          <div className="flex items-center justify-between text-[11px] mb-1">
+                            <span className="text-slate-400">Model confidence</span>
+                            <span className="font-mono font-semibold text-cyan-300">
+                              {modelConfidencePct}%
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-label="Model confidence"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={modelConfidencePct}
+                            className="h-2 w-full rounded-full bg-slate-800 overflow-hidden"
+                          >
+                            <div
+                              className="h-full rounded-full bg-cyan-500 transition-all"
+                              style={{ width: `${modelConfidencePct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between text-[11px] mb-1">
+                            <span className="text-slate-400">Citation coverage</span>
+                            <span className="font-mono font-semibold text-indigo-300">
+                              {citationCoveragePct}%
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-label="Citation coverage"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={citationCoveragePct}
+                            className="h-2 w-full rounded-full bg-slate-800 overflow-hidden"
+                          >
+                            <div
+                              className="h-full rounded-full bg-indigo-500 transition-all"
+                              style={{ width: `${citationCoveragePct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-800/60">
+                        <span>
+                          {confidenceSummary.citedClaims}/{confidenceSummary.totalClaims} claims
+                          cited
+                        </span>
+                        <span>
+                          {confidenceSummary.unsupportedClaims} unsupported
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* PRIMARY SECTION A: Actionable Blueprint, Checklist & Blast Radius Callers */}
                   <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2096,12 +2495,17 @@ export function PreChangeInvestigationViewer({
                         selectedInv.claims.map((claim, idx) => {
                           const isFact = claim.classification === "fact";
                           const isInf = claim.classification === "inference";
+                          const gap = claimGapById.get(claim.id);
+                          const claimConfidencePct =
+                            typeof claim.confidence === "number"
+                              ? Math.round(Math.min(1, Math.max(0, claim.confidence)) * 100)
+                              : null;
                           return (
                             <div
                               key={idx}
                               className="p-3.5 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-2"
                             >
-                              <div className="flex items-center justify-between">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span
                                   className={`text-[11px] font-semibold px-2 py-0.5 rounded uppercase ${
                                     isFact
@@ -2113,6 +2517,27 @@ export function PreChangeInvestigationViewer({
                                 >
                                   {claim.classification}
                                 </span>
+                                <div className="flex items-center gap-1.5">
+                                  {gap && (
+                                    <span
+                                      className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30"
+                                      title={[
+                                        gap.uncited ? "no cited evidence" : null,
+                                        gap.missingAst ? "no AST/code evidence" : null,
+                                        gap.missingHistory ? "no commit/PR/issue history" : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join("; ")}
+                                    >
+                                      Missing evidence
+                                    </span>
+                                  )}
+                                  {claimConfidencePct !== null && (
+                                    <span className="text-[10px] font-mono text-slate-400">
+                                      {claimConfidencePct}% confidence
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <p className="text-xs text-slate-200 leading-relaxed font-sans">
                                 {claim.statement}
