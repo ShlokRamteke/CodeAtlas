@@ -13,6 +13,11 @@ from app.models.engineering_doc import (
     EngineeringDocument,
 )
 from app.models.evidence import Evidence, EvidenceSourceType
+from app.models.github_app import (
+    GitHubInstallation,
+    GitHubInstallationRepository,
+    GitHubWebhookDelivery,
+)
 from app.models.historical_link import (
     CommitIssueLink,
     CommitPullRequestLink,
@@ -46,6 +51,9 @@ __all__ = [
     "IssueState",
     "Evidence",
     "EvidenceSourceType",
+    "GitHubInstallation",
+    "GitHubInstallationRepository",
+    "GitHubWebhookDelivery",
     "Investigation",
     "InvestigationStatus",
     "EngineeringDocument",

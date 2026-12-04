@@ -1241,3 +1241,36 @@ export interface PreFlightImpactResponse {
   estimatedModelCalls: number;
 }
 
+
+// ---------------------------------------------------------------------------
+// GitHub App integration (Phase 6, read-only)
+// ---------------------------------------------------------------------------
+
+export interface GitHubUser {
+  id: number;
+  login: string;
+  avatarUrl?: string;
+  htmlUrl?: string;
+}
+
+export interface GitHubInstallation {
+  installationId: number;
+  accountLogin: string;
+  accountType: string;
+  repositorySelection: string;
+  readOnly: boolean;
+  suspended: boolean;
+  repositoriesCount: number;
+}
+
+export interface GitHubSessionResponse {
+  authenticated: boolean;
+  user?: GitHubUser;
+  installations: GitHubInstallation[];
+  appConfigured: boolean;
+  oauthConfigured: boolean;
+}
+
+export interface GitHubManifestResponse {
+  manifest: Record<string, unknown>;
+}

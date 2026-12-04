@@ -449,3 +449,27 @@ Generative LLMs are too slow (1–5 seconds per call), expensive, and prone to h
 - Indexing components degrade gracefully to deterministic heuristic defaults if the model is unreachable.
 - No third-party cloud API keys or internet access required for repository semantic indexing.
 
+
+---
+
+## ADR-020 — GitHub App Read-Only OAuth, Signed Sessions, and Verified Idempotent Webhooks
+
+**Status:** Accepted
+
+**Date:** 2026-12-04
+
+**Decision**
+
+1. Integrate GitHub through a **read-only GitHub App** (ADR-003). The App manifest requests only `contents: read`, `metadata: read`, `issues: read`, and `pull_requests: read`, and subscribes to `installation`, `installation_repositories`, `push`, and `pull_request` events.
+2. Use standard GitHub OAuth for user identity, with a signed, expiring `state` payload (HMAC-SHA256) and a signed, HttpOnly session cookie keyed by `SESSION_SECRET`. Installation callbacks require an authenticated session and a state payload bound to that login.
+3. Verify every webhook with `X-Hub-Signature-256` using a constant-time HMAC comparison against `GITHUB_APP_WEBHOOK_SECRET`, require `X-GitHub-Delivery`, and persist delivery IDs to make processing idempotent.
+4. Reuse the existing `GitHubRepoFetcher`, `IngestionEngine`, and historical linkers for installation/push sync rather than introducing a parallel ingestion path. Installation access tokens are minted per sync and never persisted.
+5. Treat any installation that grants write permissions as unsupported: mark it `read_only = false`, refuse synchronization, and surface the condition to the UI. Do not request or use write scopes for the MVP.
+
+**Reason**
+
+Pre-change investigation is a read-only product. A dedicated GitHub App gives fine-grained, revocable repository access without user PATs, while signed sessions and webhook verification prevent forged installs and spoofed events. Delivery deduplication keeps webhook retries safe.
+
+**Trade-off**
+
+OAuth/session handling is intentionally minimal and not yet multi-tenant or role-aware; PH6-09 replaces the login-only session with tenant/user/role authorization. Sync currently runs as a FastAPI background task and will move to the async worker queue in PH6-10.

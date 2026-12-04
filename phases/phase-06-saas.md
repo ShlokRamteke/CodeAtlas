@@ -117,10 +117,10 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 ### Part B: SaaS Core, Multi-Tenancy & Platform Security
 
 #### PH6-08: GitHub App Integration (OAuth, Webhooks & Installation Flow)
-- [ ] GitHub App manifest configuration and OAuth web login flow.
-- [ ] Webhook handlers: `installation`, `installation_repositories`, `push`, `pull_request`.
-- [ ] Automatic repository synchronization upon GitHub App installation.
-- [ ] Read-only repository access enforcement (ADR-002, AGENTS.md security rules).
+- [x] GitHub App manifest configuration and OAuth web login flow.
+- [x] Webhook handlers: `installation`, `installation_repositories`, `push`, `pull_request`.
+- [x] Automatic repository synchronization upon GitHub App installation.
+- [x] Read-only repository access enforcement (ADR-003, AGENTS.md security rules).
 
 #### PH6-09: Multi-Tenant Data Isolation & Authorization
 - [ ] Database models: `Tenant`, `User`, `Organization`, `Membership` (roles: `owner`, `admin`, `member`, `viewer`).
@@ -155,7 +155,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-05**: Pre-Change Investigation Brief interactive UI presents actionable conclusions first (blast radius, risk tier, guarding tests, broken invariants) with deep statistical math (Kamei metrics, Shannon entropy, split decomposition) accessible via progressive disclosure drawers.
 - [x] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
 - [x] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
-- [ ] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
+- [x] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
 - [ ] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
 - [ ] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.
 - [ ] **PH6-11**: Token usage, model costs, and rate limits are enforced per tenant.

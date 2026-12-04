@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-07 Complete &mdash; Unknowns, Risk & Confidence Presentation
+PH6-08 Complete &mdash; GitHub App Integration (OAuth, Webhooks & Installation Flow)
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-07 Complete / Ready for PH6-08
+IN PROGRESS &mdash; Phase 6 Task PH6-08 Complete / Ready for PH6-09
 
 
 
@@ -293,6 +293,16 @@ developer understand a proposed change before implementation.
   - New pure logic module `frontend/src/lib/investigationRisk.ts`.
   - Frontend unit tests: added minimal test runner (`sucrase` + Node `node:test`, `npm test` in `frontend/`); `frontend/tests/investigationRisk.test.ts` — 16 tests, all passing.
   - Verification: full backend suite `229 passed`, ruff-clean baseline unaffected, `@codeatlas/contracts` build, `npm run typecheck`, `next build`, `npm test` clean.
+- **Phase 6 — Task PH6-08 (GitHub App Integration — OAuth, Webhooks & Read-Only Sync)**:
+  - Minimal read-only GitHub App client (`backend/app/integrations/github_app.py`): app JWT (RS256, lazy PyJWT import), installation access tokens, installation repository discovery, OAuth code exchange, and user/installation lookups. `is_read_only_permissions()` rejects any non-`read`/`none` grant; `verify_webhook_signature()` validates `X-Hub-Signature-256` with constant-time HMAC comparison.
+  - GitHub App manifest endpoint (`GET /api/v1/github/app/manifest`) declaring read-only `contents`/`metadata`/`issues`/`pull_requests` permissions and `installation`, `installation_repositories`, `push`, `pull_request` events.
+  - OAuth + installation flow: `GET /oauth/start` → GitHub authorize → `GET /oauth/callback` (signed, expiring state), `GET /install/start` (session-bound signed state) → `GET /install/callback`; HttpOnly signed session cookie (`app/core/session.py`) with `SESSION_SECRET`; `GET /session` and `GET /installations` return only installations bound to the signed-in login.
+  - Verified, idempotent webhook endpoint (`POST /api/v1/github/webhook`): requires configured secret and `X-GitHub-Delivery`, records deliveries for dedupe, handles `installation` (created/deleted/permissions), `installation_repositories` (add/remove), `push` (queued resync) and `pull_request` (state/title/labels update). Payloads are never logged raw.
+  - Persistence: `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` models + Alembic `0009_github_app`; installation sync reuses existing `GitHubRepoFetcher` + `IngestionEngine` + history linkers, refuses sync when an installation holds write permissions, and records `blocked_read_only`/`failed` status instead of silently proceeding.
+  - Frontend: `GitHubAppConnection` panel on the home page showing configured/unconfigured state, GitHub sign-in, session-bound installation status (read-only/write badge, repo count, suspended), install action, sign-out, and OAuth/installation result messaging; contract types added to `@codeatlas/contracts`.
+  - Config/env: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_APP_NAME`, `GITHUB_APP_WEBHOOK_SECRET`, `GITHUB_OAUTH_REDIRECT_URL`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL`, `SESSION_SECRET`; `pyjwt[crypto]` dependency; documented in `.env.example`, `compose.yaml`, and `podman-compose.yml`.
+  - Tests: `backend/tests/test_github_app.py` — 16 tests covering signature verification, permission classification, signed session tamper/expiry, webhook secret/signature/delivery validation, idempotent duplicate delivery, installation create/delete, write-permission flagging, pull-request webhook updates, manifest read-only declarations, OAuth/install auth requirements, and session status.
+  - Verification: full backend suite `245 passed`, `ruff check` + `ruff format --check` clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0009_github_app` applied to the local Podman database; live endpoints verified (`/session`, `/app/manifest`, `/install/start` → 401, `/webhook` without secret → 503); UI panel browser-verified with no console errors.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -304,7 +314,7 @@ developer understand a proposed change before implementation.
 
 - **Phase 6**: SaaS Experience & Core:
   - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 (GitHub App), PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging).
+  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 complete; PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging) remaining.
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -314,7 +324,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-08 (GitHub App Integration).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-09 (Multi-Tenant Data Isolation & Authorization).
 
 ## Session Rule
 
