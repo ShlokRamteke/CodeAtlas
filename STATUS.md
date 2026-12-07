@@ -2,7 +2,7 @@
 
 ## Current Phase
 
-Phase 6 &mdash; SaaS Experience & Core (In Progress)
+Phase 6 &mdash; SaaS Experience & Core (Complete)
 
 ## Current Task
 
@@ -22,6 +22,9 @@ uses current code, relationships, history, and engineering evidence to help a
 developer understand a proposed change before implementation.
 
 ## Completed
+
+> Test counts recorded in individual entries below are point-in-time snapshots
+> from the session that logged them. The current full backend suite is 277 tests.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -166,7 +169,7 @@ developer understand a proposed change before implementation.
   - Contracts & Frontend UI: added `C4Person`, `C4System`, `C4Container`, `C4Component`, `C4Relationship`, `C4Diagrams`, and `C4ArchitectureExport` to `@codeatlas/contracts`. Implemented interactive `C4ArchitectureViewer` component in Next.js UI with diagram level switcher, copy code buttons, download links, container/component inventory, and invariant tables.
   - 100% automated test pass rate across 131 pytest tests, ruff clean, and Next.js frontend production build clean.
 - **Phase 5 — Task PH5-01 (System One Client & Protocol Adapter)**:
-  - Implemented `SystemOneClient` supporting the `/v1/systemone` specification (`POST /v1/systemone`) for fast, non-autoregressive decision models (Laya / ModernBERT) running on local CPU.
+  - Implemented `SystemOneClient` supporting the `/v1/systemone` specification (`POST /v1/systemone`) for fast, non-autoregressive decision models (originally Laya / ModernBERT on local CPU; later upgraded to Cloudflare Clef / Kev — see the System One Runtime Upgrade entry below).
   - Supported all 3 core decision primitives: `ChoiceQuestion` (categorical selection), `NoulQuestion` (probabilistic boolean yes/no), and `ScoreQuestion` (continuous/ordinal scale).
   - Calibrated probability parsing with certainty distance calculation ($\max(P, 1 - P)$) and strict confidence threshold gating ($P \ge 0.85$).
   - Graceful deterministic fallback handling on connection loss, server error, or low model confidence ($< 0.85$).
@@ -348,9 +351,6 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 6**: SaaS Experience & Core — Complete.
-  - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: Complete (PH6-08 through PH6-12).
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -361,6 +361,11 @@ None known.
 ## Next Action
 
 Begin Phase 7 — Model Context Protocol (MCP) Integration.
+
+Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
+"**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and
+are planned to ship alongside the Phase 7 MCP tools (`why_does_this_exist`,
+`trace_feature`). Phase 4's Definition of Done is therefore not yet fully met.
 
 ## Session Rule
 
@@ -377,7 +382,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-12-04
+2026-12-07
 
 
 

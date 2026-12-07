@@ -1,8 +1,8 @@
-# Phase 6 — SaaS Experience & Core
+# Phase 6 — SaaS Experience & Core (Completed)
 
 ## Goal
 
-Turn the change-investigation engine into a clear, secure developer-facing web experience and multi-tenant SaaS product. Unify and expose all intelligence layers built across Phases 1–5 (Tree-sitter AST, component relationships, git history provenance, engineering ADR constraints, bounded LangGraph investigation, Kamei change risk, reach-ranked guarding tests, dual-format token budgeted projections, and System One semantic decisions) into a cohesive developer workflow.
+Turn the change-investigation engine into a clear, secure developer-facing web experience and multi-tenant SaaS product. Unify and expose all intelligence layers built across Phases 1–5 (Tree-sitter AST, component relationships, git history provenance, engineering ADR constraints, bounded investigation engine, Kamei change risk, reach-ranked guarding tests, dual-format token budgeted projections, and System One semantic decisions) into a cohesive developer workflow.
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ Phase 1–5 Core Intelligence Engine
 ├── Phase 2: Tree-sitter AST (Symbols, Decorators, Roles, File Callers & Dependencies)
 ├── Phase 3: Historical Provenance (Commits, PRs, Issues, ADRs, RFC 2119 Constraints)
 ├── Phase 4: Investigation Engine (Blast Radius, Kamei Risk, Guarding Tests, Invariants, Decomposition, Ownership)
-└── Phase 5: System One (ModernBERT Roles, Defect Fix Mining, C4 Container Boundaries)
+└── Phase 5: System One (Clef / Kev Roles, Defect Fix Mining, C4 Container Boundaries)
       │
       ▼
 Canonical ProjectContext & Project Graph (PostgreSQL)
@@ -23,13 +23,13 @@ Canonical ProjectContext & Project Graph (PostgreSQL)
       ├─────────────────────────────────────────────────────────────┐
       ▼                                                             ▼
 Part A: SaaS Experience & Pre-Change Investigation UI          Part B: SaaS Core, Multi-Tenancy & Security
-├── PH6-01: Repository Overview & Health Scorecard [Done]      ├── PH6-08: GitHub App (OAuth, Webhooks, Read-Only Sync)
-├── PH6-02: Architecture & Component Explorer [Done]           ├── PH6-09: Multi-Tenant Data Isolation & Authorization
-├── PH6-03: Historical Timeline & Evolution View [Done]        ├── PH6-10: Asynchronous Indexing Workers (Inngest)
-├── PH6-04: Change-Investigation Entry Flow                    ├── PH6-11: Rate Limiting, Token Tracking & Cost Controls
-├── PH6-05: Pre-Change Brief Interactive UI                    └── PH6-12: Caching Layer & Security Audit Logging
-├── PH6-06: Evidence Navigation & Source Deep Links
-└── PH6-07: Unknowns, Risk & Confidence Presentation
+├── PH6-01: Repository Overview & Health Scorecard [Done]      ├── PH6-08: GitHub App (OAuth, Webhooks, Read-Only Sync) [Done]
+├── PH6-02: Architecture & Component Explorer [Done]           ├── PH6-09: Multi-Tenant Data Isolation & Authorization [Done]
+├── PH6-03: Historical Timeline & Evolution View [Done]        ├── PH6-10: Asynchronous Indexing Workers (ARQ / Redis) [Done]
+├── PH6-04: Change-Investigation Entry Flow [Done]             ├── PH6-11: Rate Limiting, Token Tracking & Cost Controls [Done]
+├── PH6-05: Pre-Change Brief Interactive UI [Done]             └── PH6-12: Caching Layer & Security Audit Logging [Done]
+├── PH6-06: Evidence Navigation & Source Deep Links [Done]
+└── PH6-07: Unknowns, Risk & Confidence Presentation [Done]
 ```
 
 ---
@@ -128,10 +128,10 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] API authentication middleware validating signed session credentials and scoped repository permissions.
 - [x] Tenant data isolation integration tests ensuring zero cross-tenant data leakage.
 
-#### PH6-10: Asynchronous Indexing Workers (Inngest / Background Jobs)
+#### PH6-10: Asynchronous Indexing Workers (ARQ / Redis)
 - [x] Offload repository ingestion, AST parsing, Git history walks, and System One classification to async background workers.
-- [x] Inngest or Redis-backed task queue with job progress reporting and retry policies.
-- [x] WebSocket / Server-Sent Events (SSE) or polling endpoint for real-time indexing status (`queued`, `cloning`, `ast_parsing`, `history_indexing`, `complete`, `failed`).
+- [x] Redis-backed ARQ task queue with job progress reporting and retry policies.
+- [x] Polling endpoint for real-time indexing status (`queued`, `cloning`, `ast_parsing`, `history_indexing`, `complete`, `failed`).
 
 #### PH6-11: Rate Limiting, Token Tracking & Cost Controls
 - [x] Per-tenant token budget enforcement and monthly spend tracking for LLM investigation calls.

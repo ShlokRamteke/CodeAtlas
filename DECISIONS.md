@@ -76,8 +76,15 @@ Code modification and automatic PR creation are deferred.
 
 **Decision**
 
-Use a controlled LangGraph workflow with explicit tools rather than a large
-autonomous multi-agent swarm.
+Use a controlled, bounded investigation pipeline with explicit stages and tools
+rather than a large autonomous multi-agent swarm.
+
+**Implementation note**
+
+The engine is implemented as an internal state machine in
+`backend/app/investigation/` with direct LLM calls over OpenRouter/OpenAI-compatible
+HTTP providers; the LangGraph dependency referenced in the original decision was
+not adopted.
 
 **Reason**
 

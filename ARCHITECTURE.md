@@ -68,7 +68,7 @@ same underlying facts, evidence, provenance, and confidence.
 - Mermaid (diagram rendering)
 
 ### Backend
-- Python 3.9+
+- Python 3.9+ (containers and CI run 3.11)
 - FastAPI
 - SQLAlchemy + Alembic
 
@@ -442,7 +442,7 @@ Initial deployment:
 - Next.js &rarr; Vercel
 - FastAPI &rarr; Railway / Render / Container
 - PostgreSQL + pgvector &rarr; Supabase / Managed Postgres
-- Inngest &rarr; Asynchronous background workflows
+- Inngest &rarr; optional for future event-driven workflows (current async indexing uses ARQ + Redis)
 - External LLM provider or BYOK
 - GitHub Actions &rarr; CI/CD
 
