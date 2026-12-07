@@ -64,18 +64,17 @@ same underlying facts, evidence, provenance, and confidence.
 - Next.js 14 (App Router)
 - TypeScript
 - Tailwind CSS
-- shadcn/ui
-- React Flow / Recharts
+- Custom Tailwind component primitives (no shadcn/ui dependency)
+- Mermaid (diagram rendering)
 
 ### Backend
-- Python 3.11+
+- Python 3.9+
 - FastAPI
 - SQLAlchemy + Alembic
 
 ### AI
-- LangGraph
-- LiteLLM
-- OpenAI / Anthropic / Gemini-compatible providers
+- Deterministic, bounded investigation state machine (no LangGraph dependency)
+- Raw HTTP providers: OpenRouter and OpenAI-compatible endpoints
 
 ### Storage
 - PostgreSQL 16
@@ -83,44 +82,42 @@ same underlying facts, evidence, provenance, and confidence.
 - PostgreSQL relationship tables for the Project Graph initially
 
 ### Code Intelligence
-- Tree-sitter (structural AST parser)
-- TypeScript Compiler API where useful
-- GitPython
+- Tree-sitter (structural AST parser, TypeScript/JavaScript and Python grammars)
 - GitHub GraphQL API v4 & REST API v3
 
 ### Async & Infrastructure
 - Redis + ARQ for durable indexing jobs
-- Inngest remains an option for future event-driven workflows
+- Inngest remains an option for future event-driven workflows (not currently used)
 - Redis only when short-lived state or caching is justified
 - Podman / Docker Compose multi-container orchestrated stack
 
-### Observability
+### Observability (Planned — not yet implemented)
 - OpenTelemetry
 - Langfuse
 - Sentry
 
 ### Integration
 - GitHub App (read-only MVP)
-- MCP Python SDK
+- MCP Python SDK (Phase 7 — not yet implemented)
 
 ### Current Operational Architecture Matrix
 
 | Capability / Intelligence Layer | Implementation Services | Database Storage | Operational Status |
 | :--- | :--- | :--- | :--- |
-| **Structural AST Intelligence** | Tree-sitter AST Parser (`backend/app/parser/`) | `repositories`, `components`, `code_symbols` | **Live** (Phase 2) |
-| **Project Graph Traversal** | Project Graph Engine (`backend/app/services/project_graph.py`) | `graph_nodes`, `graph_edges` | **Live** (Phase 2) |
+| **Structural AST Intelligence** | Tree-sitter AST Parser (`backend/app/parser/`) | `repositories`, `source_files`, `symbols`, `code_dependencies` | **Live** (Phase 2) |
+| **Relationship Traversal** | Application-level traversal over `code_dependencies` (`backend/app/architecture/`, `backend/app/overview/`) | `code_dependencies`, `source_files`, `symbols` | **Live** (Phase 2) |
 | **Git History & Origin Commits** | `GitHistoryIndexer` (`backend/app/history/git_indexer.py`) | `commits`, `commit_file_changes` | **Live** (PH3-01) |
-| **Cross-Artifact Traceability** | `HistoricalLinker` & `ReferenceExtractor` (`backend/app/history/`) | `commit_pr_links`, `commit_issue_links`, `pr_issue_links` | **Live** (PH3-02) |
-| **Deterministic Historical Retrieval** | `HistoricalRetriever` (`backend/app/history/historical_retriever.py`) | PostgreSQL indexed relational models | **Live** (PH3-03) |
-| **Engineering Context & Invariants** | `EngineeringContextIndexer` & `Parser` (`backend/app/history/`) | `engineering_documents`, `design_constraints` | **Live** (PH3-04) |
+| **Cross-Artifact Traceability** | `HistoricalLinker` & `ReferenceExtractor` (`backend/app/history/`) | `commit_pull_request_links`, `commit_issue_links`, `pull_request_issue_links` | **Live** (PH3-02) |
+| **Deterministic Historical Retrieval** | `HistoricalRetriever` (`backend/app/history/retriever.py`) | PostgreSQL indexed relational models | **Live** (PH3-03) |
+| **Engineering Context & Invariants** | `EngineeringContextIndexer` & `Parser` (`backend/app/history/`) | `engineering_docs`, `design_constraints` | **Live** (PH3-04) |
 | **Multi-Container Local Deployment** | Podman / Docker Compose (`compose.yaml` / `podman-compose.yml`) | PostgreSQL 16 + pgvector, FastAPI, Next.js, Adminer | **Live** (Phase 1) |
 | **GitHub App Integration** | `GitHubAppClient` & sync service (`backend/app/integrations/`) | `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` | **Live** (PH6-08) |
 | **Multi-Tenant Isolation** | Signed-session principal & tenant guards (`backend/app/core/auth.py`) | `tenants`, `users`, `organizations`, `memberships`, `repositories.tenant_id` | **Live** (PH6-09) |
 | **Async Indexing Workers** | ARQ worker + Redis queue (`backend/app/workers/`) | `indexing_jobs` progress/retry records | **Live** (PH6-10) |
 | **Rate Limiting & LLM Cost Controls** | Redis rate limiter & usage accounting (`backend/app/core/rate_limit.py`, `app/tenancy/usage.py`) | `usage_records`, tenant monthly budgets | **Live** (PH6-11) |
 | **Response Cache & Audit Log** | Redis response cache & append-only audit service (`backend/app/core/cache.py`, `app/core/audit.py`) | Redis cache keys, `audit_logs` | **Live** (PH6-12) |
-| **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
-| **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
+| **Canonical Context Enrichment** | `ProjectContextBuilder` (`backend/app/context_builder/builder.py`) | Unified `ProjectContext` with human & agent projections | **Live** (PH3-05) |
+| **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline (`backend/app/investigation/`, `POST /api/v1/investigations/{id}/run`) | `investigations`, `evidence` | **Live** (Phase 4; Phase 7 MCP delivery not yet built) |
 
 ## 5. Repository Ingestion
 
@@ -165,11 +162,11 @@ flowchart LR
 Re-indexing and GitHub App sync no longer run inside the HTTP request:
 
 ```text
-POST /{repository_id}/reindex
+POST /api/v1/repositories/{repository_id}/reindex
   → indexing_jobs row (queued)
   → ARQ / Redis
   → worker: cloning → ast_parsing → history_indexing → complete
-  → GET /{repository_id}/indexing-status (polling)
+  → GET /api/v1/repositories/{repository_id}/indexing-status (polling)
 ```
 
 The `indexing_jobs` table is the durable source of truth for progress, attempts, and errors. ARQ provides the retry loop; the worker refuses jobs whose repository does not belong to the job's tenant and refuses GitHub App installations that are not read-only.
@@ -207,9 +204,11 @@ Every material fact or relationship retains source location, provenance, and a c
 ## 7. Project Graph
 
 The Project Graph is an application-level abstraction over relationship data.
-Initial implementation uses PostgreSQL relationship tables.
+Initial implementation uses PostgreSQL relationship tables (`code_dependencies`,
+`source_files`, `symbols`) queried by the architecture and overview services; there
+is no dedicated graph service and no `graph_nodes`/`graph_edges` storage.
 
-Example operations:
+Intended traversal operations:
 - `get_dependencies(entity_id)`
 - `get_callers(entity_id)`
 - `find_path(source, target)`
@@ -481,6 +480,8 @@ CodeAtlas runs as an orchestrated multi-container architecture via Podman / Dock
 podman compose up -d (or make up)
        │
        ├── codeatlas-postgres  (Port 5432: PostgreSQL 16 + pgvector, persistent volume)
+       ├── codeatlas-redis     (Port 6379: ARQ queue, rate limits, response cache)
+       ├── codeatlas-worker    (ARQ worker: cloning → ast_parsing → history_indexing)
        │      ▲
        │      │ Internal Bridge Network (codeatlas-network)
        │      ▼
