@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.audit import record_audit
 from app.core.auth import (
     Principal,
     authorize_tenant_path,
@@ -207,6 +208,21 @@ async def run_investigation(
         model=model,
         provider=provider,
         latency_ms=state.latency_ms,
+    )
+    await record_audit(
+        db,
+        action="investigation.run",
+        resource_type="investigation",
+        resource_id=str(updated_inv.id),
+        tenant_id=principal.tenant_id,
+        user_id=principal.user_id,
+        metadata={
+            "total_tokens": state.token_usage.get("total_tokens", 0),
+            "model_calls": state.model_calls_count,
+            "latency_ms": state.latency_ms,
+            "provider": provider,
+            "model": model,
+        },
     )
     return updated_inv
 

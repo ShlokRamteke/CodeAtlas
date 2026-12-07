@@ -139,9 +139,9 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] Usage dashboards & telemetry: token consumption, model calls, and cost accounting (<$0.05 per investigation target).
 
 #### PH6-12: Caching Layer & Security Audit Logging
-- [ ] Caching layer (Redis / in-memory cache) for frequent queries: architecture overviews, component topology, timeline summaries, and C4 exports.
-- [ ] Security audit logging: persistent structured logs of repository access, investigation runs, secret scanning checks, and permission changes.
-- [ ] Compliance verification ensuring no raw source code or credentials leak into logs or LLM context.
+- [x] Caching layer (Redis / in-memory cache) for frequent queries: architecture overviews, component topology, timeline summaries, and C4 exports.
+- [x] Security audit logging: persistent structured logs of repository access, investigation runs, secret scanning checks, and permission changes.
+- [x] Compliance verification ensuring no raw source code or credentials leak into logs or LLM context.
 
 ---
 
@@ -159,5 +159,5 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
 - [x] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.
 - [x] **PH6-11**: Token usage, model costs, and rate limits are enforced per tenant.
-- [ ] **PH6-12**: High-frequency queries are cached, and security audit logs record all repository operations.
-- [ ] All unit, integration, and security tests pass.
+- [x] **PH6-12**: High-frequency queries are cached, and security audit logs record all repository operations.
+- [x] All unit, integration, and security tests pass.
