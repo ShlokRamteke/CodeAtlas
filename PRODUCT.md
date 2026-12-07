@@ -40,7 +40,7 @@ Unlike generic codebase chat, code search tools, or basic Git history viewers, C
 - Narrative Hook: "Your code tells you what. We tell you why."
 
 ## Evidence on Hand
-- Full repository architecture and phase specifications ([PROJECT.md](file:///Users/shlok/Projects/Archelogiest/PROJECT.md), [ARCHITECTURE.md](file:///Users/shlok/Projects/Archelogiest/ARCHITECTURE.md), [ROADMAP.md](file:///Users/shlok/Projects/Archelogiest/ROADMAP.md), [STATUS.md](file:///Users/shlok/Projects/Archelogiest/STATUS.md), [DECISIONS.md](file:///Users/shlok/Projects/Archelogiest/DECISIONS.md)).
+- Full repository architecture and phase specifications ([PROJECT.md](PROJECT.md), [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), [STATUS.md](STATUS.md), [DECISIONS.md](DECISIONS.md)).
 - Working FastAPI backend (`backend/app/`) with Tree-sitter AST parser, Git history indexer, and HistoricalLinker.
 - Working Next.js 14 frontend (`frontend/src/`) with Architecture Explorer and Historical Traceability views.
 

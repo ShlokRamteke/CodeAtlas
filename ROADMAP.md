@@ -15,7 +15,7 @@ GitHub
 → Project Knowledge
 → canonical ProjectContext + Project Graph (PostgreSQL)
 → scoped retrieval
-→ bounded investigation (LangGraph)
+→ bounded investigation engine
 → evidence verification
 → Pre-Change Investigation Brief
 → SaaS UI / MCP
@@ -89,13 +89,17 @@ Relevant code can be traced into its history and supporting engineering evidence
 
 ---
 
-## Phase 4 — Change Investigation Engine
+## Phase 4 — Change Investigation Engine (Completed: PH4-01–PH4-10)
 
 ### Goal
 Turn current-system, historical, and engineering context into the core **Pre-Change Investigation** workflow.
 
+> **Open item:** the focused "Why Does This Exist?" and "Feature Archaeology"
+> workflows are not implemented yet and are planned alongside the Phase 7 MCP
+> tools, so Phase 4's Definition of Done is not fully met.
+
 ### Structured Tasks
-- **PH4-01 — Bounded Investigation Engine & Planner** *(Completed)*: Change intent parsing, bounded LangGraph state graph (1–3 model calls), OpenRouter gateway, Anthropic-standard hierarchical XML prompting.
+- **PH4-01 — Bounded Investigation Engine & Planner** *(Completed)*: Change intent parsing, bounded investigation state machine (1–3 model calls), OpenRouter gateway, Anthropic-standard hierarchical XML prompting.
 - **PH4-02 — Blast Radius & Co-Change Hidden Coupling** *(Completed)*: Static upstream/downstream call graph reachability, recency-decayed co-change mining, and unexplained hidden coupling detection.
 - **PH4-03 — Quantitative Change Risk & Defect Pressure** *(Completed)*: Unified diff parsing, Kamei empirical metrics ($LA, LD, NF, ND, NS$), Shannon churn entropy $H(P)$, and 20,000-commit deep walk defect pressure mining ($\tau = 365\text{d}$).
 - **PH4-04 — Guarding Test & Verification Gap Analyzer** *(Completed)*: Test call path reachability, reach-ranking test ordering, untested change alerts, and stale test detection.
@@ -116,22 +120,22 @@ A developer can provide a proposed change and receive a grounded, evidence-backe
 ## Phase 5 — Semantic Indexing & Decision Models (Completed)
 
 ### Goal
-Enrich the deterministic repository index with fast, typed, non-autoregressive "System One" decision models (Laya / ModernBERT / `/v1/systemone` protocol) running locally on CPU at sub-40ms latency and zero per-token cloud costs.
+Enrich the deterministic repository index with fast, typed, non-autoregressive "System One" decision models — **Cloudflare Workers AI Clef** by default, with drop-in local **Kev** serving via the shared `/v1/systemone` contract — without generative token costs.
 
 ### Structured Tasks
-- **PH5-01 — System One Client & Protocol Adapter** *(Completed)*: `/v1/systemone` async client, choice/score/noul support, calibrated probability parser, deterministic fallback.
-- **PH5-02 — Architectural Symbol Role Classification** *(Completed)*: Symbol role tagging (controller, service, repository, entity, middleware, utility) persisting to `ContextEntity`.
+- **PH5-01 — System One Client & Protocol Adapter** *(Completed)*: `/v1/systemone` async client and Cloudflare Workers AI Clef adapter, choice/score/noul support, calibrated probability parser, deterministic fallback.
+- **PH5-02 — Architectural Symbol Role Classification** *(Completed)*: Symbol role tagging (controller, service, repository, entity, middleware, utility) persisting to the `Symbol` model (`architectural_role` column).
 - **PH5-03 — Semantic Constraint & Invariant Mining** *(Completed)*: Extracting natural-language architectural rules from docs into `DesignConstraint` records with domain tagging.
 - **PH5-04 — Git History Defect Intent Categorizer** *(Completed)*: Tagging bug-fixing commits across git history to refine Kamei defect pressure calculations.
 - **PH5-05 — C4 Container & Subsystem Boundary Classifier** *(Completed)*: Automatic classification of monorepo packages/services into C4 container roles.
-- **PH5-06 — Local Container Serving & Benchmark** *(Completed)*: Container definitions for `laya-serve` (`compose.yaml` and `podman-compose.yml`), sub-40ms CPU latency benchmarks, batch throughput scaling, and E2E indexing quality regression suite.
+- **PH5-06 — Hosted & Local Serving, Benchmark** *(Completed)*: Cloudflare Clef hosted default plus optional local Kev serving, batch chunking, and latency/quality regression benchmarks.
 
 ### Done when
-Repositories can be indexed with rich architectural roles, semantic invariants, and container boundaries in sub-second local CPU passes with graceful fallback.
+Repositories can be indexed with rich architectural roles, semantic invariants, and container boundaries in low-latency passes (hosted Clef or local Kev) with deterministic fallback.
 
 ---
 
-## Phase 6 — SaaS Experience & Core
+## Phase 6 — SaaS Experience & Core (Completed)
 
 ### Goal
 Turn the change-investigation engine into a clear developer-facing web experience and secure multi-tenant SaaS product.
@@ -212,4 +216,4 @@ The benchmark is repeatable, investigation quality is measurable, model usage is
 
 ## Current Status
 
-See [`STATUS.md`](file:///Users/shlok/Projects/Archelogiest/STATUS.md).
+See [`STATUS.md`](STATUS.md).

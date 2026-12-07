@@ -6,7 +6,7 @@ Expose pre-change investigation and software archaeology capabilities to AI codi
 
 ## Prerequisites
 
-Phase 4 complete.
+Phases 4, 5, and 6 complete.
 
 ## Tasks
 
