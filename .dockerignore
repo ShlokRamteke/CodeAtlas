@@ -1,0 +1,35 @@
+# Version control / tooling
+.git
+.gitignore
+.github
+.opencode
+.agents
+.codex
+.impeccable
+
+# Dependencies and build output (installed inside the image instead)
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+*.tsbuildinfo
+
+# Runtime artifacts and local data
+.env
+.env.*
+*.pem
+*.key
+docs
+zip
+_references
+prs
+PR.md
+**/*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
