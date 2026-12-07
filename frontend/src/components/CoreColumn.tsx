@@ -365,6 +365,9 @@ export function CoreColumn({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule px-4 py-1.5">
         <Label>time runs left to right · band width = commit volume</Label>
         <div className="flex items-center gap-4">
+          <span className="font-mono text-2xs text-ink-faint sm:hidden">
+            scroll →
+          </span>
           <span className="font-mono text-2xs text-ink-faint">
             ring = quarter
           </span>

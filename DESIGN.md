@@ -190,8 +190,10 @@ Rectilinear. Panels are square; controls and badges 3px; lamps are the only circ
 
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
-- **Legend rail:** 232px, five work areas — Overview, Structure, History, Context, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
-- **Facets:** the active area opens one view strip at the top of the bench, cells divided by 1px Rule; the active cell is magenta text on an 8% tint. The strip scrolls horizontally on narrow screens. Only one facet strip is visible at a time; the shell never stacks a second tab row.
+- **Legend rail:** 232px, five work areas — Overview, Structure, History, Decisions, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
+- **Purpose line:** every area states its job in one sentence under the breadcrumb (e.g. Structure: "Where the code lives: components, coupling, and the map you pick a target from.").
+- **Primary views:** Structure shows Components; History shows Timeline, Commits, Pull requests, and Issues in one strip; Decisions shows Engineering context; Investigation is a single task surface. A facet strip appears only when an area has more than one primary view.
+- **Secondary views:** relationships, symbol lookup, C4 diagrams, search, lineage tracing, and the raw agent context are header actions inside their area — reachable, but not peers of the human workflow. Deep links and `?section=` routes still resolve.
 - **Mobile:** the rail becomes one horizontally scrollable row of the five areas plus the utility action; the wordmark and connect action remain, the subtitle hides, and the connect label collapses to its icon.
 
 ### Tables

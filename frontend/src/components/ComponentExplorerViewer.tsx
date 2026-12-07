@@ -533,7 +533,8 @@ export function ComponentExplorerViewer({
               </p>
             </div>
             <span className="text-xs text-ink-faint">
-              {filteredComponents.length} components shown
+              {filteredComponents.length}{" "}
+              {filteredComponents.length === 1 ? "component" : "components"} shown
             </span>
           </div>
 

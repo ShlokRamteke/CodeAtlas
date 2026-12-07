@@ -190,61 +190,38 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
 
   return (
     <div className="space-y-6">
-      {/* Sub Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-3">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSubTab("overview")}
-            className={`px-3 py-1.5 text-xs rounded-sm transition ${
-              subTab === "overview"
-                ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
-                : "text-ink-dim hover:text-ink"
-            }`}
-          >
-            Overview
-          </button>
-          <button
-            onClick={() => setSubTab("adrs")}
-            className={`px-3 py-1.5 text-xs rounded-sm transition ${
-              subTab === "adrs"
-                ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
-                : "text-ink-dim hover:text-ink"
-            }`}
-          >
-            Decisions (ADRs) ({overview?.totalAdrs ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("constraints")}
-            className={`px-3 py-1.5 text-xs rounded-sm transition ${
-              subTab === "constraints"
-                ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
-                : "text-ink-dim hover:text-ink"
-            }`}
-          >
-            Design Constraints ({overview?.totalConstraints ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("docs")}
-            className={`px-3 py-1.5 text-xs rounded-sm transition ${
-              subTab === "docs"
-                ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
-                : "text-ink-dim hover:text-ink"
-            }`}
-          >
-            Document Catalog ({overview?.totalDocs ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("search")}
-            className={`px-3 py-1.5 text-xs rounded-sm transition flex items-center gap-1.5 ${
-              subTab === "search"
-                ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
-                : "text-ink-dim hover:text-ink"
-            }`}
-          >
-            <Search className="w-3 h-3" />
-            Context Search
-          </button>
-        </div>
+      {/* Section index: one row, quieter than the work-area rail */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-rule pb-2">
+        {[
+          { id: "overview", label: "Summary", icon: null },
+          { id: "adrs", label: `ADRs (${overview?.totalAdrs ?? 0})`, icon: null },
+          {
+            id: "constraints",
+            label: `Constraints (${overview?.totalConstraints ?? 0})`,
+            icon: null,
+          },
+          { id: "docs", label: `Documents (${overview?.totalDocs ?? 0})`, icon: null },
+          { id: "search", label: "Search", icon: Search },
+        ].map((item) => {
+          const Icon = item.icon;
+          const selected = subTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSubTab(item.id as typeof subTab)}
+              aria-current={selected ? "page" : undefined}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors ${
+                selected
+                  ? "font-semibold text-ink underline decoration-ochre decoration-2 underline-offset-[7px]"
+                  : "text-ink-dim hover:text-ink"
+              }`}
+            >
+              {Icon && <Icon className="h-3 w-3" />}
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* OVERVIEW SUB-TAB */}

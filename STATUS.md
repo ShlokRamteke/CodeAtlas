@@ -367,6 +367,12 @@ developer understand a proposed change before implementation.
   - Reserved magenta for the route and active navigation: kind, relationship-type, commit-hash, and evidence chips are neutral; PR state now maps merged→green, open→cobalt, closed→red, and issue state maps closed→green, open→warning.
   - Fixed ProjectContext provenance overflow, added a proper Lineage empty state, and aligned the Mermaid C4 diagram (external-system cobalt fill, cream text on magenta nodes) with the chart palette.
   - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; desktop views reviewed live at 1440 and intake at 390×844; Lighthouse accessibility 100 on Overview, Components, Symbols, C4, Commits, Pull requests, Search & evidence, Engineering context, ProjectContext, Investigation, and Add/index after contrast, meter-label, select-label, and heading-order fixes; `tests/test_c4_export.py` 20 passed, ruff clean.
+- **Navigation simplification — task-first information architecture (`feat/redesign-core-log`)**:
+  - Reduced the visible navigation to the human workflow: Overview; Structure (Components only); History (Timeline, Commits, Pull requests, Issues); Decisions (Engineering context only); Investigation. Add/index stays a utility.
+  - Moved internal or secondary views out of the tab rows into header actions: Find symbol, Relationships, C4 diagrams (Structure); Search, Trace lineage (History); Agent context (Decisions). Deep links and `?section=` routes still resolve, and hidden views keep their breadcrumb label.
+  - Renamed area Context → Decisions and facet Evolution → Timeline, ProjectContext → Agent context, Search & evidence → Search; added a one-line purpose under each area title so users know what the area is for.
+  - Quietened the Engineering Context section index (Summary, ADRs, Constraints, Documents, Search) into a text index with a magenta underline instead of pill tabs; fixed singular/plural on the component count.
+  - Verification: `npm run typecheck` clean; Structure, History, Decisions, and Investigation reviewed at 1440 and 390; detector clear.
 
 ## Remaining
 

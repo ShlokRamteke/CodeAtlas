@@ -685,6 +685,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     tab: TabId;
     history?: HistorySubTab;
     count?: number;
+    hidden?: boolean;
   };
 
   const workAreas: Array<{
@@ -712,6 +713,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           icon: Code2,
           tab: "symbols",
           count: architecture?.symbolCount,
+          hidden: true,
         },
         {
           id: "relationships",
@@ -719,12 +721,14 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           icon: Network,
           tab: "relationships",
           count: architecture?.relationships.length,
+          hidden: true,
         },
         {
           id: "c4_export",
-          label: "C4 & export",
+          label: "C4 diagrams",
           icon: Layers,
           tab: "c4_export",
+          hidden: true,
         },
       ],
     },
@@ -733,7 +737,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
       label: "History",
       icon: History,
       modes: [
-        { id: "timeline", label: "Evolution", icon: History, tab: "timeline" },
+        {
+          id: "timeline",
+          label: "Timeline",
+          icon: History,
+          tab: "timeline",
+        },
         {
           id: "commits",
           label: "Commits",
@@ -744,10 +753,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         },
         {
           id: "trace",
-          label: "Lineage",
+          label: "Trace lineage",
           icon: GitMerge,
           tab: "git_history",
           history: "trace",
+          hidden: true,
         },
         {
           id: "prs",
@@ -767,16 +777,17 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         },
         {
           id: "retrieval",
-          label: "Search & evidence",
+          label: "Search",
           icon: Search,
           tab: "git_history",
           history: "retrieval",
+          hidden: true,
         },
       ],
     },
     {
       id: "context",
-      label: "Context",
+      label: "Decisions",
       icon: BookOpen,
       modes: [
         {
@@ -787,20 +798,35 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         },
         {
           id: "project_context",
-          label: "ProjectContext",
+          label: "Agent context",
           icon: FileText,
           tab: "project_context",
+          hidden: true,
         },
       ],
     },
     { id: "investigation", label: "Investigation", icon: Target, modes: [] },
   ];
 
+  const areaDescription: Record<Exclude<AreaId, "ingest">, string> = {
+    overview:
+      "What this repository is, how healthy it looks, and where the risk sits.",
+    structure:
+      "Where the code lives: components, coupling, and the map you pick a target from.",
+    history:
+      "When and why each part changed — timeline, commits, pull requests, and issues.",
+    context:
+      "The rules and architecture decisions the code must respect.",
+    investigation:
+      "Preview what a proposed change would disturb before you make it.",
+  };
+
   const activeAreaId = AREA_FOR_TAB[activeTab];
   const activeArea = workAreas.find((area) => area.id === activeAreaId);
   const activeMode = activeArea?.modes.find(
     (mode) => activeTab === mode.tab && (!mode.history || historySubTab === mode.history)
   );
+  const visibleModes = activeArea?.modes.filter((mode) => !mode.hidden) ?? [];
   const areaLabel =
     activeTab === "ingest" ? "Add / index code" : activeArea?.label ?? "Overview";
 
@@ -827,12 +853,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           aria-label="Work areas"
           className="border border-rule border-t-2 border-t-ink bg-panel"
         >
-          <div className="hidden items-center justify-between border-b border-rule px-3 py-2 lg:flex">
+          <div className="flex items-center justify-between border-b border-rule px-3 py-2">
             <span className="log-label">Legend</span>
             <span className="font-mono text-2xs text-ink-dim">5 areas</span>
           </div>
-          <div className="flex overflow-x-auto lg:block lg:overflow-visible">
-            <ul className="flex lg:block lg:py-1">
+          <div className="flex flex-wrap lg:block lg:overflow-visible">
+            <ul className="flex flex-wrap lg:block lg:py-1">
               {workAreas.map((area) => {
                 const Icon = area.icon;
                 const active = activeAreaId === area.id;
@@ -872,7 +898,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 );
               })}
             </ul>
-            <div className="flex shrink-0 border-l border-rule lg:mt-1.5 lg:block lg:border-l-0 lg:border-t lg:border-rule-soft lg:pt-1.5">
+            <div className="flex w-full shrink-0 border-t border-rule pt-1 lg:mt-1.5 lg:block lg:w-auto lg:border-l-0 lg:border-t lg:border-rule-soft lg:pt-1.5">
               <p className="hidden px-3 pb-1 lg:block">
                 <span className="log-label">Utility</span>
               </p>
@@ -949,12 +975,108 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           </div>
         </div>
 
-        {activeArea && activeArea.modes.length > 1 && (
+        {activeAreaId !== "ingest" && (
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <p className="max-w-2xl text-xs leading-relaxed text-ink-dim">
+              {areaDescription[activeAreaId]}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeAreaId === "structure" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("symbols")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "symbols" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Code2 className="h-3.5 w-3.5" />
+                    Find symbol
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("relationships")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "relationships" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    Relationships
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("c4_export")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "c4_export" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    C4 diagrams
+                  </button>
+                </>
+              )}
+              {activeAreaId === "history" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("git_history");
+                      setHistorySubTab("retrieval");
+                    }}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "git_history" &&
+                        historySubTab === "retrieval" &&
+                        "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("git_history");
+                      setHistorySubTab("trace");
+                    }}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "git_history" &&
+                        historySubTab === "trace" &&
+                        "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <GitMerge className="h-3.5 w-3.5" />
+                    Trace lineage
+                  </button>
+                </>
+              )}
+              {activeAreaId === "context" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("project_context")}
+                  className={cn(
+                    buttonClass({ variant: "ghost", size: "sm" }),
+                    activeTab === "project_context" && "bg-panel-2 text-ink"
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Agent context
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {visibleModes.length > 1 && (
           <nav
-            aria-label={`${activeArea.label} views`}
+            aria-label={`${activeArea?.label ?? "Section"} views`}
             className="mb-4 flex overflow-x-auto border border-rule bg-panel"
           >
-            {activeArea.modes.map((mode) => {
+            {visibleModes.map((mode) => {
               const ModeIcon = mode.icon;
               const selected = activeMode?.id === mode.id;
               return (
