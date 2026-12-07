@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import get_current_principal
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.session import (
@@ -38,6 +39,7 @@ from app.models.github_app import (
     GitHubInstallationRepository,
     GitHubWebhookDelivery,
 )
+from app.models.repository import Repository
 from app.schemas.github_app import (
     GitHubInstallationSchema,
     GitHubManifestResponse,
@@ -45,6 +47,7 @@ from app.schemas.github_app import (
     GitHubUserSchema,
     GitHubWebhookResponse,
 )
+from app.tenancy.service import provision_personal_workspace, upsert_organization
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +92,8 @@ def _current_session(request: Request) -> Optional[Dict[str, Any]]:
     except SignedPayloadError:
         return None
     if payload.get("kind") != "session" or not payload.get("login"):
+        return None
+    if not payload.get("user_id") or not payload.get("tenant_id"):
         return None
     return payload
 
@@ -167,10 +172,19 @@ async def get_github_session(
             oauth_configured=GitHubAppClient().oauth_configured,
         )
 
+    try:
+        principal = await get_current_principal(request, db)
+    except HTTPException:
+        return GitHubSessionResponse(
+            authenticated=False,
+            app_configured=GitHubAppClient().configured,
+            oauth_configured=GitHubAppClient().oauth_configured,
+        )
+
     result = await db.execute(
         select(GitHubInstallation)
         .where(
-            GitHubInstallation.installed_by_login == session["login"],
+            GitHubInstallation.tenant_id == principal.tenant_id,
             GitHubInstallation.deleted_at.is_(None),
         )
         .order_by(GitHubInstallation.created_at.asc())
@@ -195,10 +209,10 @@ async def get_github_session(
     return GitHubSessionResponse(
         authenticated=True,
         user=GitHubUserSchema(
-            id=int(session.get("github_user_id") or 0),
-            login=str(session["login"]),
-            avatar_url=session.get("avatar_url"),
-            html_url=session.get("html_url"),
+            id=int(principal.github_user_id or 0),
+            login=principal.login,
+            avatar_url=principal.avatar_url,
+            html_url=principal.html_url,
         ),
         installations=[
             GitHubInstallationSchema(
@@ -268,14 +282,24 @@ async def github_oauth_callback(
     if not login:
         return _redirect_to_frontend({"github": "error", "reason": "missing_user"})
 
+    try:
+        account_user, tenant, _membership = await provision_personal_workspace(db, user)
+        await db.commit()
+    except Exception as exc:  # noqa: BLE001 - surface provisioning failures as OAuth errors
+        await db.rollback()
+        logger.warning("Unable to provision GitHub workspace: %s", exc)
+        return _redirect_to_frontend({"github": "error", "reason": "workspace_failed"})
+
     response = _redirect_to_frontend({"github": "connected"}, _safe_next(payload.get("next")))
     _set_session_cookie(
         response,
         {
-            "login": str(login),
-            "github_user_id": user.get("id"),
-            "avatar_url": user.get("avatar_url"),
-            "html_url": user.get("html_url"),
+            "login": account_user.login,
+            "user_id": str(account_user.id),
+            "tenant_id": str(tenant.id),
+            "github_user_id": account_user.github_user_id,
+            "avatar_url": account_user.avatar_url,
+            "html_url": account_user.html_url,
         },
     )
     return response
@@ -292,8 +316,9 @@ async def github_logout() -> RedirectResponse:
 async def start_github_install(
     request: Request,
     next: str = Query("/", alias="next"),
+    db: AsyncSession = Depends(get_db),
 ) -> RedirectResponse:
-    session = _require_session(request)
+    principal = await get_current_principal(request, db)
     if not settings.GITHUB_APP_SLUG:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -302,7 +327,9 @@ async def start_github_install(
     state = sign_payload(
         {
             "kind": "install",
-            "login": session["login"],
+            "login": principal.login,
+            "user_id": str(principal.user_id),
+            "tenant_id": str(principal.tenant_id),
             "next": _safe_next(next),
         },
         _require_secret(),
@@ -330,11 +357,29 @@ async def github_install_callback(
             raise SignedPayloadError("Unexpected state kind.")
         if payload.get("login") != session["login"]:
             raise SignedPayloadError("State does not belong to this session.")
+        if str(payload.get("user_id") or "") != str(session.get("user_id") or ""):
+            raise SignedPayloadError("State does not belong to this user.")
     except SignedPayloadError:
         return _redirect_to_frontend({"github": "error", "reason": "invalid_state"})
 
     if installation_id is None:
         return _redirect_to_frontend({"github": "error", "reason": "missing_installation"})
+
+    principal = await get_current_principal(request, db)
+    tenant_id = principal.tenant_id
+    existing_installation = (
+        await db.execute(
+            select(GitHubInstallation).where(GitHubInstallation.installation_id == installation_id)
+        )
+    ).scalar_one_or_none()
+    if (
+        existing_installation is not None
+        and existing_installation.tenant_id is not None
+        and existing_installation.tenant_id != tenant_id
+    ):
+        return _redirect_to_frontend(
+            {"github": "error", "reason": "installation_owned_by_another_workspace"}
+        )
 
     client = GitHubAppClient()
     try:
@@ -343,11 +388,25 @@ async def github_install_callback(
         logger.warning("Unable to fetch GitHub installation: %s", exc)
         return _redirect_to_frontend({"github": "error", "reason": "installation_failed"})
 
-    installation = await upsert_installation(
-        db,
-        installation_payload,
-        installed_by_login=session["login"],
-    )
+    try:
+        installation = await upsert_installation(
+            db,
+            installation_payload,
+            installed_by_login=principal.login,
+            tenant_id=tenant_id,
+        )
+    except ValueError:
+        await db.rollback()
+        return _redirect_to_frontend(
+            {"github": "error", "reason": "installation_owned_by_another_workspace"}
+        )
+    if installation.account_type == "Organization" and installation_payload.get("account"):
+        try:
+            await upsert_organization(db, tenant_id, installation_payload["account"])
+        except ValueError:
+            return _redirect_to_frontend(
+                {"github": "error", "reason": "organization_owned_by_another_workspace"}
+            )
     if not installation.read_only:
         await db.commit()
         return _redirect_to_frontend(
@@ -379,11 +438,11 @@ async def list_github_installations(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> List[GitHubInstallationSchema]:
-    session = _require_session(request)
+    principal = await get_current_principal(request, db)
     result = await db.execute(
         select(GitHubInstallation)
         .where(
-            GitHubInstallation.installed_by_login == session["login"],
+            GitHubInstallation.tenant_id == principal.tenant_id,
             GitHubInstallation.deleted_at.is_(None),
         )
         .order_by(GitHubInstallation.created_at.asc())
@@ -406,7 +465,7 @@ def _queue_sync(
     installation: GitHubInstallation,
     link: GitHubInstallationRepository,
 ) -> None:
-    if installation.read_only and link.repository_id:
+    if installation.read_only and installation.tenant_id is not None and link.repository_id:
         background_tasks.add_task(
             sync_repository_task,
             link.repository_id,
@@ -431,6 +490,8 @@ async def _handle_webhook_event(
 
         installation = await upsert_installation(db, installation_payload)
         if action in {"created", "new_permissions_accepted"}:
+            if installation.tenant_id is None:
+                return
             repo_payloads = payload.get("repositories")
             if isinstance(repo_payloads, list):
                 links = await sync_installation_repositories(
@@ -449,9 +510,20 @@ async def _handle_webhook_event(
             return
         installation = await upsert_installation(db, installation_payload)
         for repo_payload in payload.get("repositories_added") or []:
+            if installation.tenant_id is None:
+                continue
             if not isinstance(repo_payload, dict):
                 continue
-            link = await upsert_installation_repository(db, installation, repo_payload)
+            try:
+                link = await upsert_installation_repository(db, installation, repo_payload)
+            except ValueError as exc:
+                logger.warning(
+                    "Skipping repository %s for installation %s: %s",
+                    repo_payload.get("full_name"),
+                    installation.installation_id,
+                    exc,
+                )
+                continue
             _queue_sync(background_tasks, installation, link)
         for repo_payload in payload.get("repositories_removed") or []:
             if isinstance(repo_payload, dict) and repo_payload.get("full_name"):
@@ -480,11 +552,15 @@ async def _handle_webhook_event(
         if row is None:
             return
         link, installation = row
+        if installation.tenant_id is None:
+            return
 
         if event == "push":
             _queue_sync(background_tasks, installation, link)
         elif link.repository_id:
-            await update_pull_request_from_webhook(db, link.repository_id, payload)
+            repository = await db.get(Repository, link.repository_id)
+            if repository is not None and repository.tenant_id == installation.tenant_id:
+                await update_pull_request_from_webhook(db, link.repository_id, payload)
         return
 
 

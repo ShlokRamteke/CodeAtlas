@@ -12,6 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.architecture.c4_exporter import C4ArchitectureExporter
 from app.context_builder.builder import CurrentSystemContextBuilder
+from app.core.auth import (
+    Principal,
+    authorize_tenant_path,
+    get_current_principal,
+    require_write_principal,
+)
 from app.core.db import get_db
 from app.ingestion.engine import IngestionEngine
 from app.ingestion.github_fetcher import GitHubRepoFetcher
@@ -59,7 +65,7 @@ from app.schemas.repository import (
     SymbolRead,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
 
 def _to_component_overview(c: Any) -> ComponentOverview:
@@ -82,6 +88,7 @@ def _to_component_overview(c: Any) -> ComponentOverview:
 async def connect_and_ingest_github_repo(
     payload: ConnectGitHubRequest,
     db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(require_write_principal),
 ) -> ConnectGitHubResponse:
     fetcher = GitHubRepoFetcher()
     try:
@@ -103,12 +110,18 @@ async def connect_and_ingest_github_repo(
         # 2. Get or create Repository
         stmt = select(Repository).where(Repository.full_name == full_name)
         repo = (await db.execute(stmt)).scalar_one_or_none()
+        if repo and repo.tenant_id != principal.tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Repository is already connected to another workspace.",
+            )
         if not repo:
             repo = Repository(
                 owner=owner,
                 name=name,
                 full_name=full_name,
                 default_branch=default_branch,
+                tenant_id=principal.tenant_id,
             )
             db.add(repo)
             await db.commit()
@@ -193,6 +206,8 @@ async def connect_and_ingest_github_repo(
                 ],
             ),
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -204,6 +219,7 @@ async def connect_and_ingest_github_repo(
 async def reindex_repository(
     repository_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> ConnectGitHubResponse:
     """
     Re-indexes an existing repository:
@@ -315,10 +331,17 @@ async def reindex_repository(
 @router.get("/", response_model=List[RepositoryRead], include_in_schema=False)
 async def list_repositories(
     db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
 ) -> List[Repository]:
-    stmt = select(Repository).offset(skip).limit(limit).order_by(Repository.created_at.desc())
+    stmt = (
+        select(Repository)
+        .where(Repository.tenant_id == principal.tenant_id)
+        .offset(skip)
+        .limit(limit)
+        .order_by(Repository.created_at.desc())
+    )
     result = await db.execute(stmt)
     return list(result.scalars().all())
 
@@ -330,6 +353,7 @@ async def list_repositories(
 async def create_repository(
     payload: RepositoryCreate,
     db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(require_write_principal),
 ) -> Repository:
 
     stmt = select(Repository).where(Repository.full_name == payload.full_name)
@@ -345,6 +369,7 @@ async def create_repository(
         name=payload.name,
         full_name=payload.full_name,
         default_branch=payload.default_branch,
+        tenant_id=principal.tenant_id,
     )
     db.add(repo)
     await db.commit()
@@ -391,6 +416,7 @@ async def ingest_repository_files(
     repository_id: uuid.UUID,
     payload: IngestFilesRequest,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> ArchitectureOverviewResponse:
     engine = IngestionEngine(db)
     try:

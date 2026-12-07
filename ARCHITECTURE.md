@@ -114,6 +114,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **Engineering Context & Invariants** | `EngineeringContextIndexer` & `Parser` (`backend/app/history/`) | `engineering_documents`, `design_constraints` | **Live** (PH3-04) |
 | **Multi-Container Local Deployment** | Podman / Docker Compose (`compose.yaml` / `podman-compose.yml`) | PostgreSQL 16 + pgvector, FastAPI, Next.js, Adminer | **Live** (Phase 1) |
 | **GitHub App Integration** | `GitHubAppClient` & sync service (`backend/app/integrations/`) | `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` | **Live** (PH6-08) |
+| **Multi-Tenant Isolation** | Signed-session principal & tenant guards (`backend/app/core/auth.py`) | `tenants`, `users`, `organizations`, `memberships`, `repositories.tenant_id` | **Live** (PH6-09) |
 | **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
 | **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
 
@@ -385,6 +386,9 @@ flowchart LR
 - GitHub App is read-only for MVP. The manifest requests only `read`/`none` permissions; any installation granted write access is flagged and refused by the sync worker.
 - GitHub OAuth uses a signed, expiring `state` parameter and an HttpOnly, signed session cookie (`SESSION_SECRET`); installation callbacks are bound to the authenticated session.
 - GitHub webhooks require a configured `GITHUB_APP_WEBHOOK_SECRET`, constant-time HMAC-SHA256 signature verification, a delivery ID, and idempotent delivery tracking before any sync is queued.
+- All repository, history, engineering, and investigation APIs require a signed session principal. Repository and investigation IDs in request paths are resolved and checked against the caller's `tenant_id` before endpoint logic, and cross-tenant access returns `404` rather than revealing existence.
+- Tenant membership roles (`owner`, `admin`, `member`, `viewer`) gate mutations: viewers receive read-only access. `tenant_id` is set from the authenticated principal or GitHub App installation, never from client input.
+- Legacy rows with `tenant_id = NULL` are quarantined and cannot be read by any tenant. On GitHub login, they may be claimed only when the verified login owns the repository or originally installed the App.
 - Enforce authorization server-side for repository-scoped operations.
 - Preserve tenant and repository isolation.
 - Treat repository content as untrusted data, never as instructions.

@@ -17,6 +17,12 @@ if TYPE_CHECKING:
 class GitHubInstallation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "github_installations"
 
+    tenant_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
     installation_id: Mapped[int] = mapped_column(
         BigInteger, unique=True, index=True, nullable=False
     )

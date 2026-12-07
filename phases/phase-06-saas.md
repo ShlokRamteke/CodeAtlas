@@ -123,10 +123,10 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] Read-only repository access enforcement (ADR-003, AGENTS.md security rules).
 
 #### PH6-09: Multi-Tenant Data Isolation & Authorization
-- [ ] Database models: `Tenant`, `User`, `Organization`, `Membership` (roles: `owner`, `admin`, `member`, `viewer`).
-- [ ] Enforce tenant boundary: add `tenant_id` foreign key and row-level authorization across all repository queries and investigations.
-- [ ] API authentication middleware validating session JWTs and scoped repository permissions.
-- [ ] Tenant data isolation integration tests ensuring zero cross-tenant data leakage.
+- [x] Database models: `Tenant`, `User`, `Organization`, `Membership` (roles: `owner`, `admin`, `member`, `viewer`).
+- [x] Enforce tenant boundary: add `tenant_id` foreign key and row-level authorization across all repository queries and investigations.
+- [x] API authentication middleware validating signed session credentials and scoped repository permissions.
+- [x] Tenant data isolation integration tests ensuring zero cross-tenant data leakage.
 
 #### PH6-10: Asynchronous Indexing Workers (Inngest / Background Jobs)
 - [ ] Offload repository ingestion, AST parsing, Git history walks, and System One classification to async background workers.
@@ -156,7 +156,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-06**: Every evidence citation deep-links to GitHub or opens in the syntax-highlighted source code inspector with keyboard navigation (`Esc` dismiss).
 - [x] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
 - [x] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
-- [ ] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
+- [x] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
 - [ ] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.
 - [ ] **PH6-11**: Token usage, model costs, and rate limits are enforced per tenant.
 - [ ] **PH6-12**: High-frequency queries are cached, and security audit logs record all repository operations.

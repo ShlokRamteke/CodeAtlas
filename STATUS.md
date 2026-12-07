@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-08 Complete &mdash; GitHub App Integration (OAuth, Webhooks & Installation Flow)
+PH6-09 Complete &mdash; Multi-Tenant Data Isolation & Authorization
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-08 Complete / Ready for PH6-09
+IN PROGRESS &mdash; Phase 6 Task PH6-09 Complete / Ready for PH6-10
 
 
 
@@ -303,6 +303,17 @@ developer understand a proposed change before implementation.
   - Config/env: `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG`, `GITHUB_APP_NAME`, `GITHUB_APP_WEBHOOK_SECRET`, `GITHUB_OAUTH_REDIRECT_URL`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL`, `SESSION_SECRET`; `pyjwt[crypto]` dependency; documented in `.env.example`, `compose.yaml`, and `podman-compose.yml`.
   - Tests: `backend/tests/test_github_app.py` — 16 tests covering signature verification, permission classification, signed session tamper/expiry, webhook secret/signature/delivery validation, idempotent duplicate delivery, installation create/delete, write-permission flagging, pull-request webhook updates, manifest read-only declarations, OAuth/install auth requirements, and session status.
   - Verification: full backend suite `245 passed`, `ruff check` + `ruff format --check` clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0009_github_app` applied to the local Podman database; live endpoints verified (`/session`, `/app/manifest`, `/install/start` → 401, `/webhook` without secret → 503); UI panel browser-verified with no console errors.
+- **Phase 6 — Task PH6-09 (Multi-Tenant Data Isolation & Authorization)**:
+  - New tenancy models: `Tenant` (personal/organization), `User`, `Organization`, and `Membership` with `owner`/`admin`/`member`/`viewer` roles; Alembic `0010_tenancy`.
+  - Added nullable `tenant_id` to `repositories` and `github_installations` for compatibility-safe migration. Legacy rows with `NULL` tenant are invisible to every tenant; on GitHub login they are claimed only when the verified login owns the repository or originally installed the GitHub App.
+  - Signed-session principal (`app/core/auth.py`): validates `SESSION_SECRET` payload, loads `User` + `Membership` + `Tenant`, exposes the active tenant and role, and rejects stale sessions (including pre-PH6-09 cookies).
+  - Router-level `authorize_tenant_path` guard on repositories, history, engineering, and investigations routers: repository/investigation path IDs are resolved and checked against the caller's tenant before any handler runs; cross-tenant reads return `404` to avoid existence leaks.
+  - Role enforcement: repository creation/connection/reindex/ingest, history ingestion/hydration, engineering ingestion, investigation creation/runs require `member` or higher; viewers are read-only.
+  - GitHub OAuth now provisions/refreshes a personal workspace and owner membership, stores `user_id` + `tenant_id` in the signed session, and binds installations/organizations/repositories to that tenant. Install callbacks reject installations or organizations already owned by another workspace.
+  - Webhook sync is tenant-aware: unknown installations remain unassigned and are not synced; repo creation requires an installation tenant; sync tasks refuse repositories that do not match the installation's tenant.
+  - Frontend API calls now send credentials (`apiFetch` with `credentials: "include"`) so repository/investigation data is loaded under the signed session.
+  - Tests: `backend/tests/test_tenant_isolation.py` covers repository/investigation cross-tenant `404`s, tenant-scoped listing, tenant assignment on create, viewer write denial, unauthenticated `401`, and "denied request creates no row". Test harness seeds a default principal and auto-assigns the default tenant for legacy fixtures.
+  - Verification: full backend suite `254 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0010_tenancy` applied to the local Podman database; live unauthenticated `/api/v1/repositories/` returns `401` and `/api/v1/github/session` remains unauthenticated-safe.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -314,7 +325,7 @@ developer understand a proposed change before implementation.
 
 - **Phase 6**: SaaS Experience & Core:
   - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 complete; PH6-09 (Multi-Tenant Data Isolation), PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging) remaining.
+  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 and PH6-09 complete; PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging) remaining.
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -324,7 +335,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-09 (Multi-Tenant Data Isolation & Authorization).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-10 (Asynchronous Indexing Workers).
 
 ## Session Rule
 

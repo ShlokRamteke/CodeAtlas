@@ -320,14 +320,14 @@ async def test_oauth_start_requires_client_credentials(client: AsyncClient, monk
     assert response.status_code == 503
 
 
-async def test_install_start_requires_session(client: AsyncClient, monkeypatch):
+async def test_install_start_requires_session(unauth_client: AsyncClient, monkeypatch):
     monkeypatch.setattr(settings, "GITHUB_APP_SLUG", "codeatlas")
-    response = await client.get("/api/v1/github/install/start", follow_redirects=False)
+    response = await unauth_client.get("/api/v1/github/install/start", follow_redirects=False)
     assert response.status_code == 401
 
 
-async def test_session_endpoint_reports_unconfigured_status(client: AsyncClient):
-    response = await client.get("/api/v1/github/session")
+async def test_session_endpoint_reports_unconfigured_status(unauth_client: AsyncClient):
+    response = await unauth_client.get("/api/v1/github/session")
     assert response.status_code == 200
     data = response.json()
     assert data["authenticated"] is False

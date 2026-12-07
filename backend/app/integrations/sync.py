@@ -34,6 +34,7 @@ async def upsert_installation(
     db: AsyncSession,
     payload: Dict[str, Any],
     installed_by_login: Optional[str] = None,
+    tenant_id: Optional[uuid.UUID] = None,
 ) -> GitHubInstallation:
     """Create or update a GitHub App installation from a webhook/API payload."""
     installation_id = int(payload["id"])
@@ -48,6 +49,12 @@ async def upsert_installation(
     if installation is None:
         installation = GitHubInstallation(installation_id=installation_id)
         db.add(installation)
+
+    if tenant_id is not None:
+        if installation.tenant_id is None:
+            installation.tenant_id = tenant_id
+        elif installation.tenant_id != tenant_id:
+            raise ValueError("GitHub installation belongs to another workspace.")
 
     installation.account_id = account.get("id")
     installation.account_login = account.get("login") or "unknown"
@@ -72,6 +79,9 @@ async def upsert_installation_repository(
     repo_payload: Dict[str, Any],
 ) -> GitHubInstallationRepository:
     """Link a GitHub repository to an installation, creating the local Repository row."""
+    if installation.tenant_id is None:
+        raise ValueError("GitHub installation is not linked to a workspace.")
+
     full_name = repo_payload.get("full_name")
     if not full_name:
         owner = (repo_payload.get("owner") or {}).get("login")
@@ -91,9 +101,14 @@ async def upsert_installation_repository(
             name=name,
             full_name=full_name,
             default_branch=default_branch,
+            tenant_id=installation.tenant_id,
         )
         db.add(repository)
         await db.flush()
+    elif repository.tenant_id is None:
+        repository.tenant_id = installation.tenant_id
+    elif repository.tenant_id != installation.tenant_id:
+        raise ValueError("GitHub repository belongs to another workspace.")
 
     result = await db.execute(
         select(GitHubInstallationRepository).where(
@@ -127,6 +142,8 @@ async def sync_installation_repositories(
     repo_payloads: Optional[Sequence[Dict[str, Any]]] = None,
 ) -> List[GitHubInstallationRepository]:
     """Discover and persist the repositories selected for an installation."""
+    if installation.tenant_id is None:
+        return []
     if repo_payloads is None:
         client = client or GitHubAppClient()
         repo_payloads = await client.list_installation_repositories(installation.installation_id)
@@ -135,7 +152,15 @@ async def sync_installation_repositories(
     for repo_payload in repo_payloads:
         if not isinstance(repo_payload, dict):
             continue
-        links.append(await upsert_installation_repository(db, installation, repo_payload))
+        try:
+            links.append(await upsert_installation_repository(db, installation, repo_payload))
+        except ValueError as exc:
+            logger.warning(
+                "Skipping repository %s for installation %s: %s",
+                repo_payload.get("full_name"),
+                installation.installation_id,
+                exc,
+            )
     await db.flush()
     return links
 
@@ -190,6 +215,12 @@ async def sync_repository_task(repository_id: uuid.UUID, installation_id: int) -
         if not installation.read_only:
             link.sync_status = "blocked_read_only"
             link.last_sync_error = "Installation granted write permissions; sync refused."
+            await db.commit()
+            return
+
+        if installation.tenant_id is None or repository.tenant_id != installation.tenant_id:
+            link.sync_status = "blocked_tenant"
+            link.last_sync_error = "Repository is not linked to this installation's workspace."
             await db.commit()
             return
 

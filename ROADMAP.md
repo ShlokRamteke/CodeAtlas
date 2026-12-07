@@ -150,7 +150,7 @@ Turn the change-investigation engine into a clear developer-facing web experienc
 
 #### Part B: SaaS Core, Multi-Tenancy & Platform Security
 - **PH6-08 — GitHub App Integration** *(Completed)*: Read-only GitHub App manifest and OAuth login with signed, expiring state and HttpOnly session cookie; installation flow with server-side session binding; verified, idempotent webhook handlers for `installation`, `installation_repositories`, `push`, and `pull_request`; automatic repository sync on install using existing ingestion/history services; read-only permission enforcement that blocks write-granted installations; and an on-page GitHub connection panel.
-- **PH6-09 — Multi-Tenant Data Isolation & Authorization**: Tenant/User/Organization models, tenant row-level authorization, and permission enforcement.
+- **PH6-09 — Multi-Tenant Data Isolation & Authorization** *(Completed)*: `Tenant`, `User`, `Organization`, and `Membership` models with owner/admin/member/viewer roles; signed-session principal and tenant-scoped repository/investigation authorization; router-level path guards returning `404` for cross-tenant access; membership role enforcement for mutating operations; tenant-aware GitHub OAuth provisioning and App installation binding; legacy-data claiming for verified owners; and cross-tenant isolation tests.
 - **PH6-10 — Asynchronous Indexing Workers**: Background worker queue (Inngest), async repository ingestion, and real-time progress reporting.
 - **PH6-11 — Rate Limiting, Token Tracking & Cost Controls**: Per-tenant token budget enforcement, API rate limiting, and cost accounting dashboards.
 - **PH6-12 — Caching Layer & Security Audit Logging**: Redis/in-memory query caching and structured security audit logging.

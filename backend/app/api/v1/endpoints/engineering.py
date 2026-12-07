@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import Principal, authorize_tenant_path, require_write_principal
 from app.core.db import get_db
 from app.history.engineering_indexer import EngineeringContextIndexer
 from app.models.design_constraint import (
@@ -31,7 +32,7 @@ from app.schemas.engineering import (
     IngestEngineeringDocsResponse,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
 
 async def _get_repo_or_404(repository_id: uuid.UUID, db: AsyncSession) -> Repository:
@@ -385,6 +386,7 @@ async def ingest_engineering_docs(
     repository_id: uuid.UUID,
     payload: IngestEngineeringDocsRequest,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> IngestEngineeringDocsResponse:
     await _get_repo_or_404(repository_id, db)
     indexer = EngineeringContextIndexer(db)

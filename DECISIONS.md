@@ -473,3 +473,28 @@ Pre-change investigation is a read-only product. A dedicated GitHub App gives fi
 **Trade-off**
 
 OAuth/session handling is intentionally minimal and not yet multi-tenant or role-aware; PH6-09 replaces the login-only session with tenant/user/role authorization. Sync currently runs as a FastAPI background task and will move to the async worker queue in PH6-10.
+
+---
+
+## ADR-021 — Tenant Isolation via Signed-Session Principal and Router-Level Path Guards
+
+**Status:** Accepted
+
+**Date:** 2026-12-04
+
+**Decision**
+
+1. Model tenancy explicitly with `Tenant`, `User`, `Organization`, and `Membership` (roles `owner`, `admin`, `member`, `viewer`). `Tenant` is the data-isolation boundary; repositories and GitHub installations carry `tenant_id`.
+2. Keep the existing signed, HttpOnly session cookie rather than introducing a separate JWT service. The cookie payload contains `user_id`, `tenant_id`, and GitHub identity; `get_current_principal()` verifies the signature and loads the current membership on every request, so removing a membership invalidates access without waiting for cookie expiry.
+3. Enforce repository/investigation authorization in a router-level FastAPI dependency. For any route carrying `repository_id` or `investigation_id`, the dependency resolves the row and compares its tenant before handler execution. Cross-tenant access returns `404` to avoid existence disclosure.
+4. Enforce write roles explicitly on mutating endpoints (`member` or higher). Read endpoints allow all membership roles.
+5. Make `tenant_id` nullable for compatibility with pre-PH6-09 rows. A `NULL` tenant is invisible to every tenant. On verified GitHub login, legacy rows are claimed only when the login is the repository owner or the installation's original installer.
+6. Bind GitHub OAuth provisioning, App installations, organizations, and synced repositories to the authenticated tenant. Webhooks never accept a tenant from the payload; they derive it from the persisted installation.
+
+**Reason**
+
+The product must guarantee that one customer cannot read or mutate another customer's repository intelligence. A central router guard prevents individual handlers from forgetting a tenant filter, while the signed-session principal keeps the existing authentication mechanism and avoids adding a second token system.
+
+**Trade-off**
+
+Every repository-scoped request performs one extra repository lookup (cached in the SQLAlchemy identity map when the handler loads the same row). The current model supports one active tenant per session; tenant switching/invitations and organization-owned shared workspaces are future work. Sync still runs in FastAPI background tasks until PH6-10.
