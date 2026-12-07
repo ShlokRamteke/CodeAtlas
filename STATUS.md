@@ -338,6 +338,13 @@ developer understand a proposed change before implementation.
   - Added `DECISION_MODEL_PROVIDER` (`cloudflare`), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AUTH_TOKEN`, `DECISION_MODEL_NAME` (`clef-flash`), `DECISION_MODEL_API_KEY`, `DECISION_MODEL_URL` (`https://api.cloudflare.com/client/v4`), and `DECISION_MODEL_TIMEOUT` (`10.0`) in `app.core.config`, `.env.example`, `compose.yaml`, and `podman-compose.yml`.
   - Updated `DECISIONS.md` (ADR-019) and `ARCHITECTURE.md` (Section 21), and added Cloudflare Clef + `verify()` entailment tests in `test_systemone_client.py` and `test_investigation_engine.py`.
 
+- **Frontend redesign — "Core Log" visual world (`feat/redesign-core-log`)**:
+  - Replaced the generic slate/indigo dashboard with a dark shale core-logging system: self-hosted Archivo + Archivo Narrow, semantic tokens (`ground/well/panel/ink/rule/ochre/iron/verd/silt/warn`), rectilinear panels, hairline ledgers, tabular figures.
+  - New signature **Core Column** on Overview: quarters as strata (newest at top, height = commit volume), iron field for defect share, peak-churn marker, depth tape, real component-introduction horizons from commit file changes, and a selected-sample ledger of actual commits.
+  - Rebuilt the app shell: grouped section rail (Structure / Provenance / Synthesis / Intake), repository + health header, deep-linkable sections (`#section` / `?section=`), restructured intake/connect screen.
+  - Restructured Overview, Components (defaults to coupling table), Symbols, Relationships, Engineering Context, ProjectContext, Change Investigation entry, Git History, and Add/Index into ledgers; removed phase badges, gradient text, emoji glyph icons, nested cards, and decorative grid/gradients. Preserved every API call, contract, state machine, and product claim.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean; first-viewport checks pass at 1440×900 and 390×844; detector clear after fixing the grid-background finding; `DESIGN.md` + `.impeccable/design.json` written from the built system.
+
 ## Remaining
 
 - **Phase 6**: SaaS Experience & Core:
@@ -369,7 +376,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-12-04
+2026-12-07
 
 
 

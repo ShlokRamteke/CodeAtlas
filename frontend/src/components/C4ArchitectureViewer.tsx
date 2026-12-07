@@ -115,8 +115,8 @@ export function C4ArchitectureViewer({
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 space-y-4">
-        <RefreshCw className="w-8 h-8 text-indigo-400 animate-spin" />
-        <div className="text-sm text-slate-400">
+        <RefreshCw className="w-8 h-8 text-ochre animate-spin" />
+        <div className="text-sm text-ink-dim">
           Synthesizing C4 container models &amp; Mermaid architecture diagrams...
         </div>
       </div>
@@ -125,9 +125,9 @@ export function C4ArchitectureViewer({
 
   if (error || !c4Data) {
     return (
-      <div className="p-8 rounded-xl bg-slate-900/60 border border-slate-800 text-center space-y-3">
-        <div className="text-rose-400 text-sm font-semibold">Architecture Export Unavailable</div>
-        <p className="text-xs text-slate-400 max-w-md mx-auto">
+      <div className="p-8 rounded-xl bg-panel/60 border border-rule text-center space-y-3">
+        <div className="text-iron text-sm font-semibold">Architecture Export Unavailable</div>
+        <p className="text-xs text-ink-dim max-w-md mx-auto">
           {error || "Unable to extract C4 models for this repository."}
         </p>
       </div>
@@ -144,18 +144,18 @@ export function C4ArchitectureViewer({
   return (
     <div className="space-y-6">
       {/* 1. Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl bg-slate-900/80 border border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-4 p-5 rounded-xl bg-panel/80 border border-rule">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-indigo-400" />
+            <h3 className="text-base font-semibold text-ink flex items-center gap-2">
+              <Layers className="w-5 h-5 text-ochre" />
               C4 Architecture &amp; Dependency Export
             </h3>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-ochre/10 text-ochre border border-ochre/20">
               Portable C4 Model
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-ink-dim mt-1">
             System Context, Container boundaries, Component structures, and standard Mermaid diagrams.
           </p>
         </div>
@@ -166,7 +166,7 @@ export function C4ArchitectureViewer({
             <select
               value={selectedComponent}
               onChange={(e) => setSelectedComponent(e.target.value)}
-              className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500 font-mono"
+              className="bg-ground border border-rule text-ink text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-ochre font-mono"
             >
               <option value="">Full System Scope</option>
               {majorComponents.map((c) => (
@@ -181,7 +181,7 @@ export function C4ArchitectureViewer({
           <a
             href={exportRepositoryArchitectureUrl(repositoryId, "markdown", selectedComponent || undefined)}
             download={`${repositoryName}_architecture.md`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ochre hover:bg-ochre-bright-bright text-ground text-xs font-medium transition shadow-lift"
           >
             <Download className="w-3.5 h-3.5" />
             Download ARCHITECTURE.md
@@ -191,7 +191,7 @@ export function C4ArchitectureViewer({
           <a
             href={exportRepositoryArchitectureUrl(repositoryId, "json", selectedComponent || undefined)}
             download={`${repositoryName}_c4.json`}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition border border-slate-700"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel-2 hover:bg-rule text-ink text-xs font-medium transition border border-rule"
           >
             <Code2 className="w-3.5 h-3.5" />
             Export JSON
@@ -201,54 +201,54 @@ export function C4ArchitectureViewer({
 
       {/* 2. C4 High-Level Summary Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-            <Box className="w-3.5 h-3.5 text-indigo-400" />
+        <div className="p-3.5 rounded-xl bg-ground/60 border border-rule">
+          <div className="flex items-center gap-2 text-ink-dim text-xs mb-1">
+            <Box className="w-3.5 h-3.5 text-ochre" />
             Containers
           </div>
-          <div className="text-lg font-bold text-white">{containers.length}</div>
-          <div className="text-[11px] text-slate-500">Deployable Units</div>
+          <div className="text-lg font-bold text-ink">{containers.length}</div>
+          <div className="text-[11px] text-ink-faint">Deployable Units</div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-            <Cpu className="w-3.5 h-3.5 text-purple-400" />
+        <div className="p-3.5 rounded-xl bg-ground/60 border border-rule">
+          <div className="flex items-center gap-2 text-ink-dim text-xs mb-1">
+            <Cpu className="w-3.5 h-3.5 text-silt" />
             Components
           </div>
-          <div className="text-lg font-bold text-white">{components.length}</div>
-          <div className="text-[11px] text-slate-500">Modular Subsystems</div>
+          <div className="text-lg font-bold text-ink">{components.length}</div>
+          <div className="text-[11px] text-ink-faint">Modular Subsystems</div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-            <Network className="w-3.5 h-3.5 text-emerald-400" />
+        <div className="p-3.5 rounded-xl bg-ground/60 border border-rule">
+          <div className="flex items-center gap-2 text-ink-dim text-xs mb-1">
+            <Network className="w-3.5 h-3.5 text-verd" />
             Relationships
           </div>
-          <div className="text-lg font-bold text-white">{relationships.length}</div>
-          <div className="text-[11px] text-slate-500">Verified Edge Links</div>
+          <div className="text-lg font-bold text-ink">{relationships.length}</div>
+          <div className="text-[11px] text-ink-faint">Verified Edge Links</div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
-          <div className="flex items-center gap-2 text-slate-400 text-xs mb-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+        <div className="p-3.5 rounded-xl bg-ground/60 border border-rule">
+          <div className="flex items-center gap-2 text-ink-dim text-xs mb-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-warn" />
             Invariants &amp; Docs
           </div>
-          <div className="text-lg font-bold text-white">{constraints.length}</div>
-          <div className="text-[11px] text-slate-500">Design Invariants</div>
+          <div className="text-lg font-bold text-ink">{constraints.length}</div>
+          <div className="text-[11px] text-ink-faint">Design Invariants</div>
         </div>
       </div>
 
       {/* 3. Diagram Level Switcher & Viewer */}
-      <div className="rounded-xl bg-slate-900/80 border border-slate-800 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between border-b border-slate-800 bg-slate-950/60 px-4 py-2.5 gap-2">
+      <div className="rounded-xl bg-panel/80 border border-rule overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between border-b border-rule bg-ground/60 px-4 py-2.5 gap-2">
           {/* Level Switcher Buttons */}
           <div className="flex items-center gap-1.5 overflow-x-auto">
             <button
               onClick={() => setActiveDiagramLevel("flowchart")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
                 activeDiagramLevel === "flowchart"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-ochre text-ground font-semibold"
+                  : "text-ink-dim hover:text-ink hover:bg-panel-2/60"
               }`}
             >
               <Share2 className="w-3.5 h-3.5" />
@@ -258,8 +258,8 @@ export function C4ArchitectureViewer({
               onClick={() => setActiveDiagramLevel("context")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
                 activeDiagramLevel === "context"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-ochre text-ground font-semibold"
+                  : "text-ink-dim hover:text-ink hover:bg-panel-2/60"
               }`}
             >
               <Box className="w-3.5 h-3.5" />
@@ -269,8 +269,8 @@ export function C4ArchitectureViewer({
               onClick={() => setActiveDiagramLevel("container")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
                 activeDiagramLevel === "container"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-ochre text-ground font-semibold"
+                  : "text-ink-dim hover:text-ink hover:bg-panel-2/60"
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -280,8 +280,8 @@ export function C4ArchitectureViewer({
               onClick={() => setActiveDiagramLevel("component")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
                 activeDiagramLevel === "component"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-ochre text-ground font-semibold"
+                  : "text-ink-dim hover:text-ink hover:bg-panel-2/60"
               }`}
             >
               <Cpu className="w-3.5 h-3.5" />
@@ -291,8 +291,8 @@ export function C4ArchitectureViewer({
               onClick={() => setActiveDiagramLevel("markdown")}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 ${
                 activeDiagramLevel === "markdown"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-ochre text-ground font-semibold"
+                  : "text-ink-dim hover:text-ink hover:bg-panel-2/60"
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -303,13 +303,13 @@ export function C4ArchitectureViewer({
           {/* Controls for Markdown view */}
           {activeDiagramLevel === "markdown" && (
             <div className="flex items-center gap-2">
-              <div className="flex items-center rounded-lg bg-slate-900 p-0.5 border border-slate-800 text-xs">
+              <div className="flex items-center rounded-lg bg-panel p-0.5 border border-rule text-xs">
                 <button
                   onClick={() => setMarkdownViewMode("rendered")}
                   className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition ${
                     markdownViewMode === "rendered"
-                      ? "bg-indigo-600 text-white font-medium"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-ochre text-ground font-medium"
+                      : "text-ink-dim hover:text-ink"
                   }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
@@ -319,8 +319,8 @@ export function C4ArchitectureViewer({
                   onClick={() => setMarkdownViewMode("source")}
                   className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition ${
                     markdownViewMode === "source"
-                      ? "bg-indigo-600 text-white font-medium"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-ochre text-ground font-medium"
+                      : "text-ink-dim hover:text-ink"
                   }`}
                 >
                   <Code2 className="w-3.5 h-3.5" />
@@ -332,10 +332,10 @@ export function C4ArchitectureViewer({
                 onClick={() =>
                   handleCopy(c4Data.markdown_export || c4Data.markdownExport || "", setCopiedMarkdown)
                 }
-                className="flex items-center gap-1 px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-xs text-slate-200 transition"
+                className="flex items-center gap-1 px-2.5 py-1 bg-panel-2 hover:bg-rule border border-rule rounded text-xs text-ink transition"
               >
                 {copiedMarkdown ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <Check className="w-3.5 h-3.5 text-verd" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -347,11 +347,11 @@ export function C4ArchitectureViewer({
 
         {/* Display Pane */}
         {activeDiagramLevel === "markdown" ? (
-          <div className="p-5 bg-slate-950 max-h-[650px] overflow-y-auto">
+          <div className="p-5 bg-ground max-h-[650px] overflow-y-auto">
             {markdownViewMode === "rendered" ? (
               <MarkdownRenderer content={c4Data.markdown_export || c4Data.markdownExport || ""} />
             ) : (
-              <pre className="whitespace-pre-wrap font-mono text-xs text-slate-300 leading-relaxed">
+              <pre className="whitespace-pre-wrap font-mono text-xs text-ink-dim leading-relaxed">
                 {c4Data.markdown_export || c4Data.markdownExport}
               </pre>
             )}
@@ -360,15 +360,15 @@ export function C4ArchitectureViewer({
           <MermaidViewer
             chart={getCurrentDiagramCode()}
             title={getDiagramTitle()}
-            className="border-0 rounded-none bg-slate-950"
+            className="border-0 rounded-none bg-ground"
           />
         )}
       </div>
 
       {/* 4. Container & Component Catalog */}
       <div className="space-y-4">
-        <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-          <FolderTree className="w-4 h-4 text-indigo-400" />
+        <h4 className="text-sm font-semibold text-ink flex items-center gap-2">
+          <FolderTree className="w-4 h-4 text-ochre" />
           Container &amp; Component Inventory
         </h4>
 
@@ -380,8 +380,8 @@ export function C4ArchitectureViewer({
                 key={c.id}
                 className={`p-4 rounded-xl border transition ${
                   isExpanded
-                    ? "bg-slate-900/90 border-indigo-500/40"
-                    : "bg-slate-950/60 border-slate-800 hover:border-slate-700"
+                    ? "bg-panel/90 border-ochre/40"
+                    : "bg-ground/60 border-rule hover:border-rule"
                 }`}
               >
                 <div
@@ -390,70 +390,70 @@ export function C4ArchitectureViewer({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-sm font-semibold text-white">{c.name}</span>
-                      <div className="text-[11px] font-mono text-indigo-400 mt-0.5">{c.technology}</div>
+                      <span className="text-sm font-semibold text-ink">{c.name}</span>
+                      <div className="text-[11px] font-mono text-ochre mt-0.5">{c.technology}</div>
                     </div>
-                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                    <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-panel-2 text-ink-dim border border-rule">
                       {c.container_type || c.containerType || "container"}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-2">{c.description}</p>
-                  <div className="flex items-center justify-between text-xs text-slate-500 mt-3 pt-2 border-t border-slate-800">
+                  <p className="text-xs text-ink-dim mt-2">{c.description}</p>
+                  <div className="flex items-center justify-between text-xs text-ink-faint mt-3 pt-2 border-t border-rule">
                     <span>{c.components ? c.components.length : 0} Components</span>
-                    <span className="text-indigo-400 hover:underline">
+                    <span className="text-ochre hover:underline">
                       {isExpanded ? "Collapse" : "Inspect Components"}
                     </span>
                   </div>
                 </div>
 
                 {isExpanded && c.components && c.components.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-slate-800/80 space-y-2">
+                  <div className="mt-4 pt-3 border-t border-rule/80 space-y-2">
                     {c.components.map((comp) => {
                       const dominantRole = comp.dominant_role || comp.dominantRole;
                       const symbolRoles = comp.symbol_roles || comp.symbolRoles;
                       return (
                         <div
                           key={comp.id}
-                          className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs space-y-1.5"
+                          className="p-2.5 rounded-lg bg-ground border border-rule text-xs space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-slate-200">{comp.name}</span>
+                              <span className="font-semibold text-ink">{comp.name}</span>
                               {dominantRole && (
                                 <span
                                   className={`px-1.5 py-0.5 rounded text-[9px] uppercase font-bold border ${
                                     dominantRole === "controller"
-                                      ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
+                                      ? "bg-silt/10 text-silt border-silt/30"
                                       : dominantRole === "service"
-                                      ? "bg-blue-500/10 text-blue-300 border-blue-500/30"
+                                      ? "bg-silt/10 text-silt border-silt/30"
                                       : dominantRole === "repository"
-                                      ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                                      ? "bg-warn/10 text-warn border-warn/30"
                                       : dominantRole === "entity"
-                                      ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                                      ? "bg-verd/10 text-verd border-verd/30"
                                       : dominantRole === "middleware"
-                                      ? "bg-rose-500/10 text-rose-300 border-rose-500/30"
-                                      : "bg-slate-800 text-slate-300 border-slate-700"
+                                      ? "bg-iron/10 text-iron border-iron/30"
+                                      : "bg-panel-2 text-ink-dim border-rule"
                                   }`}
                                 >
                                   {dominantRole}
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] font-mono text-slate-500">
+                            <span className="text-[10px] font-mono text-ink-faint">
                               {comp.file_count ?? comp.fileCount ?? 0} files &bull;{" "}
                               {comp.symbol_count ?? comp.symbolCount ?? 0} syms
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono truncate">
+                          <div className="text-[11px] text-ink-dim font-mono truncate">
                             {comp.source_path || comp.sourcePath}
                           </div>
                           {symbolRoles && Object.keys(symbolRoles).length > 0 && (
                             <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                              <span className="text-[10px] text-slate-500">Roles:</span>
+                              <span className="text-[10px] text-ink-faint">Roles:</span>
                               {Object.entries(symbolRoles).map(([role, count]) => (
                                 <span
                                   key={role}
-                                  className="text-[9px] px-1.5 py-0.5 rounded font-mono bg-slate-900 text-slate-400 border border-slate-800"
+                                  className="text-[9px] px-1.5 py-0.5 rounded font-mono bg-panel text-ink-dim border border-rule"
                                 >
                                   {role}: {count}
                                 </span>
@@ -462,11 +462,11 @@ export function C4ArchitectureViewer({
                           )}
                           {comp.dependencies && comp.dependencies.length > 0 && (
                             <div className="flex items-center gap-1 flex-wrap pt-1">
-                              <span className="text-[10px] text-slate-500">Dependencies:</span>
+                              <span className="text-[10px] text-ink-faint">Dependencies:</span>
                               {comp.dependencies.map((dep, idx) => (
                                 <span
                                   key={idx}
-                                  className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-indigo-300 border border-indigo-500/20"
+                                  className="text-[10px] px-1.5 py-0.5 rounded bg-panel text-ochre border border-ochre/20"
                                 >
                                   {dep}
                                 </span>
@@ -487,13 +487,13 @@ export function C4ArchitectureViewer({
       {/* 5. Invariants Table (if available) */}
       {constraints.length > 0 && (
         <div className="space-y-3 pt-2">
-          <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <h4 className="text-sm font-semibold text-ink flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-verd" />
             Governing Architectural Invariants (Linked from Engineering Context)
           </h4>
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80">
-            <table className="w-full text-left text-xs text-slate-300">
-              <thead className="bg-slate-900/80 text-slate-400 border-b border-slate-800 uppercase text-[10px]">
+          <div className="overflow-x-auto rounded-xl border border-rule bg-ground/80">
+            <table className="w-full text-left text-xs text-ink-dim">
+              <thead className="bg-panel/80 text-ink-dim border-b border-rule uppercase text-[10px]">
                 <tr>
                   <th className="py-2.5 px-3">Domain</th>
                   <th className="py-2.5 px-3">Priority</th>
@@ -501,17 +501,17 @@ export function C4ArchitectureViewer({
                   <th className="py-2.5 px-3">Source Document</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60 font-sans">
+              <tbody className="divide-y divide-rule/60 font-sans">
                 {constraints.map((c, i) => (
-                  <tr key={i} className="hover:bg-slate-900/40">
-                    <td className="py-2.5 px-3 font-semibold text-indigo-400">{c.domain || "General"}</td>
+                  <tr key={i} className="hover:bg-panel/40">
+                    <td className="py-2.5 px-3 font-semibold text-ochre">{c.domain || "General"}</td>
                     <td className="py-2.5 px-3">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold bg-warn/10 text-warn border border-warn/20">
                         {c.priority || "MUST"}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 leading-relaxed">{c.constraint_text || c.statement}</td>
-                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-ink-faint">
                       {c.source_doc_path || "Repository Invariant"}
                     </td>
                   </tr>

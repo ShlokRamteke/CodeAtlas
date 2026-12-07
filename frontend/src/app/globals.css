@@ -2,26 +2,169 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: 224 71% 4%;
-  --foreground: 213 31% 91%;
-  --card: 222 47% 8%;
-  --card-foreground: 213 31% 91%;
-  --border: 216 34% 17%;
-  --muted: 223 47% 11%;
-  --muted-foreground: 215.4 16.3% 56.9%;
-  --primary: 210 100% 50%;
-  --primary-foreground: 222.2 47.4% 1.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --accent: 142 71% 45%;
-  --accent-foreground: 222.2 47.4% 1.2%;
-  --radius: 0.5rem;
+/* Archivo, self-hosted: one variable file per subset serves every weight. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Narrow cut supplies the drafting-label voice. */
+@font-face {
+  font-family: "Archivo Narrow";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/archivo-narrow-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo Narrow";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/archivo-narrow-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-body {
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  min-height: 100vh;
+:root {
+  /* Shale ground, chalk ink, iron-oxide working accent. */
+  --ground: 193 18% 5%;
+  --well: 195 20% 4%;
+  --panel: 195 16% 8%;
+  --panel-2: 196 16% 11%;
+  --ink: 40 30% 87%;
+  --ink-dim: 40 12% 62%;
+  --ink-faint: 38 10% 50%;
+  --rule: 197 13% 19%;
+  --rule-soft: 197 13% 14%;
+  --ochre: 35 62% 55%;
+  --ochre-bright: 35 80% 66%;
+  --iron: 9 66% 64%;
+  --verd: 163 34% 53%;
+  --silt: 206 24% 64%;
+  --warn: 40 66% 62%;
+  --radius: 4px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    color: hsl(var(--ink));
+    background-color: hsl(var(--ground));
+    font-family: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "cv05" 1, "ss01" 1;
+    min-height: 100vh;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Sediment grain: the ground is material, not a flat fill. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  }
+
+  ::selection {
+    background: hsl(var(--ochre) / 0.28);
+    color: hsl(var(--ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ochre));
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: hsl(var(--ochre-bright));
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--rule)) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--rule));
+    border: 2px solid hsl(var(--ground));
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--ink-faint) / 0.7);
+  }
+}
+
+@layer components {
+  /* Chalk annotation: the small tracked label used on the core log. */
+  .log-label {
+    @apply text-2xs font-semibold uppercase tracking-label text-ink-dim;
+    font-family: "Archivo Narrow", "Archivo", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, sans-serif;
+  }
+
+  th {
+    font-family: "Archivo Narrow", "Archivo", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* A measured rule, as on a depth tape. */
+  .log-rule {
+    @apply border-0 border-t border-rule;
+  }
+
+  .log-panel {
+    @apply border border-rule bg-panel;
+  }
+
+  .log-well {
+    @apply border border-rule-soft bg-well;
+  }
+
+  .log-tick {
+    background-image: linear-gradient(
+      to right,
+      hsl(var(--ink-faint)) 0,
+      hsl(var(--ink-faint)) 1px,
+      transparent 1px
+    );
+    background-size: 8px 100%;
+    background-repeat: repeat-x;
+  }
 }

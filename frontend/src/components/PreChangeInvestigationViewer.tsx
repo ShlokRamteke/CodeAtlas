@@ -752,33 +752,27 @@ export function PreChangeInvestigationViewer({
 
   const groundednessBadgeClass =
     confidenceSummary.groundedness === "HIGH"
-      ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+      ? "bg-verd/10 text-verd border-verd/30"
       : confidenceSummary.groundedness === "MODERATE"
-      ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+      ? "bg-warn/10 text-warn border-warn/30"
       : confidenceSummary.groundedness === "LOW"
-      ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-      : "bg-slate-800/80 text-slate-400 border-slate-700";
+      ? "bg-iron/10 text-iron border-iron/30"
+      : "bg-panel-2/80 text-ink-dim border-rule";
 
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
 
   return (
     <div className="space-y-8">
-      {/* Header Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/30 to-slate-900/80 border border-indigo-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-xs font-semibold text-indigo-400 mb-2">
-            <Sparkles className="w-3.5 h-3.5" />
-            Phase 6 Interactive Pre-Change Brief &bull; Bounded Investigation Engine
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-white">
-            Pre-Change Investigation Brief
-          </h2>
-          <p className="text-sm text-slate-400 mt-1 max-w-2xl">
-            Select target files, components, or open PRs. Review actionable blast radius, risk tier,
-            governing invariants, and guarding tests first — with deep statistical math available on demand.
-          </p>
-        </div>
+      {/* Section header */}
+      <div className="flex flex-col gap-1 border-b border-rule pb-3">
+        <h2 className="text-lg font-semibold tracking-tight text-ink">
+          Pre-change investigation brief
+        </h2>
+        <p className="max-w-3xl text-sm leading-relaxed text-ink-dim">
+          Select target files, components, or open PRs. Review actionable blast radius, risk tier,
+          governing invariants, and guarding tests first — with deep statistical math available on demand.
+        </p>
       </div>
 
       {/* Main Grid: Input Form + Brief Viewer */}
@@ -794,14 +788,14 @@ export function PreChangeInvestigationViewer({
           />
 
           {/* Past Investigations List */}
-          <div className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
-            <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="p-5 rounded-xl bg-panel/60 border border-rule space-y-3">
+            <h3 className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
               Investigation History ({investigations.length})
             </h3>
             {loadingList ? (
-              <p className="text-xs text-slate-500 italic py-2">Loading investigations...</p>
+              <p className="text-xs text-ink-faint italic py-2">Loading investigations...</p>
             ) : investigations.length === 0 ? (
-              <p className="text-xs text-slate-500 italic py-2">
+              <p className="text-xs text-ink-faint italic py-2">
                 No investigations recorded for this repository yet.
               </p>
             ) : (
@@ -812,31 +806,31 @@ export function PreChangeInvestigationViewer({
                     type="button"
                     onClick={() => setSelectedInv(inv)}
                     aria-current={selectedInv?.id === inv.id ? "true" : undefined}
-                    className={`w-full text-left p-3 rounded-lg border transition-all text-xs flex flex-col gap-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                    className={`w-full text-left p-3 rounded-lg border transition-all text-xs flex flex-col gap-1.5 focus:outline-none focus:ring-2 focus:ring-ochre ${
                       selectedInv?.id === inv.id
-                        ? "bg-indigo-500/10 border-indigo-500/40 text-white"
-                        : "bg-slate-950/60 border-slate-800 text-slate-400 hover:bg-slate-800/40"
+                        ? "bg-ochre/10 border-ochre/40 text-ink"
+                        : "bg-ground/60 border-rule text-ink-dim hover:bg-panel-2/40"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold truncate max-w-[240px] text-slate-200">
+                      <span className="font-semibold truncate max-w-[240px] text-ink">
                         {inv.query}
                       </span>
                       <span
                         className={`text-[10px] px-1.5 py-0.5 rounded font-mono uppercase shrink-0 ${
                           inv.status === "completed"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : "bg-amber-500/10 text-amber-400"
+                            ? "bg-verd/10 text-verd border border-verd/20"
+                            : "bg-warn/10 text-warn"
                         }`}
                       >
                         {inv.status}
                       </span>
                     </div>
-                    <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                    <div className="flex items-center gap-3 text-[10px] text-ink-faint">
                       <span>{new Date(inv.createdAt).toLocaleTimeString()}</span>
                       {inv.tokenUsage &&
                         (isFallbackInvestigation(inv) ? (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-400 font-mono">
+                          <span className="px-1.5 py-0.5 rounded bg-warn/10 border border-warn/20 text-warn font-mono">
                             0 tokens (fallback)
                           </span>
                         ) : (
@@ -856,16 +850,16 @@ export function PreChangeInvestigationViewer({
           {selectedInv && synthesizedBrief ? (
             <div className="space-y-6">
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}
-              <div className="p-6 rounded-xl bg-slate-900/90 border border-slate-800 space-y-5 shadow-lg">
+              <div className="p-6 rounded-xl bg-panel/90 border border-rule space-y-5 shadow-lift">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-verd/10 text-verd border border-verd/20 flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {selectedInv.status}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-ink-dim">
                       ID:{" "}
-                      <span className="font-mono text-slate-300">
+                      <span className="font-mono text-ink-dim">
                         {selectedInv.id.slice(0, 8)}
                       </span>
                     </span>
@@ -876,22 +870,22 @@ export function PreChangeInvestigationViewer({
                     {selectedInv.tokenUsage &&
                       (isFallbackInvestigation(selectedInv) ? (
                         <div
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-sans"
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-warn/10 border border-warn/30 text-warn font-sans"
                           title={
                             selectedInv.tokenUsage.fallbackReason ||
                             "Upstream LLM provider timed out or was unreachable; deterministic fallback applied"
                           }
                           role="status"
                         >
-                          <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <AlertCircle className="w-3.5 h-3.5 text-warn shrink-0" />
                           <span className="font-semibold text-xs">Deterministic Fallback</span>
-                          <span className="font-mono text-[11px] text-amber-400/80">
+                          <span className="font-mono text-[11px] text-warn/80">
                             (0 tokens)
                           </span>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300">
-                          <Coins className="w-3.5 h-3.5 text-purple-400" />
+                        <div className="flex items-center gap-1 px-2.5 py-1 rounded bg-silt/10 border border-silt/20 text-silt">
+                          <Coins className="w-3.5 h-3.5 text-silt" />
                           <span>
                             {selectedInv.tokenUsage.totalTokens} tokens (
                             {selectedInv.tokenUsage.promptTokens} in /{" "}
@@ -900,8 +894,8 @@ export function PreChangeInvestigationViewer({
                         </div>
                       ))}
                     {selectedInv.latencyMs && (
-                      <div className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-300">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <div className="flex items-center gap-1 px-2.5 py-1 rounded bg-panel-2 border border-rule text-ink-dim">
+                        <Clock className="w-3.5 h-3.5 text-ink-dim" />
                         <span>{(selectedInv.latencyMs / 1000).toFixed(1)}s</span>
                       </div>
                     )}
@@ -909,11 +903,11 @@ export function PreChangeInvestigationViewer({
                 </div>
 
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold text-white">
+                  <h3 className="text-base sm:text-lg font-bold text-ink">
                     {selectedInv.query}
                   </h3>
                   {selectedInv.summary && (
-                    <p className="text-sm text-slate-300 mt-2 leading-relaxed bg-slate-950/60 p-3.5 rounded-lg border border-slate-800/80">
+                    <p className="text-sm text-ink-dim mt-2 leading-relaxed bg-ground/60 p-3.5 rounded-lg border border-rule/80">
                       {selectedInv.summary}
                     </p>
                   )}
@@ -921,8 +915,8 @@ export function PreChangeInvestigationViewer({
                   {/* Target Files Pills */}
                   {synthesizedBrief.targetFiles.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1 mr-1">
-                        <Target className="w-3.5 h-3.5 text-indigo-400" />
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim flex items-center gap-1 mr-1">
+                        <Target className="w-3.5 h-3.5 text-ochre" />
                         Target Scope:
                       </span>
                       {synthesizedBrief.targetFiles.map((tf, idx) => {
@@ -930,15 +924,15 @@ export function PreChangeInvestigationViewer({
                         return (
                           <span
                             key={idx}
-                            className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-mono text-xs inline-flex items-center gap-1.5"
+                            className="px-2 py-0.5 rounded bg-ochre/10 border border-ochre/30 text-ochre font-mono text-xs inline-flex items-center gap-1.5"
                           >
                             <span>{tf}</span>
                             {impact && (
                               <span
                                 className={`text-[9px] font-bold uppercase px-1 py-0.5 rounded border ${
                                   impact.highRisk
-                                    ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
-                                    : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                    ? "bg-iron/15 text-iron border-iron/40"
+                                    : "bg-panel-2/80 text-ink-dim border-rule"
                                 }`}
                                 title={`${impact.role} component: ${impact.componentPath}`}
                               >
@@ -954,18 +948,18 @@ export function PreChangeInvestigationViewer({
 
                   {isFallbackInvestigation(selectedInv) && (
                     <div
-                      className="mt-3 p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-3"
+                      className="mt-3 p-3.5 rounded-lg bg-warn/10 border border-warn/30 text-warn text-xs flex items-start gap-3"
                       role="status"
                     >
-                      <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 text-warn shrink-0 mt-0.5" />
                       <div className="space-y-1">
-                        <div className="font-semibold text-amber-300 flex items-center gap-2">
+                        <div className="font-semibold text-warn flex items-center gap-2">
                           <span>AI Reasoning Fallback Activated</span>
-                          <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                          <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-warn/20 text-warn border border-warn/30">
                             0 Model Tokens
                           </span>
                         </div>
-                        <p className="text-amber-200/80 leading-relaxed font-sans">
+                        <p className="text-warn/80 leading-relaxed font-sans">
                           {selectedInv.tokenUsage?.fallbackReason ||
                             "The upstream AI reasoning provider timed out or was unreachable. This pre-change brief was synthesized using 100% deterministic repository intelligence (Tree-sitter AST, Kamei change risk, reach-ranked guarding tests, and governing invariants)."}
                         </p>
@@ -976,27 +970,27 @@ export function PreChangeInvestigationViewer({
 
                 {/* Executive Decision Header: 4 High-Signal Summary Tiles */}
                 <div
-                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80"
+                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-2 border-t border-rule/80"
                   role="region"
                   aria-label="Executive Decision Summary"
                 >
                   {/* Tile 1: Blast Radius Size */}
-                  <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 flex flex-col justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-ground/80 border border-rule/90 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim">
                         Blast Radius
                       </span>
-                      <Network className="w-4 h-4 text-indigo-400" />
+                      <Network className="w-4 h-4 text-ochre" />
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-white font-mono">
+                      <span className="text-xl font-bold text-ink font-mono">
                         {synthesizedBrief.totalAffectedCount}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-ink-dim">
                         affected file{synthesizedBrief.totalAffectedCount === 1 ? "" : "s"}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800/60 font-mono">
+                    <div className="text-[11px] text-ink-dim flex items-center justify-between pt-1 border-t border-rule/60 font-mono">
                       <span>{synthesizedBrief.upstreamCallers.length} callers</span>
                       <span>&bull;</span>
                       <span>
@@ -1011,23 +1005,23 @@ export function PreChangeInvestigationViewer({
                     const rl = synthesizedBrief.riskLevel;
                     const badgeStyle =
                       rl === "CRITICAL" || rl === "HIGH"
-                        ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                        ? "bg-iron/10 border-iron/30 text-iron"
                         : rl === "MEDIUM"
-                        ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
-                        : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400";
+                        ? "bg-warn/10 border-warn/30 text-warn"
+                        : "bg-verd/10 border-verd/30 text-verd";
                     return (
-                      <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 flex flex-col justify-between gap-2">
+                      <div className="p-3.5 rounded-xl bg-ground/80 border border-rule/90 flex flex-col justify-between gap-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim">
                             Risk Tier
                           </span>
                           <Activity
                             className={`w-4 h-4 ${
                               rl === "CRITICAL" || rl === "HIGH"
-                                ? "text-rose-400"
+                                ? "text-iron"
                                 : rl === "MEDIUM"
-                                ? "text-amber-400"
-                                : "text-emerald-400"
+                                ? "text-warn"
+                                : "text-verd"
                             }`}
                           />
                         </div>
@@ -1037,11 +1031,11 @@ export function PreChangeInvestigationViewer({
                           >
                             {rl}
                           </span>
-                          <span className="text-sm font-bold text-white font-mono">
+                          <span className="text-sm font-bold text-ink font-mono">
                             {(synthesizedBrief.riskScore * 100).toFixed(0)}%
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800/60 font-mono">
+                        <div className="text-[11px] text-ink-dim flex items-center justify-between pt-1 border-t border-rule/60 font-mono">
                           <span>
                             Defect Pressure: {Number(synthesizedBrief.defectPressure).toFixed(2)}
                           </span>
@@ -1051,31 +1045,31 @@ export function PreChangeInvestigationViewer({
                   })()}
 
                   {/* Tile 3: Invariants at Risk */}
-                  <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 flex flex-col justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-ground/80 border border-rule/90 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim">
                         Invariants
                       </span>
-                      <Landmark className="w-4 h-4 text-violet-400" />
+                      <Landmark className="w-4 h-4 text-silt" />
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-white font-mono">
+                      <span className="text-xl font-bold text-ink font-mono">
                         {synthesizedBrief.governingCount}
                       </span>
-                      <span className="text-xs text-slate-400">governing rules</span>
+                      <span className="text-xs text-ink-dim">governing rules</span>
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center justify-between pt-1 border-t border-slate-800/60 font-mono">
+                    <div className="text-[11px] text-ink-dim flex items-center justify-between pt-1 border-t border-rule/60 font-mono">
                       <span
                         className={
                           synthesizedBrief.strictMustCount > 0
-                            ? "text-rose-400 font-semibold"
-                            : "text-slate-400"
+                            ? "text-iron font-semibold"
+                            : "text-ink-dim"
                         }
                       >
                         {synthesizedBrief.strictMustCount} RFC MUST
                       </span>
                       {synthesizedBrief.supersededCount > 0 && (
-                        <span className="text-amber-400">
+                        <span className="text-warn">
                           {synthesizedBrief.supersededCount} superseded
                         </span>
                       )}
@@ -1083,33 +1077,33 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* Tile 4: Guarding Tests Count */}
-                  <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800/90 flex flex-col justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-ground/80 border border-rule/90 flex flex-col justify-between gap-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-dim">
                         Guarding Tests
                       </span>
                       {synthesizedBrief.hasCoverageGaps ? (
-                        <ShieldAlert className="w-4 h-4 text-amber-400" />
+                        <ShieldAlert className="w-4 h-4 text-warn" />
                       ) : (
-                        <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                        <ShieldCheck className="w-4 h-4 text-verd" />
                       )}
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-white font-mono">
+                      <span className="text-xl font-bold text-ink font-mono">
                         {synthesizedBrief.totalGuardingTests}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-ink-dim">
                         test suite{synthesizedBrief.totalGuardingTests === 1 ? "" : "s"}
                       </span>
                     </div>
-                    <div className="text-[11px] flex items-center justify-between pt-1 border-t border-slate-800/60 font-mono">
+                    <div className="text-[11px] flex items-center justify-between pt-1 border-t border-rule/60 font-mono">
                       {synthesizedBrief.hasCoverageGaps ? (
-                        <span className="text-amber-400 font-semibold">
+                        <span className="text-warn font-semibold">
                           {synthesizedBrief.untestedChanges.length} untested /{" "}
                           {synthesizedBrief.staleTests.length} stale
                         </span>
                       ) : (
-                        <span className="text-emerald-400 font-semibold">Fully Guarded</span>
+                        <span className="text-verd font-semibold">Fully Guarded</span>
                       )}
                     </div>
                   </div>
@@ -1117,13 +1111,13 @@ export function PreChangeInvestigationViewer({
               </div>
 
               {/* 2. Accessible 3-Way Projection Switcher & Token Budget Controls */}
-              <div className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3 shadow-md">
+              <div className="p-4 rounded-xl bg-panel/90 border border-rule space-y-3 shadow-lift">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   {/* Accessible Tablist */}
                   <div
                     role="tablist"
                     aria-label="Investigation Brief Projection Format"
-                    className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800/80"
+                    className="flex items-center gap-1 bg-ground p-1 rounded-lg border border-rule/80"
                   >
                     <button
                       type="button"
@@ -1131,10 +1125,10 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "visual"}
                       aria-controls="panel-visual"
                       onClick={() => setActiveTab("visual")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "visual"
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-ochre text-ground shadow-lift"
+                          : "text-ink-dim hover:text-ink"
                       }`}
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -1146,10 +1140,10 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "markdown"}
                       aria-controls="panel-markdown"
                       onClick={() => setActiveTab("markdown")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "markdown"
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-ochre text-ground shadow-lift"
+                          : "text-ink-dim hover:text-ink"
                       }`}
                     >
                       <BookOpen className="w-3.5 h-3.5" />
@@ -1161,10 +1155,10 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "json"}
                       aria-controls="panel-json"
                       onClick={() => setActiveTab("json")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "json"
-                          ? "bg-indigo-600 text-white shadow-sm"
-                          : "text-slate-400 hover:text-slate-200"
+                          ? "bg-ochre text-ground shadow-lift"
+                          : "text-ink-dim hover:text-ink"
                       }`}
                     >
                       <Code2 className="w-3.5 h-3.5" />
@@ -1178,8 +1172,8 @@ export function PreChangeInvestigationViewer({
                     aria-label="Token Budget Ceiling Presets"
                     className="flex items-center gap-1.5 flex-wrap"
                   >
-                    <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
-                      <Sliders className="w-3 h-3 text-slate-500" />
+                    <span className="text-[11px] text-ink-dim font-medium flex items-center gap-1">
+                      <Sliders className="w-3 h-3 text-ink-faint" />
                       Budget:
                     </span>
                     {[
@@ -1194,10 +1188,10 @@ export function PreChangeInvestigationViewer({
                         type="button"
                         aria-pressed={tokenBudget === b.val}
                         onClick={() => setTokenBudget(b.val)}
-                        className={`px-2 py-1 text-[11px] rounded font-mono transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                        className={`px-2 py-1 text-[11px] rounded font-mono transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
                           tokenBudget === b.val
-                            ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold"
-                            : "bg-slate-950 text-slate-400 border border-slate-800 hover:bg-slate-800/40"
+                            ? "bg-ochre/20 text-ochre border border-ochre/40 font-semibold"
+                            : "bg-ground text-ink-dim border border-rule hover:bg-panel-2/40"
                         }`}
                       >
                         {b.label}
@@ -1208,17 +1202,17 @@ export function PreChangeInvestigationViewer({
 
                 {/* Telemetry Bar & Export Controls */}
                 {projection && (
-                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="pt-2 border-t border-rule/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 font-mono flex-wrap">
-                      <span className="text-slate-400">Tokens:</span>
-                      <span className="text-white font-bold bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
+                      <span className="text-ink-dim">Tokens:</span>
+                      <span className="text-ink font-bold bg-ground px-2 py-0.5 rounded border border-rule">
                         {projection.estimatedTokens} est
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                           projection.isDistilled
-                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                            ? "bg-warn/10 text-warn border border-warn/20"
+                            : "bg-verd/10 text-verd border border-verd/20"
                         }`}
                       >
                         {projection.isDistilled
@@ -1226,7 +1220,7 @@ export function PreChangeInvestigationViewer({
                           : "Full Fidelity"}
                       </span>
                       {projection.omittedCount > 0 && (
-                        <span className="text-amber-400 text-[11px]">
+                        <span className="text-warn text-[11px]">
                           &bull; {projection.omittedCount} detail(s) shed
                         </span>
                       )}
@@ -1236,12 +1230,12 @@ export function PreChangeInvestigationViewer({
                       <button
                         type="button"
                         onClick={() => handleCopyText(projection.contentText, "projection")}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs transition-colors border border-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-panel-2 hover:bg-rule text-ink text-xs transition-colors border border-rule font-medium focus:outline-none focus:ring-2 focus:ring-ochre"
                       >
                         {copiedKey === "projection" ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                            <span className="text-emerald-400">Copied!</span>
+                            <Check className="w-3.5 h-3.5 text-verd" />
+                            <span className="text-verd">Copied!</span>
                           </>
                         ) : (
                           <>
@@ -1261,7 +1255,7 @@ export function PreChangeInvestigationViewer({
                       <button
                         type="button"
                         onClick={handleDownloadProjection}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-950 hover:bg-slate-800 text-slate-300 text-xs transition-colors border border-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-ground hover:bg-panel-2 text-ink-dim text-xs transition-colors border border-rule font-medium focus:outline-none focus:ring-2 focus:ring-ochre"
                         title="Download projection file"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -1273,8 +1267,8 @@ export function PreChangeInvestigationViewer({
 
                 {/* Recoverable Omission Reference Chips */}
                 {projection && projection.omissions && projection.omissions.length > 0 && (
-                  <div className="pt-2 border-t border-slate-800/60 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">
+                  <div className="pt-2 border-t border-rule/60 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] text-ink-faint uppercase tracking-wider font-semibold">
                       Recoverable Omissions:
                     </span>
                     {projection.omissions.map((om, idx) => (
@@ -1282,11 +1276,11 @@ export function PreChangeInvestigationViewer({
                         key={idx}
                         type="button"
                         onClick={() => handleOpenReference(om.refId)}
-                        className="px-2 py-0.5 rounded bg-indigo-950/40 hover:bg-indigo-900/50 border border-indigo-800/40 text-indigo-300 font-mono text-[10px] flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="px-2 py-0.5 rounded bg-ochre/40 hover:bg-ochre/50 border border-ochre/40 text-ochre font-mono text-[10px] flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
                         title={`Click to inspect shed detail: ${om.title}`}
                       >
                         <span>{om.refId}</span>
-                        <span className="text-slate-400 font-sans truncate max-w-[140px]">
+                        <span className="text-ink-dim font-sans truncate max-w-[140px]">
                           ({om.title})
                         </span>
                       </button>
@@ -1307,14 +1301,14 @@ export function PreChangeInvestigationViewer({
                         <div
                           role="region"
                           aria-label="Unknowns and risk alerts"
-                          className="lg:col-span-2 rounded-xl border border-amber-500/40 bg-amber-950/20 p-5 space-y-3 shadow-lg shadow-amber-950/20"
+                          className="lg:col-span-2 rounded-xl border border-warn/40 bg-warn/20 p-5 space-y-3 shadow-lift shadow-lift"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
-                              <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
-                              <h4 className="text-sm font-bold text-amber-200">
+                              <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
+                              <h4 className="text-sm font-bold text-warn">
                                 Unknowns &amp; Risk Alerts
-                                <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 align-middle">
+                                <span className="ml-2 text-[10px] font-mono px-1.5 py-0.5 rounded bg-warn/15 border border-warn/30 text-warn align-middle">
                                   {riskAlertCount}
                                 </span>
                               </h4>
@@ -1323,13 +1317,13 @@ export function PreChangeInvestigationViewer({
                               type="button"
                               onClick={() => setRiskAlertsDismissed(true)}
                               aria-label="Dismiss unknowns and risk alerts"
-                              className="p-1 rounded text-amber-300/70 hover:text-amber-100 hover:bg-amber-500/10 transition focus:outline-none focus:ring-2 focus:ring-amber-500"
+                              className="p-1 rounded text-warn/70 hover:text-warn hover:bg-warn/10 transition focus:outline-none focus:ring-2 focus:ring-warn"
                             >
                               <X className="w-4 h-4" />
                             </button>
                           </div>
 
-                          <p className="text-[11px] text-amber-200/70 leading-relaxed">
+                          <p className="text-[11px] text-warn/70 leading-relaxed">
                             Signals below are derived from persisted investigation evidence and
                             indexed metadata. They mark where this brief is incomplete, not
                             confirmed defects.
@@ -1339,29 +1333,29 @@ export function PreChangeInvestigationViewer({
                             {riskAlerts.map((alert) => (
                               <li
                                 key={alert.id}
-                                className="p-3 rounded-lg bg-slate-950/60 border border-amber-500/20 space-y-1"
+                                className="p-3 rounded-lg bg-ground/60 border border-warn/20 space-y-1"
                               >
                                 <div className="flex items-center gap-2">
                                   <span
                                     className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${
                                       alert.severity === "high"
-                                        ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                                        ? "bg-iron/15 text-iron border-iron/40"
                                         : alert.severity === "medium"
-                                        ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
-                                        : "bg-slate-800/80 text-slate-300 border-slate-700"
+                                        ? "bg-warn/15 text-warn border-warn/40"
+                                        : "bg-panel-2/80 text-ink-dim border-rule"
                                     }`}
                                   >
                                     {alert.severity}
                                   </span>
-                                  <span className="text-xs font-semibold text-slate-100">
+                                  <span className="text-xs font-semibold text-ink">
                                     {alert.title}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-slate-400 leading-relaxed">
+                                <p className="text-[11px] text-ink-dim leading-relaxed">
                                   {alert.description}
                                 </p>
                                 {alert.remediation && (
-                                  <p className="text-[10px] text-emerald-300/90 leading-relaxed">
+                                  <p className="text-[10px] text-verd/90 leading-relaxed">
                                     {alert.remediation}
                                   </p>
                                 )}
@@ -1370,7 +1364,7 @@ export function PreChangeInvestigationViewer({
                                     {alert.items.map((item, itemIdx) => (
                                       <li
                                         key={itemIdx}
-                                        className="text-[10px] font-mono text-amber-200/80 break-words"
+                                        className="text-[10px] font-mono text-warn/80 break-words"
                                       >
                                         {item}
                                       </li>
@@ -1382,14 +1376,14 @@ export function PreChangeInvestigationViewer({
                             {knownUnknowns.map((unknown, idx) => (
                               <li
                                 key={`unknown-${idx}`}
-                                className="p-3 rounded-lg bg-slate-950/60 border border-amber-500/20"
+                                className="p-3 rounded-lg bg-ground/60 border border-warn/20"
                               >
                                 <div className="flex items-center gap-2 mb-1">
-                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border bg-slate-800/80 text-slate-300 border-slate-700">
+                                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border bg-panel-2/80 text-ink-dim border-rule">
                                     unknown
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-slate-300 leading-relaxed">
+                                <p className="text-[11px] text-ink-dim leading-relaxed">
                                   {unknown}
                                 </p>
                               </li>
@@ -1399,7 +1393,7 @@ export function PreChangeInvestigationViewer({
                       )}
 
                     <div
-                      className={`rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-3 ${
+                      className={`rounded-xl border border-rule bg-panel/70 p-5 space-y-3 ${
                         riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
                           ? "lg:col-span-3"
                           : ""
@@ -1408,8 +1402,8 @@ export function PreChangeInvestigationViewer({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Activity className="w-4 h-4 text-cyan-400" />
-                          <h4 className="text-sm font-bold text-white">Model Confidence</h4>
+                          <Activity className="w-4 h-4 text-silt" />
+                          <h4 className="text-sm font-bold text-ink">Model Confidence</h4>
                         </div>
                         <span
                           className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${groundednessBadgeClass}`}
@@ -1422,8 +1416,8 @@ export function PreChangeInvestigationViewer({
                       <div className="space-y-2.5">
                         <div>
                           <div className="flex items-center justify-between text-[11px] mb-1">
-                            <span className="text-slate-400">Model confidence</span>
-                            <span className="font-mono font-semibold text-cyan-300">
+                            <span className="text-ink-dim">Model confidence</span>
+                            <span className="font-mono font-semibold text-silt">
                               {modelConfidencePct}%
                             </span>
                           </div>
@@ -1433,10 +1427,10 @@ export function PreChangeInvestigationViewer({
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={modelConfidencePct}
-                            className="h-2 w-full rounded-full bg-slate-800 overflow-hidden"
+                            className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
                           >
                             <div
-                              className="h-full rounded-full bg-cyan-500 transition-all"
+                              className="h-full rounded-sm bg-silt transition-all"
                               style={{ width: `${modelConfidencePct}%` }}
                             />
                           </div>
@@ -1444,8 +1438,8 @@ export function PreChangeInvestigationViewer({
 
                         <div>
                           <div className="flex items-center justify-between text-[11px] mb-1">
-                            <span className="text-slate-400">Citation coverage</span>
-                            <span className="font-mono font-semibold text-indigo-300">
+                            <span className="text-ink-dim">Citation coverage</span>
+                            <span className="font-mono font-semibold text-ochre">
                               {citationCoveragePct}%
                             </span>
                           </div>
@@ -1455,17 +1449,17 @@ export function PreChangeInvestigationViewer({
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={citationCoveragePct}
-                            className="h-2 w-full rounded-full bg-slate-800 overflow-hidden"
+                            className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
                           >
                             <div
-                              className="h-full rounded-full bg-indigo-500 transition-all"
+                              className="h-full rounded-sm bg-ochre transition-all"
                               style={{ width: `${citationCoveragePct}%` }}
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 pt-1 border-t border-slate-800/60">
+                      <div className="flex items-center justify-between text-[10px] font-mono text-ink-faint pt-1 border-t border-rule/60">
                         <span>
                           {confidenceSummary.citedClaims}/{confidenceSummary.totalClaims} claims
                           cited
@@ -1478,15 +1472,15 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION A: Actionable Blueprint, Checklist & Blast Radius Callers */}
-                  <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-5">
+                  <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Code2 className="w-4 h-4 text-cyan-400" />
-                        <h4 className="text-sm font-bold text-white">
+                        <Code2 className="w-4 h-4 text-silt" />
+                        <h4 className="text-sm font-bold text-ink">
                           Actionable Pre-Change Blueprint &amp; Blast Radius
                         </h4>
                       </div>
-                      <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 font-semibold">
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-silt/10 text-silt border border-silt/30 font-semibold">
                         {synthesizedBrief.codeChanges.length} Planned Modification
                         {synthesizedBrief.codeChanges.length === 1 ? "" : "s"} &bull;{" "}
                         {synthesizedBrief.checklist.length} Action Item
@@ -1497,9 +1491,9 @@ export function PreChangeInvestigationViewer({
                     {/* Interactive Pre-Implementation Action Checklist */}
                     {synthesizedBrief.checklist.length > 0 && (
                       <div className="space-y-2">
-                        <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                        <div className="text-xs font-semibold text-ink-dim uppercase tracking-wider flex items-center justify-between">
                           <span>Pre-Implementation Action Items</span>
-                          <span className="text-[11px] font-mono text-slate-500 normal-case">
+                          <span className="text-[11px] font-mono text-ink-faint normal-case">
                             {
                               synthesizedBrief.checklist.filter(
                                 (_, i) => checkedItems[`check-${i}`]
@@ -1517,16 +1511,16 @@ export function PreChangeInvestigationViewer({
                                 key={key}
                                 type="button"
                                 onClick={() => toggleChecklistItem(key)}
-                                className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                                className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-start gap-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-ochre ${
                                   isChecked
-                                    ? "bg-emerald-950/20 border-emerald-500/30 text-slate-400 line-through"
-                                    : "bg-slate-950/70 border-slate-800/90 text-slate-200 hover:border-slate-700"
+                                    ? "bg-verd/20 border-verd/30 text-ink-dim line-through"
+                                    : "bg-ground/70 border-rule/90 text-ink hover:border-rule"
                                 }`}
                               >
                                 {isChecked ? (
-                                  <CheckSquare className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                                  <CheckSquare className="w-4 h-4 text-verd shrink-0 mt-0.5" />
                                 ) : (
-                                  <Square className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                                  <Square className="w-4 h-4 text-ink-faint shrink-0 mt-0.5" />
                                 )}
                                 <span className="leading-relaxed">{item}</span>
                               </button>
@@ -1540,21 +1534,21 @@ export function PreChangeInvestigationViewer({
                     {(synthesizedBrief.upstreamCallers.length > 0 ||
                       synthesizedBrief.downstreamDeps.length > 0 ||
                       synthesizedBrief.affectedComponents.length > 0) && (
-                      <div className="p-4 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-3">
+                      <div className="p-4 rounded-lg bg-ground/80 border border-rule/90 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
-                            <Network className="w-3.5 h-3.5 text-indigo-400" />
+                          <span className="text-xs font-semibold text-ochre flex items-center gap-1.5">
+                            <Network className="w-3.5 h-3.5 text-ochre" />
                             Blast Radius &amp; Dependency Reachability
                           </span>
                           {synthesizedBrief.affectedComponents.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1">
-                              <span className="text-[10px] text-slate-500 uppercase font-semibold mr-1">
+                              <span className="text-[10px] text-ink-faint uppercase font-semibold mr-1">
                                 Affected Subsystems:
                               </span>
                               {synthesizedBrief.affectedComponents.map((comp, ci) => (
                                 <span
                                   key={ci}
-                                  className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-mono text-[10px]"
+                                  className="px-2 py-0.5 rounded bg-ochre/10 border border-ochre/20 text-ochre font-mono text-[10px]"
                                 >
                                   {comp}
                                 </span>
@@ -1565,7 +1559,7 @@ export function PreChangeInvestigationViewer({
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                           <div className="space-y-1.5">
-                            <div className="text-[11px] font-semibold text-slate-400">
+                            <div className="text-[11px] font-semibold text-ink-dim">
                               Inbound Upstream Callers ({synthesizedBrief.upstreamCallers.length})
                             </div>
                             {synthesizedBrief.upstreamCallers.length > 0 ? (
@@ -1576,11 +1570,11 @@ export function PreChangeInvestigationViewer({
                                   return (
                                     <span
                                       key={ni}
-                                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-200 font-mono text-[11px] inline-flex items-center gap-1"
+                                      className="px-2 py-0.5 rounded bg-panel border border-rule text-ink font-mono text-[11px] inline-flex items-center gap-1"
                                     >
                                       <span>{path}</span>
                                       {depth && (
-                                        <span className="text-[9px] text-amber-400">
+                                        <span className="text-[9px] text-warn">
                                           d{depth}
                                         </span>
                                       )}
@@ -1589,14 +1583,14 @@ export function PreChangeInvestigationViewer({
                                 })}
                               </div>
                             ) : (
-                              <p className="text-[11px] text-slate-500 italic">
+                              <p className="text-[11px] text-ink-faint italic">
                                 No direct upstream callers detected.
                               </p>
                             )}
                           </div>
 
                           <div className="space-y-1.5">
-                            <div className="text-[11px] font-semibold text-slate-400">
+                            <div className="text-[11px] font-semibold text-ink-dim">
                               Outbound Dependencies ({synthesizedBrief.downstreamDeps.length})
                             </div>
                             {synthesizedBrief.downstreamDeps.length > 0 ? (
@@ -1606,7 +1600,7 @@ export function PreChangeInvestigationViewer({
                                   return (
                                     <span
                                       key={ni}
-                                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]"
+                                      className="px-2 py-0.5 rounded bg-panel border border-rule text-ink-dim font-mono text-[11px]"
                                     >
                                       {path}
                                     </span>
@@ -1614,7 +1608,7 @@ export function PreChangeInvestigationViewer({
                                 })}
                               </div>
                             ) : (
-                              <p className="text-[11px] text-slate-500 italic">
+                              <p className="text-[11px] text-ink-faint italic">
                                 No downstream internal dependencies.
                               </p>
                             )}
@@ -1623,32 +1617,32 @@ export function PreChangeInvestigationViewer({
 
                         {/* Cross-tab navigation shortcuts for affected code */}
                         {onNavigateTab && (
-                          <div className="pt-3 border-t border-slate-800/70 flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] text-slate-500 uppercase font-semibold mr-1">
+                          <div className="pt-3 border-t border-rule/70 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] text-ink-faint uppercase font-semibold mr-1">
                               Inspect affected code in:
                             </span>
                             <button
                               type="button"
                               onClick={() => onNavigateTab("components", navigationTarget)}
-                              className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-300 hover:text-white hover:border-indigo-500/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="px-2 py-1 rounded bg-panel border border-rule text-[11px] text-ink-dim hover:text-ink hover:border-ochre/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-ochre"
                             >
-                              <Boxes className="w-3 h-3 text-indigo-400" />
+                              <Boxes className="w-3 h-3 text-ochre" />
                               Component Explorer
                             </button>
                             <button
                               type="button"
                               onClick={() => onNavigateTab("relationships", navigationTarget)}
-                              className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-300 hover:text-white hover:border-indigo-500/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="px-2 py-1 rounded bg-panel border border-rule text-[11px] text-ink-dim hover:text-ink hover:border-ochre/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-ochre"
                             >
-                              <Network className="w-3 h-3 text-indigo-400" />
+                              <Network className="w-3 h-3 text-ochre" />
                               Architecture Topology
                             </button>
                             <button
                               type="button"
                               onClick={() => onNavigateTab("timeline", navigationTarget)}
-                              className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-300 hover:text-white hover:border-indigo-500/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="px-2 py-1 rounded bg-panel border border-rule text-[11px] text-ink-dim hover:text-ink hover:border-ochre/50 inline-flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-ochre"
                             >
-                              <History className="w-3 h-3 text-amber-400" />
+                              <History className="w-3 h-3 text-warn" />
                               Evolution Timeline
                             </button>
                           </div>
@@ -1656,15 +1650,15 @@ export function PreChangeInvestigationViewer({
 
                         {/* Hidden Co-Change Coupling Alerts */}
                         {synthesizedBrief.couplingEvs.length > 0 && (
-                          <div className="pt-2 border-t border-slate-800/70 space-y-1.5">
-                            <div className="text-[11px] font-semibold text-amber-400 flex items-center gap-1.5">
+                          <div className="pt-2 border-t border-rule/70 space-y-1.5">
+                            <div className="text-[11px] font-semibold text-warn flex items-center gap-1.5">
                               <AlertCircle className="w-3.5 h-3.5" />
                               Historical Co-Change Hidden Coupling Detected
                             </div>
                             {synthesizedBrief.couplingEvs.map((cev, ci) => (
                               <div
                                 key={ci}
-                                className="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs font-mono"
+                                className="p-2 rounded bg-warn/10 border border-warn/20 text-warn text-xs font-mono"
                               >
                                 {cev.snippet}
                               </div>
@@ -1677,7 +1671,7 @@ export function PreChangeInvestigationViewer({
                     {/* Planned Code Modifications Cards */}
                     {synthesizedBrief.codeChanges.length > 0 && (
                       <div className="space-y-3">
-                        <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                        <div className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
                           Concrete Code Change Specifications
                         </div>
                         {synthesizedBrief.codeChanges.map((change: any, idx: number) => {
@@ -1693,30 +1687,30 @@ export function PreChangeInvestigationViewer({
                           return (
                             <div
                               key={idx}
-                              className="p-4 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-3"
+                              className="p-4 rounded-lg bg-ground/80 border border-rule/90 space-y-3"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span
                                     className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase font-mono ${
                                       action === "add"
-                                        ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                                        ? "bg-verd/10 text-verd border-verd/30"
                                         : action === "delete"
-                                        ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                                        ? "bg-iron/10 text-iron border-iron/30"
                                         : action === "refactor"
-                                        ? "bg-purple-500/10 text-purple-400 border-purple-500/30"
-                                        : "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
+                                        ? "bg-silt/10 text-silt border-silt/30"
+                                        : "bg-silt/10 text-silt border-silt/30"
                                     }`}
                                   >
                                     {action.toUpperCase()}
                                   </span>
-                                  <span className="font-mono text-xs text-white font-medium">
+                                  <span className="font-mono text-xs text-ink font-medium">
                                     {filePath}
                                   </span>
                                   {symbolName && (
-                                    <span className="text-xs text-slate-400 font-mono">
+                                    <span className="text-xs text-ink-dim font-mono">
                                       &rarr;{" "}
-                                      <span className="text-indigo-300 font-semibold">
+                                      <span className="text-ochre font-semibold">
                                         {symbolName}
                                       </span>
                                     </span>
@@ -1724,30 +1718,30 @@ export function PreChangeInvestigationViewer({
                                 </div>
                               </div>
 
-                              <p className="text-xs text-slate-200 leading-relaxed font-sans">
+                              <p className="text-xs text-ink leading-relaxed font-sans">
                                 {description}
                               </p>
 
                               {snippet && (
                                 <div className="space-y-1">
-                                  <div className="text-[10px] uppercase font-bold text-slate-400">
+                                  <div className="text-[10px] uppercase font-bold text-ink-dim">
                                     Proposed Signature / Snippet:
                                   </div>
-                                  <pre className="p-2.5 rounded bg-slate-900 border border-slate-800 text-cyan-200 font-mono text-xs overflow-x-auto">
+                                  <pre className="p-2.5 rounded bg-panel border border-rule text-silt font-mono text-xs overflow-x-auto">
                                     {snippet}
                                   </pre>
                                 </div>
                               )}
 
                               {callers.length > 0 && (
-                                <div className="pt-2 border-t border-slate-800/50 flex flex-wrap items-center gap-1.5 text-xs">
-                                  <span className="text-[10px] uppercase font-bold text-amber-400">
+                                <div className="pt-2 border-t border-rule/50 flex flex-wrap items-center gap-1.5 text-xs">
+                                  <span className="text-[10px] uppercase font-bold text-warn">
                                     Affected Callers:
                                   </span>
                                   {callers.map((c: string, ci: number) => (
                                     <span
                                       key={ci}
-                                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]"
+                                      className="px-2 py-0.5 rounded bg-panel border border-rule text-ink-dim font-mono text-[11px]"
                                     >
                                       {c}
                                     </span>
@@ -1762,19 +1756,19 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION B: Guarding Tests & Verification Gaps */}
-                  <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-4">
+                  <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <ListChecks className="w-4 h-4 text-cyan-400" />
-                        <h4 className="text-sm font-bold text-white">
+                        <ListChecks className="w-4 h-4 text-silt" />
+                        <h4 className="text-sm font-bold text-ink">
                           Guarding Tests &amp; Verification Priority
                         </h4>
                       </div>
                       <span
                         className={`text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono ${
                           synthesizedBrief.hasCoverageGaps
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                            : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                            ? "bg-warn/10 text-warn border-warn/30"
+                            : "bg-verd/10 text-verd border-verd/30"
                         }`}
                       >
                         {synthesizedBrief.hasCoverageGaps
@@ -1787,9 +1781,9 @@ export function PreChangeInvestigationViewer({
 
                     {synthesizedBrief.rankedTests.length > 0 ? (
                       <div className="space-y-2">
-                        <div className="text-xs font-semibold text-slate-400 flex items-center justify-between">
+                        <div className="text-xs font-semibold text-ink-dim flex items-center justify-between">
                           <span>Reach-Ranked Execution Priority (Run High Reach First):</span>
-                          <span className="text-[10px] text-slate-500 font-mono">
+                          <span className="text-[10px] text-ink-faint font-mono">
                             {synthesizedBrief.rankedTests.length} test suite
                             {synthesizedBrief.rankedTests.length > 1 ? "s" : ""}
                           </span>
@@ -1803,46 +1797,46 @@ export function PreChangeInvestigationViewer({
                             return (
                               <div
                                 key={i}
-                                className="p-3 rounded-lg bg-slate-950/80 border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                className="p-3 rounded-lg bg-ground/80 border border-rule/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                               >
                                 <div className="space-y-1">
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span
                                       className={`text-[10px] font-bold px-2 py-0.5 rounded font-mono ${
                                         i === 0
-                                          ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
-                                          : "bg-slate-800 text-slate-400"
+                                          ? "bg-ochre/20 text-ochre border border-ochre/30"
+                                          : "bg-panel-2 text-ink-dim"
                                       }`}
                                     >
                                       #{i + 1} {i === 0 ? "PRIORITY" : ""}
                                     </span>
-                                    <span className="font-mono text-xs text-white font-medium">
+                                    <span className="font-mono text-xs text-ink font-medium">
                                       {testFile}
                                     </span>
                                   </div>
                                   {reached.length > 0 && (
-                                    <div className="text-[11px] text-slate-400 flex items-center gap-1.5 pl-0.5 flex-wrap">
+                                    <div className="text-[11px] text-ink-dim flex items-center gap-1.5 pl-0.5 flex-wrap">
                                       <span>
                                         Guards {count} changed file{count > 1 ? "s" : ""}:
                                       </span>
-                                      <span className="font-mono text-slate-300 text-[10px]">
+                                      <span className="font-mono text-ink-dim text-[10px]">
                                         {reached.join(", ")}
                                       </span>
                                     </div>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
-                                  <span className="font-mono text-xs text-cyan-400 bg-cyan-950/40 border border-cyan-800/40 px-2.5 py-1 rounded">
+                                  <span className="font-mono text-xs text-silt bg-silt/40 border border-silt/40 px-2.5 py-1 rounded">
                                     Reach: {count}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => handleCopyText(testFile, copyId)}
-                                    className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-colors"
+                                    className="p-1.5 rounded bg-panel hover:bg-panel-2 border border-rule text-ink-dim hover:text-ink transition-colors"
                                     title={`Copy test path ${testFile}`}
                                   >
                                     {copiedKey === copyId ? (
-                                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      <Check className="w-3.5 h-3.5 text-verd" />
                                     ) : (
                                       <Copy className="w-3.5 h-3.5" />
                                     )}
@@ -1854,7 +1848,7 @@ export function PreChangeInvestigationViewer({
                         </div>
                       </div>
                     ) : (
-                      <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 text-xs text-slate-400">
+                      <div className="p-3 rounded-lg bg-ground/60 border border-rule/80 text-xs text-ink-dim">
                         No guarding tests found in repository covering the targeted source files.
                       </div>
                     )}
@@ -1862,8 +1856,8 @@ export function PreChangeInvestigationViewer({
                     {/* Untested Changes Warning */}
                     {synthesizedBrief.untestedChanges.length > 0 && (
                       <div className="space-y-1.5 pt-1">
-                        <div className="text-xs font-semibold text-rose-400 flex items-center gap-1.5">
-                          <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />
+                        <div className="text-xs font-semibold text-iron flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5 text-iron" />
                           <span>
                             Untested Modified Files ({synthesizedBrief.untestedChanges.length}):
                           </span>
@@ -1875,10 +1869,10 @@ export function PreChangeInvestigationViewer({
                             return (
                               <div
                                 key={i}
-                                className="flex items-center gap-2 text-xs text-rose-300/90 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-lg font-mono"
+                                className="flex items-center gap-2 text-xs text-iron/90 bg-iron/10 border border-iron/20 px-3 py-2 rounded-lg font-mono"
                               >
                                 <span className="font-bold">{target}:</span>
-                                <span className="font-sans text-rose-200/80">{explanation}</span>
+                                <span className="font-sans text-iron/80">{explanation}</span>
                               </div>
                             );
                           })}
@@ -1889,8 +1883,8 @@ export function PreChangeInvestigationViewer({
                     {/* Stale Test Candidates */}
                     {synthesizedBrief.staleTests.length > 0 && (
                       <div className="space-y-1.5 pt-1">
-                        <div className="text-xs font-semibold text-amber-400 flex items-center gap-1.5">
-                          <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
+                        <div className="text-xs font-semibold text-warn flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 text-warn" />
                           <span>
                             Stale Test Candidates ({synthesizedBrief.staleTests.length}):
                           </span>
@@ -1902,10 +1896,10 @@ export function PreChangeInvestigationViewer({
                             return (
                               <div
                                 key={i}
-                                className="flex items-center gap-2 text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/20 px-3 py-2 rounded-lg font-mono"
+                                className="flex items-center gap-2 text-xs text-warn/90 bg-warn/10 border border-warn/20 px-3 py-2 rounded-lg font-mono"
                               >
                                 <span className="font-bold">{target}:</span>
-                                <span className="font-sans text-amber-200/80">{explanation}</span>
+                                <span className="font-sans text-warn/80">{explanation}</span>
                               </div>
                             );
                           })}
@@ -1917,23 +1911,23 @@ export function PreChangeInvestigationViewer({
                   {/* PRIMARY SECTION C: Governing Invariants & Concurrent PR Overlaps */}
                   {(synthesizedBrief.invariants.length > 0 ||
                     synthesizedBrief.overlappingPrs.length > 0) && (
-                    <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-5">
+                    <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-5">
                       {/* Invariants */}
                       {synthesizedBrief.invariants.length > 0 && (
                         <div className="space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <Landmark className="w-4 h-4 text-violet-400" />
-                              <h4 className="text-sm font-bold text-white">
+                              <Landmark className="w-4 h-4 text-silt" />
+                              <h4 className="text-sm font-bold text-ink">
                                 Governing Invariants &amp; Intent Archaeology
                               </h4>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
+                              <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-verd/10 text-verd border-verd/30">
                                 {synthesizedBrief.governingCount} Governing
                               </span>
                               {synthesizedBrief.supersededCount > 0 && (
-                                <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-slate-800/80 text-slate-400 border-slate-700/80 line-through">
+                                <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-panel-2/80 text-ink-dim border-rule/80 line-through">
                                   {synthesizedBrief.supersededCount} Superseded
                                 </span>
                               )}
@@ -1965,8 +1959,8 @@ export function PreChangeInvestigationViewer({
                                   key={idx}
                                   className={`p-4 rounded-lg border space-y-2.5 ${
                                     isSuperseded
-                                      ? "bg-slate-950/50 border-slate-800/60 opacity-80"
-                                      : "bg-slate-950/80 border-slate-800/90"
+                                      ? "bg-ground/50 border-rule/60 opacity-80"
+                                      : "bg-ground/80 border-rule/90"
                                   }`}
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1974,20 +1968,20 @@ export function PreChangeInvestigationViewer({
                                       <span
                                         className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase font-mono flex items-center gap-1 ${
                                           isGoverning
-                                            ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                                            ? "bg-verd/10 text-verd border-verd/30"
                                             : isSuperseded
-                                            ? "bg-slate-800 text-slate-400 border-slate-700 line-through"
-                                            : "bg-indigo-500/10 text-indigo-300 border-indigo-500/30"
+                                            ? "bg-panel-2 text-ink-dim border-rule line-through"
+                                            : "bg-ochre/10 text-ochre border-ochre/30"
                                         }`}
                                       >
                                         {isGoverning ? (
                                           <>
-                                            <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                                            <CheckCircle2 className="w-3 h-3 text-verd" />
                                             Governing
                                           </>
                                         ) : isSuperseded ? (
                                           <>
-                                            <AlertCircle className="w-3 h-3 text-slate-400" />
+                                            <AlertCircle className="w-3 h-3 text-ink-dim" />
                                             Superseded
                                           </>
                                         ) : (
@@ -1997,24 +1991,24 @@ export function PreChangeInvestigationViewer({
                                       <span
                                         className={`text-[10px] font-bold px-2 py-0.5 rounded border uppercase font-mono ${
                                           level === "must" || level === "must_not"
-                                            ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
-                                            : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                                            ? "bg-iron/10 text-iron border-iron/30"
+                                            : "bg-warn/10 text-warn border-warn/30"
                                         }`}
                                       >
                                         RFC {level.replace("_", " ").toUpperCase()}
                                       </span>
-                                      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-800/80 text-cyan-300 font-mono">
+                                      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-panel-2/80 text-silt font-mono">
                                         {category}
                                       </span>
                                     </div>
                                     {docTitle && (
-                                      <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                                        <BookOpen className="w-3 h-3 text-slate-400" />
-                                        <span className="font-medium text-slate-300">
+                                      <div className="text-[11px] text-ink-dim flex items-center gap-1">
+                                        <BookOpen className="w-3 h-3 text-ink-dim" />
+                                        <span className="font-medium text-ink-dim">
                                           {docTitle}
                                         </span>
                                         {docPath && (
-                                          <span className="text-slate-500 font-mono text-[10px]">
+                                          <span className="text-ink-faint font-mono text-[10px]">
                                             ({docPath})
                                           </span>
                                         )}
@@ -2024,18 +2018,18 @@ export function PreChangeInvestigationViewer({
 
                                   <div className="space-y-1">
                                     {title && (
-                                      <div className="text-xs font-semibold text-white">
+                                      <div className="text-xs font-semibold text-ink">
                                         {title}
                                       </div>
                                     )}
-                                    <div className="p-2.5 rounded bg-slate-900/90 border border-slate-800/70 font-mono text-xs text-indigo-200">
+                                    <div className="p-2.5 rounded bg-panel/90 border border-rule/70 font-mono text-xs text-ochre">
                                       {statement}
                                     </div>
                                   </div>
 
                                   {rationale && (
-                                    <div className="text-xs text-slate-300 bg-slate-900/50 p-2.5 rounded border border-slate-800/50">
-                                      <span className="text-[10px] uppercase font-bold text-violet-400 mr-1.5">
+                                    <div className="text-xs text-ink-dim bg-panel/50 p-2.5 rounded border border-rule/50">
+                                      <span className="text-[10px] uppercase font-bold text-silt mr-1.5">
                                         Rationale:
                                       </span>
                                       <span className="text-[11px] leading-relaxed">
@@ -2045,8 +2039,8 @@ export function PreChangeInvestigationViewer({
                                   )}
 
                                   {isSuperseded && (
-                                    <div className="flex items-center gap-2 p-2 rounded bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
-                                      <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                    <div className="flex items-center gap-2 p-2 rounded bg-warn/10 border border-warn/20 text-xs text-warn">
+                                      <AlertCircle className="w-3.5 h-3.5 text-warn shrink-0" />
                                       <span>
                                         Caution: Superseded constraint
                                         {supersededBy ? ` by ${supersededBy}` : ""}. Do not
@@ -2056,16 +2050,16 @@ export function PreChangeInvestigationViewer({
                                   )}
 
                                   {(commitHash || prNumber) && (
-                                    <div className="flex items-center gap-3 pt-1 text-[11px] text-slate-400">
+                                    <div className="flex items-center gap-3 pt-1 text-[11px] text-ink-dim">
                                       {commitHash && (
-                                        <span className="flex items-center gap-1 font-mono text-slate-300">
-                                          <GitCommit className="w-3 h-3 text-slate-400" />
+                                        <span className="flex items-center gap-1 font-mono text-ink-dim">
+                                          <GitCommit className="w-3 h-3 text-ink-dim" />
                                           {commitHash.slice(0, 7)}
                                         </span>
                                       )}
                                       {prNumber && (
-                                        <span className="flex items-center gap-1 text-slate-300">
-                                          <GitPullRequest className="w-3 h-3 text-indigo-400" />
+                                        <span className="flex items-center gap-1 text-ink-dim">
+                                          <GitPullRequest className="w-3 h-3 text-ochre" />
                                           PR #{prNumber}
                                         </span>
                                       )}
@@ -2080,16 +2074,16 @@ export function PreChangeInvestigationViewer({
 
                       {/* Concurrent In-Flight PR Collisions */}
                       {synthesizedBrief.overlappingPrs.length > 0 && (
-                        <div className="space-y-3 pt-2 border-t border-slate-800/80">
+                        <div className="space-y-3 pt-2 border-t border-rule/80">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <GitPullRequest className="w-4 h-4 text-rose-400" />
-                              <h4 className="text-sm font-bold text-white">
+                              <GitPullRequest className="w-4 h-4 text-iron" />
+                              <h4 className="text-sm font-bold text-ink">
                                 Concurrent In-Flight PR Collisions (
                                 {synthesizedBrief.overlappingPrs.length})
                               </h4>
                             </div>
-                            <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-rose-500/10 text-rose-400 border-rose-500/30">
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono bg-iron/10 text-iron border-iron/30">
                               {synthesizedBrief.highestOverlapRisk} Collision Risk
                             </span>
                           </div>
@@ -2109,14 +2103,14 @@ export function PreChangeInvestigationViewer({
                               return (
                                 <div
                                   key={idx}
-                                  className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800 space-y-2"
+                                  className="p-3.5 rounded-lg bg-ground/60 border border-rule space-y-2"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
-                                      <span className="font-mono text-xs font-bold text-white">
+                                      <span className="font-mono text-xs font-bold text-ink">
                                         PR #{prNum}
                                       </span>
-                                      <span className="text-xs text-slate-300 font-medium truncate max-w-md">
+                                      <span className="text-xs text-ink-dim font-medium truncate max-w-md">
                                         {title}
                                       </span>
                                       {htmlUrl && (
@@ -2125,7 +2119,7 @@ export function PreChangeInvestigationViewer({
                                           target="_blank"
                                           rel="noreferrer"
                                           aria-label={`Open PR #${prNum} on GitHub`}
-                                          className="text-slate-400 hover:text-indigo-400 inline-flex items-center"
+                                          className="text-ink-dim hover:text-ochre inline-flex items-center"
                                         >
                                           <ExternalLink className="w-3 h-3" />
                                         </a>
@@ -2133,15 +2127,15 @@ export function PreChangeInvestigationViewer({
                                     </div>
                                     <div className="flex items-center gap-2">
                                       {branch && (
-                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-panel-2 text-ink-dim border border-rule">
                                           {branch}
                                         </span>
                                       )}
                                       <span
                                         className={`text-[10px] font-mono px-2 py-0.5 rounded uppercase font-bold ${
                                           ovType === "direct_target"
-                                            ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                                            : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                            ? "bg-iron/10 text-iron border border-iron/20"
+                                            : "bg-warn/10 text-warn border border-warn/20"
                                         }`}
                                       >
                                         {ovType === "direct_target"
@@ -2150,20 +2144,20 @@ export function PreChangeInvestigationViewer({
                                       </span>
                                     </div>
                                   </div>
-                                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 font-mono">
+                                  <div className="flex flex-wrap items-center gap-2 text-xs text-ink-dim font-mono">
                                     <span>@{author}</span>
                                     <span>&bull;</span>
                                     {files.map((f: string, fi: number) => (
                                       <span
                                         key={fi}
-                                        className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[11px]"
+                                        className="px-1.5 py-0.5 rounded bg-panel border border-rule text-ink-dim text-[11px]"
                                       >
                                         {f}
                                       </span>
                                     ))}
                                   </div>
                                   {rec && (
-                                    <p className="text-xs text-slate-400 italic pt-0.5 border-t border-slate-800/60">
+                                    <p className="text-xs text-ink-dim italic pt-0.5 border-t border-rule/60">
                                       {rec}
                                     </p>
                                   )}
@@ -2180,13 +2174,13 @@ export function PreChangeInvestigationViewer({
                   {(() => {
                     if (loadingOwnership && !ownershipReport) {
                       return (
-                        <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3 animate-pulse">
+                        <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-3 animate-pulse">
                           <div className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-cyan-400" />
-                            <h4 className="text-sm font-bold text-white">
+                            <Users className="w-4 h-4 text-silt" />
+                            <h4 className="text-sm font-bold text-ink">
                               Code Ownership &amp; Recommended Reviewers
                             </h4>
-                            <Loader2 className="w-3.5 h-3.5 text-cyan-400 animate-spin ml-auto" />
+                            <Loader2 className="w-3.5 h-3.5 text-silt animate-spin ml-auto" />
                           </div>
                         </div>
                       );
@@ -2216,11 +2210,11 @@ export function PreChangeInvestigationViewer({
                       [];
 
                     return (
-                      <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-4">
+                      <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-cyan-400" />
-                            <h4 className="text-sm font-bold text-white">
+                            <Users className="w-4 h-4 text-silt" />
+                            <h4 className="text-sm font-bold text-ink">
                               Code Ownership &amp; Domain Reviewers
                             </h4>
                           </div>
@@ -2228,15 +2222,15 @@ export function PreChangeInvestigationViewer({
                             <span
                               className={`text-xs font-bold px-2.5 py-0.5 rounded border uppercase font-mono ${
                                 busFactor === 1
-                                  ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
+                                  ? "bg-iron/10 text-iron border-iron/30"
                                   : busFactor === 2
-                                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                                  : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                                  ? "bg-warn/10 text-warn border-warn/30"
+                                  : "bg-verd/10 text-verd border-verd/30"
                               }`}
                             >
                               Bus Factor: {busFactor}
                             </span>
-                            <span className="text-xs font-mono text-slate-400">
+                            <span className="text-xs font-mono text-ink-dim">
                               ({reviewers.length} reviewer{reviewers.length === 1 ? "" : "s"})
                             </span>
                           </div>
@@ -2247,9 +2241,9 @@ export function PreChangeInvestigationViewer({
                             {warnings.map((w: string, wi: number) => (
                               <div
                                 key={wi}
-                                className="flex items-start gap-2 p-2.5 rounded-lg bg-amber-950/20 border border-amber-800/40 text-xs text-amber-300"
+                                className="flex items-start gap-2 p-2.5 rounded-lg bg-warn/20 border border-warn/40 text-xs text-warn"
                               >
-                                <AlertCircle className="w-3.5 h-3.5 text-amber-400 mt-0.5 shrink-0" />
+                                <AlertCircle className="w-3.5 h-3.5 text-warn mt-0.5 shrink-0" />
                                 <span>{w}</span>
                               </div>
                             ))}
@@ -2274,30 +2268,30 @@ export function PreChangeInvestigationViewer({
 
                               const roleBadgeClass =
                                 role === "PRIMARY_OWNER"
-                                  ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
+                                  ? "bg-silt/10 text-silt border-silt/30"
                                   : role === "BLAST_RADIUS_GUARDIAN"
-                                  ? "bg-purple-500/10 text-purple-400 border-purple-500/30"
-                                  : "bg-blue-500/10 text-blue-400 border-blue-500/30";
+                                  ? "bg-silt/10 text-silt border-silt/30"
+                                  : "bg-silt/10 text-silt border-silt/30";
 
                               return (
                                 <div
                                   key={idx}
-                                  className="p-3.5 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-2.5 hover:border-slate-700 transition-colors"
+                                  className="p-3.5 rounded-lg bg-ground/60 border border-rule/80 space-y-2.5 hover:border-rule transition-colors"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2.5 min-w-0">
-                                      <div className="w-8 h-8 rounded-full bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">
+                                      <div className="w-8 h-8 rounded-sm bg-ochre/15 border border-ochre/30 flex items-center justify-center text-xs font-bold text-ochre shrink-0">
                                         {name.charAt(0).toUpperCase()}
                                       </div>
                                       <div className="min-w-0">
-                                        <div className="text-xs font-semibold text-white truncate">
+                                        <div className="text-xs font-semibold text-ink truncate">
                                           {name}
                                         </div>
                                         {email && (
-                                          <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 truncate">
+                                          <div className="flex items-center gap-1.5 text-[11px] font-mono text-ink-dim truncate">
                                             <a
                                               href={`mailto:${email}`}
-                                              className="hover:text-indigo-400 inline-flex items-center gap-1 truncate"
+                                              className="hover:text-ochre inline-flex items-center gap-1 truncate"
                                               title={`Email ${name} (${email})`}
                                             >
                                               <Mail className="w-3 h-3 shrink-0" />
@@ -2308,11 +2302,11 @@ export function PreChangeInvestigationViewer({
                                               onClick={() =>
                                                 handleCopyText(email, copyEmailKey)
                                               }
-                                              className="text-slate-500 hover:text-white p-0.5"
+                                              className="text-ink-faint hover:text-ink p-0.5"
                                               title="Copy maintainer email"
                                             >
                                               {copiedKey === copyEmailKey ? (
-                                                <Check className="w-3 h-3 text-emerald-400" />
+                                                <Check className="w-3 h-3 text-verd" />
                                               ) : (
                                                 <Copy className="w-3 h-3" />
                                               )}
@@ -2327,32 +2321,32 @@ export function PreChangeInvestigationViewer({
                                       >
                                         {role.replace(/_/g, " ")}
                                       </span>
-                                      <span className="text-[10px] font-mono text-slate-400">
+                                      <span className="text-[10px] font-mono text-ink-dim">
                                         Match: {(score * 100).toFixed(0)}%
                                       </span>
                                     </div>
                                   </div>
 
                                   {rationale && (
-                                    <p className="text-xs text-slate-300 italic bg-slate-900/60 p-2 rounded border border-slate-800/50">
+                                    <p className="text-xs text-ink-dim italic bg-panel/60 p-2 rounded border border-rule/50">
                                       &ldquo;{rationale}&rdquo;
                                     </p>
                                   )}
 
-                                  <div className="flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-1 pt-1 border-t border-slate-800/60">
+                                  <div className="flex flex-wrap items-center justify-between text-[11px] text-ink-dim gap-1 pt-1 border-t border-rule/60">
                                     <span>
                                       {daysAgo !== null && daysAgo !== undefined
                                         ? `Active ${daysAgo}d ago`
                                         : "Active recently"}
                                     </span>
                                     {targetFiles.length > 0 && (
-                                      <span className="text-cyan-400/90 font-mono">
+                                      <span className="text-silt/90 font-mono">
                                         {targetFiles.length} target file
                                         {targetFiles.length === 1 ? "" : "s"}
                                       </span>
                                     )}
                                     {blastFiles.length > 0 && (
-                                      <span className="text-purple-400/90 font-mono">
+                                      <span className="text-silt/90 font-mono">
                                         {blastFiles.length} caller
                                         {blastFiles.length === 1 ? "" : "s"}
                                       </span>
@@ -2363,7 +2357,7 @@ export function PreChangeInvestigationViewer({
                             })}
                           </div>
                         ) : (
-                          <div className="p-3.5 rounded-lg bg-slate-950/40 border border-slate-800/60 text-xs text-slate-400">
+                          <div className="p-3.5 rounded-lg bg-ground/40 border border-rule/60 text-xs text-ink-dim">
                             No individual reviewer recommendations identified. Authorship is
                             diffused or commit history has not yet been indexed for target files.
                           </div>
@@ -2371,14 +2365,14 @@ export function PreChangeInvestigationViewer({
 
                         {/* Progressive Disclosure Drawer Toggle for File Authorship Table */}
                         {fileOwnerships.length > 0 && (
-                          <div className="pt-2 border-t border-slate-800/70">
+                          <div className="pt-2 border-t border-rule/70">
                             <button
                               type="button"
                               aria-expanded={showFileOwnershipDrawer}
                               onClick={() =>
                                 setShowFileOwnershipDrawer(!showFileOwnershipDrawer)
                               }
-                              className="w-full flex items-center justify-between text-xs font-semibold text-slate-400 hover:text-white py-1.5 transition-colors focus:outline-none"
+                              className="w-full flex items-center justify-between text-xs font-semibold text-ink-dim hover:text-ink py-1.5 transition-colors focus:outline-none"
                             >
                               <span>
                                 File Authorship Blame Breakdown ({fileOwnerships.length} file
@@ -2393,8 +2387,8 @@ export function PreChangeInvestigationViewer({
 
                             {showFileOwnershipDrawer && (
                               <div className="overflow-x-auto mt-2">
-                                <table className="w-full text-left text-xs border border-slate-800 rounded-lg overflow-hidden">
-                                  <thead className="bg-slate-950/80 text-slate-400 border-b border-slate-800 font-mono text-[11px]">
+                                <table className="w-full text-left text-xs border border-rule rounded-lg overflow-hidden">
+                                  <thead className="bg-ground/80 text-ink-dim border-b border-rule font-mono text-[11px]">
                                     <tr>
                                       <th className="p-2.5">File Path</th>
                                       <th className="p-2.5">Primary Owner</th>
@@ -2403,7 +2397,7 @@ export function PreChangeInvestigationViewer({
                                       <th className="p-2.5">Bus Factor</th>
                                     </tr>
                                   </thead>
-                                  <tbody className="divide-y divide-slate-800/60 bg-slate-900/40">
+                                  <tbody className="divide-y divide-rule/60 bg-panel/40">
                                     {fileOwnerships.map((fo: any, idx: number) => {
                                       const fpath = fo.file_path ?? fo.filePath ?? "";
                                       const po = fo.primary_owner ?? fo.primaryOwner;
@@ -2420,27 +2414,27 @@ export function PreChangeInvestigationViewer({
                                       const fBus = fo.bus_factor ?? fo.busFactor ?? 1;
                                       const levelColor =
                                         level === "HIGH"
-                                          ? "text-emerald-400"
+                                          ? "text-verd"
                                           : level === "MEDIUM"
-                                          ? "text-blue-400"
-                                          : "text-amber-400";
+                                          ? "text-silt"
+                                          : "text-warn";
 
                                       return (
                                         <tr
                                           key={idx}
-                                          className="hover:bg-slate-800/30 transition-colors"
+                                          className="hover:bg-panel-2/30 transition-colors"
                                         >
-                                          <td className="p-2.5 font-mono text-slate-300 truncate max-w-xs">
+                                          <td className="p-2.5 font-mono text-ink-dim truncate max-w-xs">
                                             {fpath}
                                           </td>
-                                          <td className="p-2.5 text-white font-medium">
+                                          <td className="p-2.5 text-ink font-medium">
                                             {poName}
                                           </td>
                                           <td className="p-2.5">
                                             <div className="flex items-center gap-2">
-                                              <div className="w-16 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                              <div className="w-16 bg-panel-2 rounded-sm h-1.5 overflow-hidden">
                                                 <div
-                                                  className="bg-cyan-400 h-1.5 rounded-full"
+                                                  className="bg-silt h-1.5 rounded-sm"
                                                   style={{
                                                     width: `${Math.min(
                                                       100,
@@ -2449,7 +2443,7 @@ export function PreChangeInvestigationViewer({
                                                   }}
                                                 />
                                               </div>
-                                              <span className="font-mono text-slate-300 text-[11px]">
+                                              <span className="font-mono text-ink-dim text-[11px]">
                                                 {poPct.toFixed(0)}%
                                               </span>
                                             </div>
@@ -2459,7 +2453,7 @@ export function PreChangeInvestigationViewer({
                                           >
                                             {level}
                                           </td>
-                                          <td className="p-2.5 font-mono text-slate-400 text-[11px]">
+                                          <td className="p-2.5 font-mono text-ink-dim text-[11px]">
                                             {fBus}
                                           </td>
                                         </tr>
@@ -2476,14 +2470,14 @@ export function PreChangeInvestigationViewer({
                   })()}
 
                   {/* PRIMARY SECTION E: Synthesized Claims */}
-                  <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800 space-y-4">
+                  <div className="p-6 rounded-xl bg-panel/70 border border-rule space-y-4">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-indigo-400" />
+                      <h4 className="text-sm font-bold text-ink flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-ochre" />
                         Synthesized Findings &amp; Grounded Claims (
                         {selectedInv.claims?.length || 0})
                       </h4>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-ink-faint">
                         {isFallbackInvestigation(selectedInv)
                           ? "Deterministic Analysis"
                           : "Verified via Bounded Engine"}
@@ -2503,16 +2497,16 @@ export function PreChangeInvestigationViewer({
                           return (
                             <div
                               key={idx}
-                              className="p-3.5 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-2"
+                              className="p-3.5 rounded-lg bg-ground/80 border border-rule/90 space-y-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span
                                   className={`text-[11px] font-semibold px-2 py-0.5 rounded uppercase ${
                                     isFact
-                                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                      ? "bg-verd/10 text-verd border border-verd/20"
                                       : isInf
-                                      ? "bg-blue-500/10 text-blue-400 border border-blue-500/20"
-                                      : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                                      ? "bg-silt/10 text-silt border border-silt/20"
+                                      : "bg-warn/10 text-warn border border-warn/20"
                                   }`}
                                 >
                                   {claim.classification}
@@ -2520,7 +2514,7 @@ export function PreChangeInvestigationViewer({
                                 <div className="flex items-center gap-1.5">
                                   {gap && (
                                     <span
-                                      className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30"
+                                      className="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-warn/10 text-warn border border-warn/30"
                                       title={[
                                         gap.uncited ? "no cited evidence" : null,
                                         gap.missingAst ? "no AST/code evidence" : null,
@@ -2533,13 +2527,13 @@ export function PreChangeInvestigationViewer({
                                     </span>
                                   )}
                                   {claimConfidencePct !== null && (
-                                    <span className="text-[10px] font-mono text-slate-400">
+                                    <span className="text-[10px] font-mono text-ink-dim">
                                       {claimConfidencePct}% confidence
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <p className="text-xs text-slate-200 leading-relaxed font-sans">
+                              <p className="text-xs text-ink leading-relaxed font-sans">
                                 {claim.statement}
                               </p>
                               {claim.evidenceIds?.length > 0 && (
@@ -2551,7 +2545,7 @@ export function PreChangeInvestigationViewer({
                                     (hop, hopIdx) => (
                                       <React.Fragment key={hop.id}>
                                         {hopIdx > 0 && (
-                                          <span aria-hidden="true" className="text-slate-600 text-[10px]">
+                                          <span aria-hidden="true" className="text-ink-faint text-[10px]">
                                             &rsaquo;
                                           </span>
                                         )}
@@ -2561,13 +2555,13 @@ export function PreChangeInvestigationViewer({
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             aria-label={`Open ${hop.label} on GitHub (opens in a new tab)`}
-                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono text-indigo-300 hover:text-white hover:border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-panel-2/80 border border-rule text-[10px] font-mono text-ochre hover:text-ink hover:border-ochre/50 focus:outline-none focus:ring-2 focus:ring-ochre"
                                           >
                                             {hop.label}
                                             <ExternalLink className="w-2.5 h-2.5" aria-hidden="true" />
                                           </a>
                                         ) : (
-                                          <span className="px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700 text-[10px] font-mono text-slate-400">
+                                          <span className="px-1.5 py-0.5 rounded bg-panel-2/80 border border-rule text-[10px] font-mono text-ink-dim">
                                             {hop.label}
                                           </span>
                                         )}
@@ -2580,7 +2574,7 @@ export function PreChangeInvestigationViewer({
                           );
                         })
                       ) : (
-                        <p className="text-xs text-slate-500 italic">No claims generated.</p>
+                        <p className="text-xs text-ink-faint italic">No claims generated.</p>
                       )}
                     </div>
                   </div>
@@ -2593,25 +2587,25 @@ export function PreChangeInvestigationViewer({
                     role="region"
                     aria-label="Secondary Statistical Telemetry and Deep Analysis Drawers"
                   >
-                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-ink-dim px-1">
                       On-Demand Statistical Telemetry &amp; Deep Inspection
                     </div>
 
                     {/* Drawer 1: Kamei Mathematical Breakdown & Shannon Churn Entropy */}
-                    <div className="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden">
+                    <div className="rounded-xl bg-panel/70 border border-rule overflow-hidden">
                       <button
                         type="button"
                         aria-expanded={showKameiMathDrawer}
                         onClick={() => setShowKameiMathDrawer(!showKameiMathDrawer)}
-                        className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full p-4 flex items-center justify-between text-left hover:bg-panel-2/40 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
                       >
                         <div className="flex items-center gap-2.5">
-                          <Activity className="w-4 h-4 text-amber-400" />
+                          <Activity className="w-4 h-4 text-warn" />
                           <div>
-                            <div className="text-sm font-bold text-white">
+                            <div className="text-sm font-bold text-ink">
                               Kamei Mathematical Breakdown &amp; Shannon Churn Entropy
                             </div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-ink-dim">
                               Just-in-Time defect metrics ($LA, LD, NF, ND, NS$), dispersion entropy{" "}
                               $H(P) ={" "}
                               {synthesizedBrief.km.shannon_entropy ??
@@ -2622,92 +2616,92 @@ export function PreChangeInvestigationViewer({
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-ground border border-rule text-ink-dim">
                             {synthesizedBrief.riskLevel} (
                             {(synthesizedBrief.riskScore * 100).toFixed(0)}%)
                           </span>
                           {showKameiMathDrawer ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
+                            <ChevronUp className="w-4 h-4 text-ink-dim" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                            <ChevronDown className="w-4 h-4 text-ink-dim" />
                           )}
                         </div>
                       </button>
 
                       {showKameiMathDrawer && (
-                        <div className="p-5 pt-2 border-t border-slate-800/80 space-y-4 bg-slate-950/40">
+                        <div className="p-5 pt-2 border-t border-rule/80 space-y-4 bg-ground/40">
                           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center font-mono text-xs">
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Lines Added (LA)
                               </div>
-                              <div className="text-emerald-400 font-bold mt-1 text-sm">
+                              <div className="text-verd font-bold mt-1 text-sm">
                                 +
                                 {synthesizedBrief.km.lines_added ??
                                   synthesizedBrief.km.linesAdded ??
                                   0}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Lines Deleted (LD)
                               </div>
-                              <div className="text-rose-400 font-bold mt-1 text-sm">
+                              <div className="text-iron font-bold mt-1 text-sm">
                                 -
                                 {synthesizedBrief.km.lines_deleted ??
                                   synthesizedBrief.km.linesDeleted ??
                                   0}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Files (NF)
                               </div>
-                              <div className="text-white font-bold mt-1 text-sm">
+                              <div className="text-ink font-bold mt-1 text-sm">
                                 {synthesizedBrief.km.files_touched ??
                                   synthesizedBrief.km.filesTouched ??
                                   synthesizedBrief.targetFiles.length}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Subsystems (NS)
                               </div>
-                              <div className="text-indigo-300 font-bold mt-1 text-sm">
+                              <div className="text-ochre font-bold mt-1 text-sm">
                                 {synthesizedBrief.km.distinct_subsystems ??
                                   synthesizedBrief.km.distinctSubsystems ??
                                   1}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Directories (ND)
                               </div>
-                              <div className="text-cyan-300 font-bold mt-1 text-sm">
+                              <div className="text-silt font-bold mt-1 text-sm">
                                 {synthesizedBrief.km.distinct_directories ??
                                   synthesizedBrief.km.distinctDirectories ??
                                   1}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Entropy H(P)
                               </div>
-                              <div className="text-purple-300 font-bold mt-1 text-sm">
+                              <div className="text-silt font-bold mt-1 text-sm">
                                 {synthesizedBrief.km.shannon_entropy ??
                                   synthesizedBrief.km.shannonEntropy ??
                                   0}
                               </div>
                             </div>
-                            <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/80">
-                              <div className="text-slate-400 text-[10px] uppercase">
+                            <div className="p-2.5 rounded-lg bg-ground/90 border border-rule/80">
+                              <div className="text-ink-dim text-[10px] uppercase">
                                 Defect Pressure
                               </div>
-                              <div className="text-amber-300 font-bold mt-1 text-sm">
+                              <div className="text-warn font-bold mt-1 text-sm">
                                 {Number(synthesizedBrief.defectPressure).toFixed(2)}
                               </div>
                               {synthesizedBrief.fixCount > 0 && (
-                                <div className="text-[10px] text-slate-500 mt-0.5">
+                                <div className="text-[10px] text-ink-faint mt-0.5">
                                   {synthesizedBrief.fixCount} fix
                                   {synthesizedBrief.fixCount > 1 ? "es" : ""}
                                 </div>
@@ -2717,15 +2711,15 @@ export function PreChangeInvestigationViewer({
 
                           {synthesizedBrief.riskFactors.length > 0 && (
                             <div className="space-y-1.5">
-                              <div className="text-xs font-semibold text-slate-400">
+                              <div className="text-xs font-semibold text-ink-dim">
                                 Statistical Risk Drivers:
                               </div>
                               {synthesizedBrief.riskFactors.map((factor: string, i: number) => (
                                 <div
                                   key={i}
-                                  className="flex items-center gap-2 text-xs text-amber-200/90 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-lg"
+                                  className="flex items-center gap-2 text-xs text-warn/90 bg-warn/10 border border-warn/20 px-3 py-1.5 rounded-lg"
                                 >
-                                  <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                  <AlertCircle className="w-3.5 h-3.5 text-warn shrink-0" />
                                   <span>{factor}</span>
                                 </div>
                               ))}
@@ -2736,20 +2730,20 @@ export function PreChangeInvestigationViewer({
                     </div>
 
                     {/* Drawer 2: Modular PR Split Decomposition */}
-                    <div className="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden">
+                    <div className="rounded-xl bg-panel/70 border border-rule overflow-hidden">
                       <button
                         type="button"
                         aria-expanded={showDecompositionDrawer}
                         onClick={() => setShowDecompositionDrawer(!showDecompositionDrawer)}
-                        className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full p-4 flex items-center justify-between text-left hover:bg-panel-2/40 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
                       >
                         <div className="flex items-center gap-2.5">
-                          <Split className="w-4 h-4 text-indigo-400" />
+                          <Split className="w-4 h-4 text-ochre" />
                           <div>
-                            <div className="text-sm font-bold text-white">
+                            <div className="text-sm font-bold text-ink">
                               Modular PR Split Decomposition (Weakly-Connected Subgraphs)
                             </div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-ink-dim">
                               {synthesizedBrief.isDecomposable
                                 ? `Decomposable into ${
                                     synthesizedBrief.decompComponentCount
@@ -2764,24 +2758,24 @@ export function PreChangeInvestigationViewer({
                           <span
                             className={`text-xs font-mono px-2 py-0.5 rounded border uppercase font-bold ${
                               synthesizedBrief.isDecomposable
-                                ? "bg-indigo-500/10 text-indigo-400 border-indigo-500/30"
-                                : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                                ? "bg-ochre/10 text-ochre border-ochre/30"
+                                : "bg-verd/10 text-verd border-verd/30"
                             }`}
                           >
                             {synthesizedBrief.isDecomposable ? "Decomposable" : "Cohesive"}
                           </span>
                           {showDecompositionDrawer ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
+                            <ChevronUp className="w-4 h-4 text-ink-dim" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                            <ChevronDown className="w-4 h-4 text-ink-dim" />
                           )}
                         </div>
                       </button>
 
                       {showDecompositionDrawer && (
-                        <div className="p-5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-950/40">
+                        <div className="p-5 pt-2 border-t border-rule/80 space-y-3 bg-ground/40">
                           {synthesizedBrief.decompSummary && (
-                            <p className="text-xs text-slate-300 leading-relaxed">
+                            <p className="text-xs text-ink-dim leading-relaxed">
                               {synthesizedBrief.decompSummary}
                             </p>
                           )}
@@ -2802,14 +2796,14 @@ export function PreChangeInvestigationViewer({
                                 return (
                                   <div
                                     key={c.cluster_id || idx}
-                                    className="p-3.5 rounded-lg bg-slate-950/80 border border-slate-800/90 space-y-2.5"
+                                    className="p-3.5 rounded-lg bg-ground/80 border border-rule/90 space-y-2.5"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                       <div className="flex items-center gap-2">
-                                        <span className="px-2 py-0.5 rounded bg-indigo-900/40 border border-indigo-700/50 text-indigo-300 font-mono text-xs font-bold">
+                                        <span className="px-2 py-0.5 rounded bg-ochre/40 border border-ochre/50 text-ochre font-mono text-xs font-bold">
                                           PR #{order}
                                         </span>
-                                        <span className="text-xs font-semibold text-white">
+                                        <span className="text-xs font-semibold text-ink">
                                           {name}
                                         </span>
                                       </div>
@@ -2818,35 +2812,35 @@ export function PreChangeInvestigationViewer({
                                         <button
                                           type="button"
                                           onClick={() => handleCopyText(branch, branchCopyKey)}
-                                          className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-300 transition-colors"
+                                          className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-panel-2 hover:bg-rule border border-rule text-xs font-mono text-ink-dim transition-colors"
                                           title="Copy suggested git branch name"
                                         >
-                                          <GitBranch className="w-3 h-3 text-slate-400" />
+                                          <GitBranch className="w-3 h-3 text-ink-dim" />
                                           <span>{branch}</span>
                                           {copiedKey === branchCopyKey ? (
-                                            <Check className="w-3 h-3 text-emerald-400" />
+                                            <Check className="w-3 h-3 text-verd" />
                                           ) : (
-                                            <Copy className="w-3 h-3 text-slate-400" />
+                                            <Copy className="w-3 h-3 text-ink-dim" />
                                           )}
                                         </button>
                                       )}
                                     </div>
 
                                     {prTitle && (
-                                      <div className="text-xs font-mono text-slate-200 bg-slate-900/90 px-3 py-1.5 rounded border border-slate-800">
-                                        <strong className="text-slate-400">PR Title:</strong>{" "}
+                                      <div className="text-xs font-mono text-ink bg-panel/90 px-3 py-1.5 rounded border border-rule">
+                                        <strong className="text-ink-dim">PR Title:</strong>{" "}
                                         {prTitle}
                                       </div>
                                     )}
 
-                                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 font-mono">
-                                      <span className="text-slate-500 font-sans">
+                                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim font-mono">
+                                      <span className="text-ink-faint font-sans">
                                         Files ({files.length}):
                                       </span>
                                       {files.map((f: string, fi: number) => (
                                         <span
                                           key={fi}
-                                          className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[11px]"
+                                          className="px-1.5 py-0.5 rounded bg-panel border border-rule text-ink-dim text-[11px]"
                                         >
                                           {f}
                                         </span>
@@ -2854,7 +2848,7 @@ export function PreChangeInvestigationViewer({
                                     </div>
 
                                     {rationale && (
-                                      <p className="text-xs text-slate-400 italic pt-1 border-t border-slate-800/60">
+                                      <p className="text-xs text-ink-dim italic pt-1 border-t border-rule/60">
                                         {rationale}
                                       </p>
                                     )}
@@ -2863,7 +2857,7 @@ export function PreChangeInvestigationViewer({
                               })}
                             </div>
                           ) : (
-                            <p className="text-xs text-slate-400 italic">
+                            <p className="text-xs text-ink-dim italic">
                               Target files belong to a single connected dependency component and
                               should be shipped together in one pull request.
                             </p>
@@ -2873,46 +2867,46 @@ export function PreChangeInvestigationViewer({
                     </div>
 
                     {/* Drawer 3: Underlying Gathered Evidence Catalog */}
-                    <div className="rounded-xl bg-slate-900/70 border border-slate-800 overflow-hidden">
+                    <div className="rounded-xl bg-panel/70 border border-rule overflow-hidden">
                       <button
                         type="button"
                         aria-expanded={showEvidenceDrawer}
                         onClick={() => setShowEvidenceDrawer(!showEvidenceDrawer)}
-                        className="w-full p-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full p-4 flex items-center justify-between text-left hover:bg-panel-2/40 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
                       >
                         <div className="flex items-center gap-2.5">
-                          <FileCode className="w-4 h-4 text-emerald-400" />
+                          <FileCode className="w-4 h-4 text-verd" />
                           <div>
-                            <div className="text-sm font-bold text-white">
+                            <div className="text-sm font-bold text-ink">
                               Underlying Gathered Evidence Catalog
                             </div>
-                            <div className="text-xs text-slate-400">
+                            <div className="text-xs text-ink-dim">
                               Raw AST symbol definitions, historical commit diffs, ADR excerpts,
                               and provenance snippets
                             </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-emerald-400">
+                          <span className="text-xs font-mono px-2 py-0.5 rounded bg-ground border border-rule text-verd">
                             {selectedInv.evidence?.length || 0} items
                           </span>
                           {showEvidenceDrawer ? (
-                            <ChevronUp className="w-4 h-4 text-slate-400" />
+                            <ChevronUp className="w-4 h-4 text-ink-dim" />
                           ) : (
-                            <ChevronDown className="w-4 h-4 text-slate-400" />
+                            <ChevronDown className="w-4 h-4 text-ink-dim" />
                           )}
                         </div>
                       </button>
 
                       {showEvidenceDrawer && (
-                        <div className="p-5 pt-2 border-t border-slate-800/80 space-y-3 bg-slate-950/40">
+                        <div className="p-5 pt-2 border-t border-rule/80 space-y-3 bg-ground/40">
                           {selectedInv.evidence && selectedInv.evidence.length > 0 ? (
                             selectedInv.evidence.map((ev, idx) => {
                               const link = evidenceLink(repository, ev);
                               return (
                                 <div
                                   key={idx}
-                                  className="p-3.5 rounded-lg bg-slate-950 border border-slate-800/80 space-y-2"
+                                  className="p-3.5 rounded-lg bg-ground border border-rule/80 space-y-2"
                                 >
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -2920,17 +2914,17 @@ export function PreChangeInvestigationViewer({
                                         type="button"
                                         onClick={() => setSourceEvidence(ev)}
                                         aria-label={`Inspect source evidence: ${ev.title}`}
-                                        className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded px-1 -mx-1"
+                                        className="text-xs font-semibold text-ochre flex items-center gap-1.5 hover:text-ink focus:outline-none focus:ring-2 focus:ring-ochre rounded px-1 -mx-1"
                                       >
                                         {ev.sourceType === "code" ? (
-                                          <FileCode className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                                          <FileCode className="w-3.5 h-3.5 text-ochre shrink-0" />
                                         ) : ev.sourceType === "commit" ? (
-                                          <GitCommit className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                          <GitCommit className="w-3.5 h-3.5 text-warn shrink-0" />
                                         ) : (
-                                          <BookOpen className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                                          <BookOpen className="w-3.5 h-3.5 text-silt shrink-0" />
                                         )}
                                         <span>{ev.title}</span>
-                                        <Eye className="w-3 h-3 text-slate-500" aria-hidden="true" />
+                                        <Eye className="w-3 h-3 text-ink-faint" aria-hidden="true" />
                                       </button>
                                       {link.url && (
                                         <a
@@ -2938,7 +2932,7 @@ export function PreChangeInvestigationViewer({
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           aria-label={`Open ${link.label} on GitHub (opens in a new tab)`}
-                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono text-indigo-300 hover:text-white hover:border-indigo-500/50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-panel border border-rule text-[10px] font-mono text-ochre hover:text-ink hover:border-ochre/50 focus:outline-none focus:ring-2 focus:ring-ochre"
                                         >
                                           {link.kind === "commit"
                                             ? "Commit"
@@ -2951,24 +2945,24 @@ export function PreChangeInvestigationViewer({
                                         </a>
                                       )}
                                     </div>
-                                    <span className="text-[10px] font-mono text-slate-500 shrink-0">
+                                    <span className="text-[10px] font-mono text-ink-faint shrink-0">
                                       Confidence: {(ev.confidence * 100).toFixed(0)}%
                                     </span>
                                   </div>
                                   {ev.path && (
-                                    <div className="text-[11px] font-mono text-slate-400">
+                                    <div className="text-[11px] font-mono text-ink-dim">
                                       Path: {ev.path}
                                       {ev.lineStart ? ` (L${ev.lineStart}–L${ev.lineEnd})` : ""}
                                     </div>
                                   )}
-                                  <pre className="p-2.5 rounded bg-slate-900 text-slate-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap">
+                                  <pre className="p-2.5 rounded bg-panel text-ink-dim font-mono text-xs overflow-x-auto whitespace-pre-wrap">
                                     {ev.snippet}
                                   </pre>
                                 </div>
                               );
                             })
                           ) : (
-                            <p className="text-xs text-slate-500 italic">
+                            <p className="text-xs text-ink-faint italic">
                               No evidence items recorded.
                             </p>
                           )}
@@ -2986,24 +2980,24 @@ export function PreChangeInvestigationViewer({
                 <div
                   id="panel-markdown"
                   role="tabpanel"
-                  className="p-6 rounded-xl bg-slate-900/90 border border-slate-800 space-y-4"
+                  className="p-6 rounded-xl bg-panel/90 border border-rule space-y-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-400" />
-                      <h4 className="text-sm font-bold text-white">
+                      <BookOpen className="w-4 h-4 text-ochre" />
+                      <h4 className="text-sm font-bold text-ink">
                         Projected Pre-Change Investigation Brief (GitHub-Flavored Markdown)
                       </h4>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="flex items-center bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-[11px]">
+                      <div className="flex items-center bg-ground p-0.5 rounded-lg border border-rule text-[11px]">
                         <button
                           type="button"
                           onClick={() => setMarkdownRenderMode("rendered")}
                           className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                             markdownRenderMode === "rendered"
-                              ? "bg-indigo-600 text-white"
-                              : "text-slate-400 hover:text-slate-200"
+                              ? "bg-ochre text-ground"
+                              : "text-ink-dim hover:text-ink"
                           }`}
                         >
                           Rendered GFM
@@ -3013,8 +3007,8 @@ export function PreChangeInvestigationViewer({
                           onClick={() => setMarkdownRenderMode("raw")}
                           className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                             markdownRenderMode === "raw"
-                              ? "bg-indigo-600 text-white"
-                              : "text-slate-400 hover:text-slate-200"
+                              ? "bg-ochre text-ground"
+                              : "text-ink-dim hover:text-ink"
                           }`}
                         >
                           Raw Markdown
@@ -3024,15 +3018,15 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {loadingProjection ? (
-                    <div className="p-12 text-center text-slate-400 text-xs animate-pulse">
+                    <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
                       Distilling Markdown projection under token budget...
                     </div>
                   ) : markdownRenderMode === "rendered" && projection?.contentText ? (
-                    <div className="p-5 rounded-xl bg-slate-950/90 border border-slate-800/90">
+                    <div className="p-5 rounded-xl bg-ground/90 border border-rule/90">
                       <MarkdownRenderer content={projection.contentText} />
                     </div>
                   ) : (
-                    <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800/80 text-slate-200 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                    <pre className="p-4 rounded-lg bg-ground border border-rule/80 text-ink font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
                       {projection?.contentText}
                     </pre>
                   )}
@@ -3046,28 +3040,28 @@ export function PreChangeInvestigationViewer({
                 <div
                   id="panel-json"
                   role="tabpanel"
-                  className="p-6 rounded-xl bg-slate-900/90 border border-slate-800 space-y-4"
+                  className="p-6 rounded-xl bg-panel/90 border border-rule space-y-4"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Code2 className="w-4 h-4 text-cyan-400" />
-                      <h4 className="text-sm font-bold text-white">
+                      <Code2 className="w-4 h-4 text-silt" />
+                      <h4 className="text-sm font-bold text-ink">
                         Dense Agent-Facing Projection (JSON)
                       </h4>
                     </div>
                     {projection && (
-                      <span className="text-xs text-slate-400 font-mono">
+                      <span className="text-xs text-ink-dim font-mono">
                         {projection.estimatedTokens} tokens
                       </span>
                     )}
                   </div>
 
                   {loadingProjection ? (
-                    <div className="p-12 text-center text-slate-400 text-xs animate-pulse">
+                    <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
                       Distilling dense JSON under token budget...
                     </div>
                   ) : (
-                    <pre className="p-4 rounded-lg bg-slate-950 border border-slate-800/80 text-cyan-300 font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
+                    <pre className="p-4 rounded-lg bg-ground border border-rule/80 text-silt font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
                       {projection?.contentText}
                     </pre>
                   )}
@@ -3075,12 +3069,12 @@ export function PreChangeInvestigationViewer({
               )}
             </div>
           ) : (
-            <div className="p-12 rounded-xl bg-slate-900/30 border border-dashed border-slate-800 text-center space-y-3">
-              <Sparkles className="w-8 h-8 text-indigo-400/60 mx-auto" />
-              <h3 className="text-sm font-semibold text-slate-300">
+            <div className="p-12 rounded-xl bg-panel/30 border border-dashed border-rule text-center space-y-3">
+              <Sparkles className="w-8 h-8 text-ochre/60 mx-auto" />
+              <h3 className="text-sm font-semibold text-ink-dim">
                 No Investigation Selected
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <p className="text-xs text-ink-faint max-w-sm mx-auto">
                 Select an investigation from the history on the left, or input a new proposed
                 change to trigger the investigation engine.
               </p>
@@ -3095,15 +3089,15 @@ export function PreChangeInvestigationViewer({
           role="dialog"
           aria-modal="true"
           aria-labelledby="ref-modal-title"
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ground/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95">
+          <div className="bg-panel border border-rule rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-lift animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-mono text-xs font-bold">
+                <span className="px-2.5 py-0.5 rounded bg-ochre/20 border border-ochre/30 text-ochre font-mono text-xs font-bold">
                   {inspectRef.refId}
                 </span>
-                <span className="text-xs uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">
+                <span className="text-xs uppercase px-2 py-0.5 rounded bg-panel-2 text-ink-dim font-mono">
                   {inspectRef.markerType}
                 </span>
               </div>
@@ -3111,24 +3105,24 @@ export function PreChangeInvestigationViewer({
                 type="button"
                 aria-label="Close reference modal"
                 onClick={() => setInspectRef(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors"
+                className="text-ink-dim hover:text-ink p-1 rounded-md hover:bg-panel-2 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <h4 id="ref-modal-title" className="text-sm font-bold text-white">
+              <h4 id="ref-modal-title" className="text-sm font-bold text-ink">
                 {inspectRef.title}
               </h4>
-              <p className="text-xs text-slate-400 mt-1">{inspectRef.summary}</p>
+              <p className="text-xs text-ink-dim mt-1">{inspectRef.summary}</p>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <div className="text-[11px] font-semibold text-ink-dim uppercase tracking-wider">
                 Recovered Original Payload:
               </div>
-              <pre className="p-3.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 font-mono text-xs max-h-80 overflow-y-auto whitespace-pre-wrap">
+              <pre className="p-3.5 rounded-lg bg-ground border border-rule text-ink font-mono text-xs max-h-80 overflow-y-auto whitespace-pre-wrap">
                 {JSON.stringify(inspectRef.originalPayload, null, 2)}
               </pre>
             </div>
@@ -3137,7 +3131,7 @@ export function PreChangeInvestigationViewer({
               <button
                 type="button"
                 onClick={() => setInspectRef(null)}
-                className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors"
+                className="px-4 py-1.5 rounded-lg bg-panel-2 hover:bg-rule text-ink text-xs font-medium transition-colors"
               >
                 Close (Esc)
               </button>
@@ -3152,27 +3146,27 @@ export function PreChangeInvestigationViewer({
           role="dialog"
           aria-modal="true"
           aria-labelledby="source-modal-title"
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-ground/70 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-4xl w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95">
+          <div className="bg-panel border border-rule rounded-xl max-w-4xl w-full p-6 space-y-4 shadow-lift animate-in fade-in zoom-in-95">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1.5">
-                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
+                <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-[11px] text-ink-dim">
                   <span>{repository.fullName}</span>
                   {sourceEvidence.path?.split("/").filter(Boolean).map((segment, idx) => (
                     <React.Fragment key={`${segment}-${idx}`}>
-                      <span aria-hidden="true" className="text-slate-600">
+                      <span aria-hidden="true" className="text-ink-faint">
                         &rsaquo;
                       </span>
                       <span className="font-mono">{segment}</span>
                     </React.Fragment>
                   ))}
-                  <span aria-hidden="true" className="text-slate-600">
+                  <span aria-hidden="true" className="text-ink-faint">
                     &rsaquo;
                   </span>
-                  <span className="text-indigo-300">Evidence</span>
+                  <span className="text-ochre">Evidence</span>
                 </nav>
-                <h4 id="source-modal-title" className="text-sm font-bold text-white truncate">
+                <h4 id="source-modal-title" className="text-sm font-bold text-ink truncate">
                   {sourceEvidence.title}
                 </h4>
               </div>
@@ -3181,25 +3175,25 @@ export function PreChangeInvestigationViewer({
                 type="button"
                 aria-label="Close source inspector"
                 onClick={() => setSourceEvidence(null)}
-                className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="text-ink-dim hover:text-ink p-1 rounded-md hover:bg-panel-2 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400">
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-ink-dim">
+              <span className="px-2 py-0.5 rounded bg-ground border border-rule">
                 {sourceEvidence.path || "No path recorded"}
               </span>
               {sourceEvidence.lineStart && (
-                <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
+                <span className="px-2 py-0.5 rounded bg-ground border border-rule">
                   L{sourceEvidence.lineStart}
                   {sourceEvidence.lineEnd && sourceEvidence.lineEnd !== sourceEvidence.lineStart
                     ? `–L${sourceEvidence.lineEnd}`
                     : ""}
                 </span>
               )}
-              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800">
+              <span className="px-2 py-0.5 rounded bg-ground border border-rule">
                 {(sourceEvidence.confidence * 100).toFixed(0)}% confidence
               </span>
               {evidenceLink(repository, sourceEvidence).url && (
@@ -3208,7 +3202,7 @@ export function PreChangeInvestigationViewer({
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="Open this evidence on GitHub (opens in a new tab)"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-ochre/10 border border-ochre/20 text-ochre hover:text-ink focus:outline-none focus:ring-2 focus:ring-ochre"
                 >
                   View on GitHub
                   <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -3216,17 +3210,17 @@ export function PreChangeInvestigationViewer({
               )}
             </div>
 
-            <div className="rounded-lg bg-slate-950 border border-slate-800 overflow-hidden max-h-[60vh] overflow-y-auto">
+            <div className="rounded-lg bg-ground border border-rule overflow-hidden max-h-[60vh] overflow-y-auto">
               <pre className="p-3 font-mono text-xs leading-6">
                 {sourceEvidence.snippet.split("\n").map((line, idx) => (
                   <div key={idx} className="flex">
                     <span
                       aria-hidden="true"
-                      className="w-12 shrink-0 pr-3 text-right text-slate-600 select-none"
+                      className="w-12 shrink-0 pr-3 text-right text-ink-faint select-none"
                     >
                       {(sourceEvidence.lineStart || 1) + idx}
                     </span>
-                    <code className="text-slate-200 whitespace-pre-wrap break-words">
+                    <code className="text-ink whitespace-pre-wrap break-words">
                       {highlightCode(line)}
                     </code>
                   </div>
@@ -3238,7 +3232,7 @@ export function PreChangeInvestigationViewer({
               <button
                 type="button"
                 onClick={() => setSourceEvidence(null)}
-                className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="px-4 py-1.5 rounded-lg bg-panel-2 hover:bg-rule text-ink text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
               >
                 Close (Esc)
               </button>

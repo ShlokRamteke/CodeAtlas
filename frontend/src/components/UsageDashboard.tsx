@@ -40,38 +40,34 @@ export function UsageDashboard() {
   });
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 space-y-3 text-left">
+    <div className="space-y-2.5 border border-rule bg-panel p-3 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-emerald-300">
-            <Gauge className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-white">LLM Usage</p>
-            <p className="text-[11px] text-slate-400">
-              {monthLabel} &bull; {summary.investigationCount} investigation
-              {summary.investigationCount === 1 ? "" : "s"}
-            </p>
-          </div>
+          <Gauge className="h-3.5 w-3.5 text-verd" />
+          <span className="text-xs font-semibold text-ink">LLM usage</span>
+          <span className="text-2xs text-ink-dim">
+            {monthLabel} · {summary.investigationCount} investigation
+            {summary.investigationCount === 1 ? "" : "s"}
+          </span>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-400">
-          <Sparkles className="w-3 h-3 text-indigo-300" />
+        <span className="inline-flex items-center gap-1 border border-rule bg-well px-1.5 py-0.5 text-3xs text-ink-dim">
+          <Sparkles className="h-3 w-3 text-ochre" />
           {summary.modelCalls} model call{summary.modelCalls === 1 ? "" : "s"}
         </span>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
+      <div className="divide-y divide-rule-soft border-t border-rule">
+        <div className="py-2">
+          <div className="flex items-center justify-between text-2xs text-ink-dim">
             <span className="inline-flex items-center gap-1">
-              <Activity className="w-3 h-3" /> Tokens
+              <Activity className="h-3 w-3" /> Tokens
             </span>
-            <span className="font-mono text-slate-300">
+            <span className="font-mono tabular-nums">
               {compact(summary.totalTokens)} / {compact(summary.monthlyTokenBudget)}
             </span>
           </div>
           <div
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
+            className="mt-1.5 h-1 w-full overflow-hidden bg-rule-soft"
             role="progressbar"
             aria-label="Monthly token budget used"
             aria-valuemin={0}
@@ -79,26 +75,26 @@ export function UsageDashboard() {
             aria-valuenow={Math.round(summary.tokenBudgetUsedPercent)}
           >
             <div
-              className="h-full rounded-full bg-indigo-400"
+              className="h-full bg-ochre"
               style={{ width: `${Math.min(summary.tokenBudgetUsedPercent, 100)}%` }}
             />
           </div>
-          <p className="mt-1 text-[10px] text-slate-500">
+          <p className="mt-1 font-mono text-3xs tabular-nums text-ink-faint">
             {summary.tokenBudgetUsedPercent.toFixed(1)}% of monthly token budget
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
+        <div className="py-2">
+          <div className="flex items-center justify-between text-2xs text-ink-dim">
             <span className="inline-flex items-center gap-1">
-              <Coins className="w-3 h-3" /> Estimated cost
+              <Coins className="h-3 w-3" /> Estimated cost
             </span>
-            <span className="font-mono text-slate-300">
+            <span className="font-mono tabular-nums">
               {money(summary.costUsd)} / {money(summary.monthlyCostBudgetUsd)}
             </span>
           </div>
           <div
-            className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800"
+            className="mt-1.5 h-1 w-full overflow-hidden bg-rule-soft"
             role="progressbar"
             aria-label="Monthly cost budget used"
             aria-valuemin={0}
@@ -106,26 +102,26 @@ export function UsageDashboard() {
             aria-valuenow={Math.round(summary.costBudgetUsedPercent)}
           >
             <div
-              className="h-full rounded-full bg-emerald-400"
+              className="h-full bg-verd"
               style={{ width: `${Math.min(summary.costBudgetUsedPercent, 100)}%` }}
             />
           </div>
-          <p className="mt-1 text-[10px] text-slate-500">
+          <p className="mt-1 font-mono text-3xs tabular-nums text-ink-faint">
             {summary.costBudgetUsedPercent.toFixed(1)}% of monthly cost budget
           </p>
         </div>
       </div>
 
       {summary.byModel.length > 0 && (
-        <div className="space-y-1 border-t border-slate-800 pt-2">
+        <div className="space-y-1 border-t border-rule pt-2">
           {summary.byModel.slice(0, 3).map((model) => (
             <div
               key={`${model.provider}:${model.model}`}
-              className="flex items-center justify-between gap-2 text-[10px]"
+              className="flex items-center justify-between gap-2 text-3xs"
             >
-              <span className="truncate font-mono text-slate-400">{model.model}</span>
-              <span className="whitespace-nowrap text-slate-500">
-                {compact(model.totalTokens)} tokens &bull; {money(model.costUsd)}
+              <span className="truncate font-mono text-ink-dim">{model.model}</span>
+              <span className="whitespace-nowrap font-mono tabular-nums text-ink-faint">
+                {compact(model.totalTokens)} tokens · {money(model.costUsd)}
               </span>
             </div>
           ))}

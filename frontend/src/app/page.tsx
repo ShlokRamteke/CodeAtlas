@@ -2,24 +2,38 @@
 
 import { useEffect, useState } from "react";
 import {
-  Compass,
-  Database,
-  Layers,
-  Sparkles,
-  Code2,
-  History,
-  FolderGit2,
-  Github,
-  ArrowRight,
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
+  Code2,
+  Database,
+  FolderGit2,
+  GitBranch,
+  Github,
+  History,
+  Layers,
   RefreshCw,
 } from "lucide-react";
 import type { HealthResponse, Repository } from "@codeatlas/contracts";
-import { fetchHealth, fetchRepositories, connectGitHubRepository, reindexRepository, waitForIndexingJob } from "@/lib/api";
+import {
+  connectGitHubRepository,
+  fetchHealth,
+  fetchRepositories,
+  reindexRepository,
+  waitForIndexingJob,
+} from "@/lib/api";
 import { ArchitectureExplorer } from "@/components/ArchitectureExplorer";
 import { GitHubAppConnection } from "@/components/GitHubAppConnection";
 import { UsageDashboard } from "@/components/UsageDashboard";
+import {
+  Button,
+  Label,
+  Lamp,
+  Panel,
+  buttonClass,
+  cn,
+  inputClass,
+} from "@/components/ui/primitives";
 
 export default function Home() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -27,9 +41,12 @@ export default function Home() {
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
   const [loading, setLoading] = useState(true);
   const [reindexing, setReindexing] = useState(false);
+  const [intakeOpen, setIntakeOpen] = useState(false);
 
   // GitHub Connect state
-  const [githubInput, setGithubInput] = useState("https://github.com/ShlokRamteke/CodeAtlas");
+  const [githubInput, setGithubInput] = useState(
+    "https://github.com/ShlokRamteke/CodeAtlas"
+  );
   const [connecting, setConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -60,7 +77,10 @@ export default function Home() {
 
       const finished = await waitForIndexingJob(selectedRepo.id, (latest) => {
         setSuccessMsg(
-          `Re-indexing ${selectedRepo.fullName}: ${latest.stage.replace(/_/g, " ")} (${latest.progress}%)`
+          `Re-indexing ${selectedRepo.fullName}: ${latest.stage.replace(
+            /_/g,
+            " "
+          )} (${latest.progress}%)`
         );
       });
 
@@ -73,7 +93,9 @@ export default function Home() {
       const updated = repos.find((r) => r.id === selectedRepo.id);
       if (updated) setSelectedRepo(updated);
       setSuccessMsg(
-        `Successfully re-indexed ${selectedRepo.fullName}! (${updated?.symbolCount ?? 0} symbols updated)`
+        `Successfully re-indexed ${selectedRepo.fullName}! (${
+          updated?.symbolCount ?? 0
+        } symbols updated)`
       );
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to re-index repository.");
@@ -81,7 +103,6 @@ export default function Home() {
       setReindexing(false);
     }
   }
-
 
   async function handleConnectGitHub(e: React.FormEvent) {
     e.preventDefault();
@@ -97,10 +118,13 @@ export default function Home() {
         setRepositories((prev) => {
           const exists = prev.some((r) => r.id === result.repository.id);
           return exists
-            ? prev.map((r) => (r.id === result.repository.id ? result.repository : r))
+            ? prev.map((r) =>
+                r.id === result.repository.id ? result.repository : r
+              )
             : [result.repository, ...prev];
         });
         setSelectedRepo(result.repository);
+        setIntakeOpen(false);
         setSuccessMsg(
           `Successfully connected and parsed ${result.repository.fullName} with ${result.architecture.symbolCount} AST symbols!`
         );
@@ -112,217 +136,320 @@ export default function Home() {
     }
   }
 
+  const apiTone = health?.status === "ok" ? "verd" : health ? "warn" : "neutral";
+  const dbTone =
+    health?.database === "connected"
+      ? "verd"
+      : health
+        ? "warn"
+        : "neutral";
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Top Navigation */}
-      <header className="border-b border-border/60 bg-card/40 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
-              <Compass className="h-6 w-6" />
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-                CodeAtlas
-              </span>
-              <span className="ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                Phase 6 — SaaS Experience &amp; Core
-              </span>
-
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2 text-xs">
-              <div
-                className={`h-2 w-2 rounded-full ${
-                  health?.status === "ok" ? "bg-emerald-400 animate-pulse" : "bg-amber-400"
-                }`}
-              />
-              <span className="text-muted-foreground">
-                API:{" "}
-                <span className="text-foreground font-mono font-medium">
-                  {health ? health.status : "connecting..."}
-                </span>
-              </span>
-            </div>
-
-            <div className="hidden sm:flex items-center space-x-2 text-xs border-l border-border/80 pl-4">
-              <Database className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-muted-foreground">
-                DB:{" "}
-                <span className="text-foreground font-mono font-medium">
-                  {health ? health.database : "connecting..."}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
-        {/* Hero Section */}
-        <section className="text-center max-w-3xl mx-auto space-y-4 pt-2">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-secondary/80 border border-border text-xs text-muted-foreground">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-            <span>Understand unfamiliar software before you change it</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">
-            Evidence-Backed{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-purple-400 bg-clip-text text-transparent">
-              Repository Understanding
+    <div className="flex min-h-screen flex-col">
+      {/* ------------------------------------------------------------- header */}
+      <header className="sticky top-0 z-40 border-b border-rule bg-ground/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span
+              aria-hidden
+              className="flex h-7 w-7 flex-col justify-center gap-[2px] border border-rule bg-panel px-1"
+            >
+              <span className="h-[3px] bg-ochre" />
+              <span className="h-[3px] bg-ochre/55" />
+              <span className="h-[3px] bg-iron/70" />
+              <span className="h-[3px] bg-silt/50" />
             </span>
-          </h1>
-
-          <p className="text-muted-foreground text-base sm:text-lg leading-relaxed">
-            Deterministic Tree-sitter AST symbol graphs, test relationships, and dependency maps
-            powering deep codebase comprehension.
-          </p>
-
-          {/* GitHub Repository Connect Form */}
-          <div className="pt-2 max-w-2xl mx-auto">
-            <form onSubmit={handleConnectGitHub} className="space-y-3">
-              <div className="relative flex items-center shadow-lg shadow-black/20">
-                <div className="absolute left-4 flex items-center gap-1.5 text-slate-400">
-                  <Github className="h-5 w-5 text-indigo-400" />
-                </div>
-                <input
-                  type="text"
-                  value={githubInput}
-                  onChange={(e) => setGithubInput(e.target.value)}
-                  placeholder="Enter GitHub URL or slug (e.g. facebook/react, ShlokRamteke/archlogist-prg)"
-                  className="w-full pl-12 pr-36 py-3.5 rounded-xl bg-card border border-border focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-sm font-mono text-white placeholder:text-slate-500"
-                />
-                <button
-                  type="submit"
-                  disabled={connecting || !githubInput.trim()}
-                  className="absolute right-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium text-xs transition-colors flex items-center gap-1.5 shadow-sm"
-                >
-                  {connecting ? "Fetching & Indexing..." : "Connect & Index"}
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {errorMsg && (
-                <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
-
-              {successMsg && (
-                <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-            </form>
-            <div className="mt-4">
-              <GitHubAppConnection />
-            </div>
-            <div className="mt-4">
-              <UsageDashboard />
-            </div>
+            <span className="text-sm font-semibold tracking-tight text-ink">
+              CodeAtlas
+            </span>
           </div>
-        </section>
 
-        {/* Repository Selector Bar */}
-        <section className="bg-slate-900/80 border border-slate-800 p-4 rounded-xl flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <FolderGit2 className="w-5 h-5 text-indigo-400" />
-            <span className="text-sm font-semibold text-white">Active Repository:</span>
-            {repositories.length > 0 ? (
+          {repositories.length > 0 && (
+            <div className="flex min-w-0 items-center gap-2 border-l border-rule pl-3 md:pl-4">
+              <FolderGit2 className="hidden h-3.5 w-3.5 shrink-0 text-ink-faint sm:block" />
+              <label htmlFor="repo-select" className="sr-only">
+                Active repository
+              </label>
               <select
+                id="repo-select"
                 value={selectedRepo?.id || ""}
                 onChange={(e) => {
                   const r = repositories.find((x) => x.id === e.target.value);
                   if (r) setSelectedRepo(r);
                 }}
-                className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500 font-mono"
+                className="max-w-[128px] truncate border border-transparent bg-transparent py-1 font-mono text-xs text-ink transition-colors hover:border-rule focus:border-ochre/60 focus:outline-none sm:max-w-[260px] md:max-w-[340px]"
               >
                 {repositories.map((repo) => (
-                  <option key={repo.id} value={repo.id}>
-                    {repo.fullName || `${repo.owner}/${repo.name}`} ({repo.fileCount ?? 0} files, {repo.symbolCount ?? 0} symbols)
+                  <option key={repo.id} value={repo.id} className="bg-panel">
+                    {repo.fullName || `${repo.owner}/${repo.name}`}
                   </option>
                 ))}
               </select>
-            ) : (
-              <span className="text-xs text-slate-500">No repositories yet &mdash; connect one above!</span>
-            )}
-          </div>
-
-          {selectedRepo && (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleReindex}
-                disabled={reindexing}
-                className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 disabled:opacity-50 text-xs font-semibold text-indigo-300 border border-indigo-500/40 hover:border-indigo-400 transition shadow-sm"
-                title="Re-fetch from GitHub and rebuild all AST, commit, PR, and issue indexes"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-indigo-400 ${reindexing ? "animate-spin" : ""}`} />
-                <span>{reindexing ? "Reindexing..." : "Re-index Repository"}</span>
-              </button>
+              {selectedRepo && (
+                <span className="hidden items-center gap-1 font-mono text-2xs text-ink-faint lg:flex">
+                  <GitBranch className="h-3 w-3" />
+                  {selectedRepo.defaultBranch}
+                </span>
+              )}
             </div>
           )}
-        </section>
 
+          <div className="ml-auto flex items-center gap-3">
+            <div className="hidden items-center gap-3 sm:flex">
+              <Lamp
+                tone={apiTone as any}
+                label={
+                  <span className="font-mono">
+                    API {health ? health.status : "connecting"}
+                  </span>
+                }
+              />
+              <Lamp
+                tone={dbTone as any}
+                label={
+                  <span className="font-mono">
+                    DB {health ? health.database : "connecting"}
+                  </span>
+                }
+              />
+            </div>
+            {selectedRepo && (
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={handleReindex}
+                disabled={reindexing}
+                className="hidden sm:inline-flex"
+                title="Re-fetch from GitHub and rebuild all AST, commit, PR, and issue indexes"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", reindexing && "animate-spin")}
+                />
+                {reindexing ? "Re-indexing" : "Re-index"}
+              </Button>
+            )}
+            <Button
+              variant={repositories.length > 0 ? "ghost" : "primary"}
+              size="sm"
+              onClick={() => setIntakeOpen((v) => !v)}
+              aria-expanded={intakeOpen}
+              aria-controls="connect-panel"
+              aria-label="Connect repository"
+              className="shrink-0 px-2 sm:px-2.5"
+            >
+              <Github className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Connect repository</span>
+            </Button>
+          </div>
+        </div>
 
-
-        {/* Phase 2: Architecture Explorer */}
-        {selectedRepo ? (
-          <ArchitectureExplorer repository={selectedRepo} />
-        ) : (
-          <div className="p-12 text-center bg-slate-900/40 border border-slate-800 rounded-xl">
-            <FolderGit2 className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-white font-medium text-sm">
-              Connect a GitHub repository above to parse and understand its architecture.
-            </p>
+        {reindexing && (
+          <div className="h-px w-full bg-rule">
+            <div className="h-px w-1/3 animate-trace bg-ochre" />
           </div>
         )}
+      </header>
 
-        {/* Intelligence Pillars */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-          <div className="p-6 rounded-xl bg-card border border-border space-y-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-              <Code2 className="h-5 w-5" />
+      {/* --------------------------------------------------------- connect panel */}
+      {intakeOpen && (
+        <div
+          id="connect-panel"
+          className="border-b border-rule bg-panel/70"
+        >
+          <div className="mx-auto grid max-w-[1440px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <form onSubmit={handleConnectGitHub} className="space-y-2.5">
+              <Label>Connect a public repository</Label>
+              <div className="flex items-stretch gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Github className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                  <input
+                    type="text"
+                    value={githubInput}
+                    onChange={(e) => setGithubInput(e.target.value)}
+                    placeholder="Enter GitHub URL or slug (e.g. facebook/react, ShlokRamteke/archlogist-prg)"
+                    className={cn(inputClass, "py-2 pl-9 font-mono")}
+                    aria-label="GitHub repository URL or slug"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={connecting || !githubInput.trim()}
+                >
+                  {connecting ? "Fetching & indexing" : "Connect & index"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+              {errorMsg && (
+                <div className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-2.5 py-2 text-2xs text-iron">
+                  <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+              {successMsg && (
+                <div className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-2.5 py-2 text-2xs text-verd">
+                  <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+              <p className="text-2xs text-ink-faint">
+                Read-only GitHub access. Nothing is executed during indexing.
+              </p>
+            </form>
+            <div className="space-y-3">
+              <GitHubAppConnection />
+              <UsageDashboard />
             </div>
-            <h3 className="font-semibold text-lg">1. Current System (Phase 2)</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Deterministic Tree-sitter AST &amp; symbol analysis for files, functions, dependencies,
-              callers, and test relationships.
-            </p>
           </div>
+        </div>
+      )}
 
-          <div className="p-6 rounded-xl bg-card border border-border space-y-3">
-            <div className="h-10 w-10 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
-              <History className="h-5 w-5" />
-            </div>
-            <h3 className="font-semibold text-lg">2. Historical Context (Phase 3)</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Evolutionary commit lineage, PR discussions, blame graphs, and linked issue
-              requirements.
-            </p>
+      {/* ---------------------------------------------------------------- main */}
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+        {selectedRepo ? (
+          <>
+            {successMsg && !intakeOpen && (
+              <div className="mb-4 flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd">
+                <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" />
+                <span>{successMsg}</span>
+              </div>
+            )}
+            <ArchitectureExplorer repository={selectedRepo} />
+          </>
+        ) : loading ? (
+          <div className="flex min-h-[50vh] items-center justify-center">
+            <Lamp tone="ochre" pulse label="Reading the API" />
           </div>
-
-          <div className="p-6 rounded-xl bg-card border border-border space-y-3">
-            <div className="h-10 w-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-              <Layers className="h-5 w-5" />
-            </div>
-            <h3 className="font-semibold text-lg">3. Engineering Context (Phase 4)</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Architecture decisions (ADRs), RFCs, specs, and constraints synthesized before bounded
-              model reasoning.
-            </p>
-          </div>
-        </section>
+        ) : (
+          <Intake
+            form={
+              <form onSubmit={handleConnectGitHub} className="space-y-3">
+                <div className="relative">
+                  <Github className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" />
+                  <input
+                    type="text"
+                    value={githubInput}
+                    onChange={(e) => setGithubInput(e.target.value)}
+                    placeholder="Enter GitHub URL or slug (e.g. facebook/react, ShlokRamteke/archlogist-prg)"
+                    className={cn(inputClass, "py-3 pl-10 text-sm font-mono")}
+                    aria-label="GitHub repository URL or slug"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={connecting || !githubInput.trim()}
+                  className="w-full"
+                >
+                  {connecting ? "Fetching & indexing..." : "Connect & index"}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+                {errorMsg && (
+                  <div className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-3 py-2 text-xs text-iron">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+                {successMsg && (
+                  <div className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-xs text-verd">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{successMsg}</span>
+                  </div>
+                )}
+                <div className="space-y-3 pt-1">
+                  <GitHubAppConnection />
+                  <UsageDashboard />
+                </div>
+              </form>
+            }
+          />
+        )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border/60 py-6 text-center text-xs text-muted-foreground">
-        <p>CodeAtlas &mdash; Architecture, History, Engineering Context, and Bounded Reasoning</p>
+      {/* -------------------------------------------------------------- footer */}
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-4 text-2xs text-ink-faint sm:px-6">
+          <p>
+            CodeAtlas — Architecture, History, Engineering Context, and Bounded
+            Reasoning
+          </p>
+          <p className="font-mono">Your code tells you what. We tell you why.</p>
+        </div>
       </footer>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ intake */
+
+function Intake({ form }: { form: React.ReactNode }) {
+  const records = [
+    {
+      icon: Code2,
+      title: "Current system",
+      body: "Deterministic Tree-sitter AST & symbol analysis for files, functions, dependencies, callers, and test relationships.",
+    },
+    {
+      icon: History,
+      title: "Historical context",
+      body: "Evolutionary commit lineage, PR discussions, blame graphs, and linked issue requirements.",
+    },
+    {
+      icon: Layers,
+      title: "Engineering context",
+      body: "Architecture decisions (ADRs), RFCs, specs, and constraints synthesized before bounded model reasoning.",
+    },
+  ];
+
+  return (
+    <div className="grid gap-8 py-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
+      <div className="max-w-xl space-y-5">
+        <h1 className="text-pretty text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">
+          Evidence-backed repository understanding
+        </h1>
+        <p className="max-w-[58ch] text-sm leading-relaxed text-ink-dim">
+          Understand unfamiliar software before you change it. Deterministic
+          Tree-sitter AST symbol graphs, test relationships, and dependency maps
+          powering deep codebase comprehension.
+        </p>
+        <div className="max-w-lg pt-1">{form}</div>
+      </div>
+
+      <div className="lg:pt-2">
+        <Panel>
+          <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
+            <h2 className="text-xs font-semibold tracking-wide text-ink">
+              What the log records
+            </h2>
+            <Label>three layers</Label>
+          </div>
+          <ul className="divide-y divide-rule-soft">
+            {records.map((r) => {
+              const Icon = r.icon;
+              return (
+                <li key={r.title} className="flex gap-3 px-4 py-4">
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-ink-faint" />
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-baseline gap-2">
+                      <h3 className="text-sm font-medium text-ink">{r.title}</h3>
+                    </div>
+                    <p className="text-xs leading-relaxed text-ink-dim">
+                      {r.body}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex items-center gap-2 border-t border-rule px-4 py-2.5 text-2xs text-ink-faint">
+            <Database className="h-3.5 w-3.5" />
+            <span>
+              No repositories yet — connect one above to parse and understand
+              its architecture.
+            </span>
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }

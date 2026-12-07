@@ -36,14 +36,14 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
         tokens.push(
           <code
             key={key++}
-            className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700/60 font-mono text-[11px] text-indigo-300"
+            className="px-1.5 py-0.5 rounded bg-panel border border-rule/60 font-mono text-[11px] text-ochre"
           >
             {matchedStr.slice(1, -1)}
           </code>
         );
       } else if (matchedStr.startsWith("**") && matchedStr.endsWith("**")) {
         tokens.push(
-          <strong key={key++} className="font-semibold text-white">
+          <strong key={key++} className="font-semibold text-ink">
             {matchedStr.slice(2, -2)}
           </strong>
         );
@@ -56,7 +56,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
               href={linkMatch[2]}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-indigo-400 hover:text-indigo-300 underline underline-offset-2"
+              className="text-ochre hover:text-ochre underline underline-offset-2"
             >
               {linkMatch[1]}
             </a>
@@ -122,20 +122,20 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
           );
 
           blocks.push(
-            <div key={`table-${i}`} className="my-4 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/80 shadow-sm">
-              <table className="w-full text-left text-xs text-slate-300">
-                <thead className="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase text-[10px] tracking-wider">
+            <div key={`table-${i}`} className="my-4 overflow-x-auto rounded-xl border border-rule bg-ground/80 shadow-lift">
+              <table className="w-full text-left text-xs text-ink-dim">
+                <thead className="bg-panel/90 text-ink-dim border-b border-rule uppercase text-[10px] tracking-wider">
                   <tr>
                     {headerCells.map((h, hIdx) => (
-                      <th key={hIdx} className="py-2.5 px-3.5 font-semibold text-slate-300">
+                      <th key={hIdx} className="py-2.5 px-3.5 font-semibold text-ink-dim">
                         {renderInline(h)}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 font-sans">
+                <tbody className="divide-y divide-rule/60 font-sans">
                   {dataRows.map((row, rIdx) => (
-                    <tr key={rIdx} className="hover:bg-slate-900/40 transition">
+                    <tr key={rIdx} className="hover:bg-panel/40 transition">
                       {row.map((cell, cIdx) => (
                         <td key={cIdx} className="py-2 px-3.5 leading-relaxed align-top">
                           {renderInline(cell)}
@@ -159,14 +159,14 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
           i++;
         }
         blocks.push(
-          <div
+          <blockquote
             key={`quote-${i}`}
-            className="my-3 p-3.5 rounded-r-xl border-l-4 border-indigo-500 bg-indigo-500/10 text-xs text-indigo-200 leading-relaxed font-sans"
+            className="my-3 border border-ochre/30 bg-ochre/10 p-3.5 text-xs leading-relaxed text-ochre"
           >
             {quoteLines.map((ql, qIdx) => (
               <p key={qIdx}>{renderInline(ql)}</p>
             ))}
-          </div>
+          </blockquote>
         );
         continue;
       }
@@ -174,7 +174,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       // 4. Headings
       if (line.startsWith("# ")) {
         blocks.push(
-          <h1 key={`h1-${i}`} className="text-xl font-bold text-white tracking-tight mt-6 mb-3 pb-2 border-b border-slate-800 flex items-center gap-2">
+          <h1 key={`h1-${i}`} className="text-xl font-bold text-ink tracking-tight mt-6 mb-3 pb-2 border-b border-rule flex items-center gap-2">
             {renderInline(line.slice(2).trim())}
           </h1>
         );
@@ -183,7 +183,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       }
       if (line.startsWith("## ")) {
         blocks.push(
-          <h2 key={`h2-${i}`} className="text-base font-bold text-indigo-300 tracking-tight mt-5 mb-2.5 pb-1.5 border-b border-slate-800/70 flex items-center gap-2">
+          <h2 key={`h2-${i}`} className="text-base font-bold text-ochre tracking-tight mt-5 mb-2.5 pb-1.5 border-b border-rule/70 flex items-center gap-2">
             {renderInline(line.slice(3).trim())}
           </h2>
         );
@@ -192,7 +192,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       }
       if (line.startsWith("### ")) {
         blocks.push(
-          <h3 key={`h3-${i}`} className="text-sm font-semibold text-white mt-4 mb-2">
+          <h3 key={`h3-${i}`} className="text-sm font-semibold text-ink mt-4 mb-2">
             {renderInline(line.slice(4).trim())}
           </h3>
         );
@@ -201,7 +201,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       }
       if (line.startsWith("#### ")) {
         blocks.push(
-          <h4 key={`h4-${i}`} className="text-xs font-semibold text-slate-300 mt-3 mb-1.5">
+          <h4 key={`h4-${i}`} className="text-xs font-semibold text-ink-dim mt-3 mb-1.5">
             {renderInline(line.slice(5).trim())}
           </h4>
         );
@@ -217,7 +217,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
           i++;
         }
         blocks.push(
-          <ul key={`ul-${i}`} className="my-2.5 space-y-1 pl-4 list-disc marker:text-indigo-400 text-xs text-slate-300 font-sans">
+          <ul key={`ul-${i}`} className="my-2.5 space-y-1 pl-4 list-disc marker:text-ochre text-xs text-ink-dim font-sans">
             {listItems.map((item, itemIdx) => (
               <li key={itemIdx}>{renderInline(item)}</li>
             ))}
@@ -228,7 +228,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
 
       // 6. Horizontal rule
       if (line.trim() === "---" || line.trim() === "***") {
-        blocks.push(<hr key={`hr-${i}`} className="my-5 border-slate-800" />);
+        blocks.push(<hr key={`hr-${i}`} className="my-5 border-rule" />);
         i++;
         continue;
       }
@@ -240,7 +240,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
       }
 
       blocks.push(
-        <p key={`p-${i}`} className="my-1.5 text-xs text-slate-300 leading-relaxed font-sans">
+        <p key={`p-${i}`} className="my-1.5 text-xs text-ink-dim leading-relaxed font-sans">
           {renderInline(line)}
         </p>
       );
@@ -267,28 +267,28 @@ function CodeBlockItem({ lang, code, isMermaid }: { lang: string; code: string; 
   }
 
   return (
-    <div className="my-4 rounded-xl border border-slate-800 bg-slate-950 overflow-hidden shadow-sm">
-      <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900/90 border-b border-slate-800/80">
+    <div className="my-4 rounded-xl border border-rule bg-ground overflow-hidden shadow-lift">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-panel/90 border-b border-rule/80">
         <div className="flex items-center gap-2">
           {isMermaid ? (
-            <Layers className="w-3.5 h-3.5 text-cyan-400" />
+            <Layers className="w-3.5 h-3.5 text-silt" />
           ) : (
-            <FileCode className="w-3.5 h-3.5 text-slate-400" />
+            <FileCode className="w-3.5 h-3.5 text-ink-dim" />
           )}
-          <span className="text-[11px] font-mono font-medium text-slate-300">
+          <span className="text-[11px] font-mono font-medium text-ink-dim">
             {isMermaid ? "Mermaid Architecture Diagram" : lang || "code"}
           </span>
         </div>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+          className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-panel-2 hover:bg-rule text-ink-dim transition"
         >
-          {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+          {copied ? <Check className="w-3 h-3 text-verd" /> : <Copy className="w-3 h-3" />}
           {copied ? "Copied" : isMermaid ? "Copy Diagram" : "Copy"}
         </button>
       </div>
       <pre className={`p-4 font-mono text-xs overflow-x-auto whitespace-pre leading-relaxed ${
-        isMermaid ? "text-cyan-300 bg-slate-950/90" : "text-slate-200 bg-slate-950"
+        isMermaid ? "text-silt bg-ground/90" : "text-ink bg-ground"
       }`}>
         {code}
       </pre>

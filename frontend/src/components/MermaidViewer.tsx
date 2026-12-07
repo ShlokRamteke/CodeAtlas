@@ -109,19 +109,19 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
   };
 
   return (
-    <div className={`flex flex-col bg-slate-950 overflow-hidden ${className ? className : "rounded-xl border border-slate-800 shadow-sm"}`}>
+    <div className={`flex flex-col bg-ground overflow-hidden ${className ? className : "rounded-xl border border-rule shadow-lift"}`}>
       {/* Header Controls */}
-      <div className="flex flex-wrap items-center justify-between px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 gap-2">
+      <div className="flex flex-wrap items-center justify-between px-4 py-2.5 bg-panel/90 border-b border-rule gap-2">
         <div className="flex items-center gap-2">
-          {title && <span className="text-xs font-semibold text-white">{title}</span>}
+          {title && <span className="text-xs font-semibold text-ink">{title}</span>}
           {/* Mode Switcher */}
-          <div className="flex items-center rounded-lg bg-slate-950 p-0.5 border border-slate-800 text-xs">
+          <div className="flex items-center rounded-lg bg-ground p-0.5 border border-rule text-xs">
             <button
               onClick={() => setViewMode("visual")}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition ${
                 viewMode === "visual"
-                  ? "bg-indigo-600 text-white font-medium"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-ochre text-ground font-medium"
+                  : "text-ink-dim hover:text-ink"
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
@@ -131,8 +131,8 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
               onClick={() => setViewMode("code")}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition ${
                 viewMode === "code"
-                  ? "bg-indigo-600 text-white font-medium"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-ochre text-ground font-medium"
+                  : "text-ink-dim hover:text-ink"
               }`}
             >
               <Code2 className="w-3.5 h-3.5" />
@@ -145,7 +145,7 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
           {svgHtml && viewMode === "visual" && (
             <button
               onClick={handleDownloadSvg}
-              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
+              className="flex items-center gap-1 px-2.5 py-1 rounded text-xs bg-panel-2 hover:bg-rule border border-rule text-ink transition"
               title="Download diagram as SVG"
             >
               <Download className="w-3.5 h-3.5" />
@@ -154,35 +154,35 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
           )}
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 px-2.5 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition"
+            className="flex items-center gap-1 px-2.5 py-1 rounded text-xs bg-panel-2 hover:bg-rule border border-rule text-ink transition"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? <Check className="w-3.5 h-3.5 text-verd" /> : <Copy className="w-3.5 h-3.5" />}
             {copied ? "Copied" : "Copy Code"}
           </button>
         </div>
       </div>
 
       {/* Content View */}
-      <div className="p-4 overflow-auto max-h-[600px] flex items-center justify-center bg-slate-950">
+      <div className="p-4 overflow-auto max-h-[600px] flex items-center justify-center bg-ground">
         {viewMode === "code" ? (
-          <pre className="w-full font-mono text-xs text-cyan-300 whitespace-pre leading-relaxed overflow-x-auto">
+          <pre className="w-full font-mono text-xs text-silt whitespace-pre leading-relaxed overflow-x-auto">
             {chart}
           </pre>
         ) : loading ? (
-          <div className="py-16 flex flex-col items-center justify-center space-y-2 text-slate-400 text-xs">
-            <RefreshCw className="w-6 h-6 animate-spin text-indigo-400" />
+          <div className="py-16 flex flex-col items-center justify-center space-y-2 text-ink-dim text-xs">
+            <RefreshCw className="w-6 h-6 animate-spin text-ochre" />
             <span>Rendering diagram...</span>
           </div>
         ) : error ? (
-          <div className="w-full p-4 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs space-y-2">
-            <div className="flex items-center gap-2 text-rose-400 font-semibold">
+          <div className="w-full p-4 rounded-lg bg-iron/10 border border-iron/20 text-xs space-y-2">
+            <div className="flex items-center gap-2 text-iron font-semibold">
               <AlertCircle className="w-4 h-4" />
               Diagram Rendering Notice
             </div>
-            <p className="text-slate-300 font-mono text-[11px] whitespace-pre-wrap">{error}</p>
-            <div className="pt-2 border-t border-rose-500/20">
-              <span className="text-slate-400">Mermaid Syntax Source:</span>
-              <pre className="mt-1 p-2 rounded bg-slate-900 text-slate-300 text-[11px] overflow-x-auto">
+            <p className="text-ink-dim font-mono text-[11px] whitespace-pre-wrap">{error}</p>
+            <div className="pt-2 border-t border-iron/20">
+              <span className="text-ink-dim">Mermaid Syntax Source:</span>
+              <pre className="mt-1 p-2 rounded bg-panel text-ink-dim text-[11px] overflow-x-auto">
                 {chart}
               </pre>
             </div>

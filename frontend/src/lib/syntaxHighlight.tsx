@@ -25,15 +25,15 @@ export function highlightCode(line: string): React.ReactNode[] {
     }
 
     const token = match[0];
-    let className = "text-slate-200";
+    let className = "text-ink";
     if (/^(\/\/|\/\*|#)/.test(token)) {
-      className = "text-slate-500 italic";
+      className = "text-ink-faint italic";
     } else if (/^["'`]/.test(token)) {
-      className = "text-emerald-300";
+      className = "text-verd";
     } else if (/^\d/.test(token)) {
-      className = "text-amber-300";
+      className = "text-warn";
     } else if (KEYWORDS.has(token.toLowerCase())) {
-      className = "text-indigo-300";
+      className = "text-ochre";
     }
 
     nodes.push(
