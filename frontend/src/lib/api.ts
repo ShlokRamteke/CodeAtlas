@@ -59,9 +59,13 @@ import type {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  return fetch(input, { credentials: "include", ...init });
+}
+
 export async function fetchHealth(): Promise<HealthResponse> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/health`, { cache: "no-store" });
+    const res = await apiFetch(`${API_BASE}/api/v1/health`, { cache: "no-store" });
     if (!res.ok) {
       return {
         status: "error",
@@ -100,7 +104,7 @@ function mapRepository(data: any): Repository {
 
 export async function fetchRepositories(): Promise<Repository[]> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/`, { cache: "no-store" });
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/`, { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data) ? data.map(mapRepository) : [];
@@ -113,7 +117,7 @@ export async function connectGitHubRepository(
   urlOrSlug: string
 ): Promise<{ repository: Repository; architecture: ArchitectureOverview } | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/connect-github`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/connect-github`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -167,7 +171,7 @@ export async function reindexRepository(
   repositoryId: string
 ): Promise<{ repository: Repository; architecture: ArchitectureOverview } | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/reindex`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/reindex`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
@@ -222,7 +226,7 @@ export async function ingestRepositoryFiles(
   files: Record<string, string>
 ): Promise<ArchitectureOverview | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/ingest`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/ingest`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ files }),
@@ -262,7 +266,7 @@ export async function fetchProjectContext(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/context`);
     if (component) url.searchParams.set("component", component);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     return {
@@ -371,7 +375,7 @@ export async function fetchRepositoryContextBrief(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/context-brief`);
     if (component) url.searchParams.set("component", component);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     return {
@@ -407,7 +411,7 @@ export async function fetchRepositoryArchitecture(
 ): Promise<ArchitectureOverview | null> {
 
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/architecture`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/architecture`, {
       cache: "no-store",
     });
     if (!res.ok) return null;
@@ -450,7 +454,7 @@ export async function fetchComponentDetail(
 ): Promise<ComponentDetailResponse | null> {
   try {
     const encodedPath = encodeURIComponent(componentPath).replace(/%2F/g, "/");
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/components/${encodedPath}/overview`,
       {
         cache: "no-store",
@@ -494,7 +498,7 @@ export async function fetchRepositoryOverview(
   repositoryId: string
 ): Promise<RepositoryOverviewResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/overview`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/overview`, {
       cache: "no-store",
     });
     if (!res.ok) return null;
@@ -513,7 +517,7 @@ export async function fetchRepositoryFiles(
     const params = new URLSearchParams();
     if (search) params.append("search", search);
     if (language) params.append("language", language);
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/files?${params.toString()}`,
       { cache: "no-store" }
     );
@@ -543,7 +547,7 @@ export async function fetchRepositorySymbols(
     if (name) params.append("name", name);
     if (kind) params.append("kind", kind);
     if (role) params.append("role", role);
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/symbols?${params.toString()}`,
       { cache: "no-store" }
     );
@@ -576,7 +580,7 @@ export async function fetchRepositoryDependencies(
   try {
     const params = new URLSearchParams();
     if (sourcePath) params.append("source_path", sourcePath);
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/dependencies?${params.toString()}`,
       { cache: "no-store" }
     );
@@ -647,7 +651,7 @@ export async function createInvestigation(
   data: InvestigationRequest
 ): Promise<InvestigationResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/investigations/`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/investigations/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -674,7 +678,7 @@ export async function runInvestigation(
   diff?: string
 ): Promise<InvestigationResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/investigations/${investigationId}/run`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/investigations/${investigationId}/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -695,7 +699,7 @@ export async function fetchRepositoryInvestigations(
   repositoryId: string
 ): Promise<InvestigationResponse[]> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/investigations/repository/${repositoryId}`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/investigations/repository/${repositoryId}`, {
       cache: "no-store",
     });
     if (!res.ok) return [];
@@ -716,7 +720,7 @@ export async function previewInvestigationIntent(
     url.searchParams.set("query", query);
     if (targetPath) url.searchParams.set("target_path", targetPath);
     if (targetSymbol) url.searchParams.set("target_symbol", targetSymbol);
-    const res = await fetch(url.toString(), {
+    const res = await apiFetch(url.toString(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
@@ -731,7 +735,7 @@ export async function previewInvestigationImpact(
   payload: PreFlightImpactRequest
 ): Promise<PreFlightImpactResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/investigations/preview-impact`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/investigations/preview-impact`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -781,7 +785,7 @@ export async function fetchInvestigationProjection(
     if (tokenBudget !== undefined && tokenBudget !== null) {
       url.searchParams.set("token_budget", tokenBudget.toString());
     }
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const raw = await res.json();
     return {
@@ -812,7 +816,7 @@ export async function fetchInvestigationReference(
 ): Promise<ReferenceDetailResponse | null> {
   try {
     const url = `${API_BASE}/api/v1/investigations/${investigationId}/references/${encodeURIComponent(refId)}`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) return null;
     const raw = await res.json();
     return {
@@ -832,7 +836,7 @@ export async function fetchInvestigationConcurrentOverlap(
 ): Promise<ConcurrentOverlapReport | null> {
   try {
     const url = `${API_BASE}/api/v1/investigations/${investigationId}/concurrent-overlap`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) return null;
     const raw = await res.json();
     return {
@@ -869,7 +873,7 @@ export async function fetchInvestigationDecomposition(
 ): Promise<ChangeDecompositionReport | null> {
   try {
     const url = `${API_BASE}/api/v1/investigations/${investigationId}/decomposition`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) return null;
     const raw = await res.json();
     return {
@@ -902,7 +906,7 @@ export async function fetchInvestigationOwnership(
 ): Promise<CodeOwnershipReport | null> {
   try {
     const url = `${API_BASE}/api/v1/investigations/${investigationId}/ownership`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) return null;
     const raw = await res.json();
     return {
@@ -947,7 +951,7 @@ export async function fetchRepositoryCommits(
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/commits`);
     if (filePath) url.searchParams.set("file_path", filePath);
     if (author) url.searchParams.set("author", author);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((c: any) => ({
@@ -1009,7 +1013,7 @@ export async function fetchRepositoryPullRequests(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/pull-requests`);
     if (state) url.searchParams.set("state", state);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((p: any) => ({
@@ -1051,7 +1055,7 @@ export async function fetchRepositoryIssues(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/issues`);
     if (state) url.searchParams.set("state", state);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((i: any) => ({
@@ -1090,7 +1094,7 @@ export async function fetchHistoricalTrace(
   filePath: string
 ): Promise<HistoricalTraceResponse | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/trace/${encodeURIComponent(filePath)}`,
       { cache: "no-store" }
     );
@@ -1125,7 +1129,7 @@ export async function fetchFileHistory(
   filePath: string
 ): Promise<FileHistoryResponse | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/files/${encodeURIComponent(filePath)}/history`,
       { cache: "no-store" }
     );
@@ -1141,7 +1145,7 @@ export async function fetchComponentHistory(
   componentPath: string
 ): Promise<ComponentHistoryResponse | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/components/${encodeURIComponent(componentPath)}/history`,
       { cache: "no-store" }
     );
@@ -1208,7 +1212,7 @@ export async function fetchComponentTimeline(
   componentPath: string
 ): Promise<ComponentTimelineResponse | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/components/${encodeURIComponent(componentPath)}/timeline`,
       { cache: "no-store" }
     );
@@ -1241,7 +1245,7 @@ export async function fetchRepositoryTimeline(
     if (componentPath && componentPath !== "all") {
       url.searchParams.set("component_path", componentPath);
     }
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     return {
@@ -1267,7 +1271,7 @@ export async function ingestRepositoryCommits(
   commits: any[]
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/commits/ingest`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/commits/ingest`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ commits }),
@@ -1283,7 +1287,7 @@ export async function ingestRepositoryPullRequests(
   pullRequests: any[]
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/pull-requests/ingest`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/pull-requests/ingest`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pull_requests: pullRequests }),
@@ -1299,7 +1303,7 @@ export async function ingestRepositoryIssues(
   issues: any[]
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/issues/ingest`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/issues/ingest`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ issues }),
@@ -1325,7 +1329,7 @@ export async function searchHistory(
     if (params.until) url.searchParams.set("until", params.until);
     if (params.limit) url.searchParams.set("limit", params.limit.toString());
 
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
 
@@ -1444,7 +1448,7 @@ export async function retrieveHistoricalEvidence(
   payload: HistoricalRetrievalRequest
 ): Promise<HistoricalRetrievalResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/history/retrieve`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/history/retrieve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1497,7 +1501,7 @@ export async function getSymbolHistory(
     );
     if (filePath) url.searchParams.set("file_path", filePath);
 
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     return {
@@ -1521,7 +1525,7 @@ export async function fetchEngineeringOverview(
   repositoryId: string
 ): Promise<EngineeringContextOverviewResponse | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/engineering/overview`,
       { cache: "no-store" }
     );
@@ -1573,7 +1577,7 @@ export async function fetchEngineeringDocs(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/engineering/docs`);
     if (docType) url.searchParams.set("doc_type", docType);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((d: any) => ({
@@ -1601,7 +1605,7 @@ export async function fetchEngineeringDocDetail(
   docId: string
 ): Promise<EngineeringDocumentDetailItem | null> {
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `${API_BASE}/api/v1/repositories/${repositoryId}/engineering/docs/${docId}`,
       { cache: "no-store" }
     );
@@ -1650,7 +1654,7 @@ export async function fetchADRs(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/engineering/adrs`);
     if (status) url.searchParams.set("adr_status", status);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((a: any) => ({
@@ -1680,7 +1684,7 @@ export async function fetchDesignConstraints(
     if (category) url.searchParams.set("category", category);
     if (level) url.searchParams.set("level", level);
     if (sourcePath) url.searchParams.set("source_path", sourcePath);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return data.map((c: any) => ({
@@ -1710,7 +1714,7 @@ export async function searchEngineeringContext(
   try {
     const url = new URL(`${API_BASE}/api/v1/repositories/${repositoryId}/engineering/search`);
     url.searchParams.set("q", query);
-    const res = await fetch(url.toString(), { cache: "no-store" });
+    const res = await apiFetch(url.toString(), { cache: "no-store" });
     if (!res.ok) return null;
     const data = await res.json();
     return {
@@ -1730,7 +1734,7 @@ export async function ingestEngineeringDocs(
   files: Record<string, string>
 ): Promise<{ success: boolean; message: string; docCount: number; constraintCount: number }> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/repositories/${repositoryId}/engineering/ingest`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/engineering/ingest`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ files }),
@@ -1760,7 +1764,7 @@ export async function fetchRepositoryC4Architecture(
     const url = `${API_BASE}/api/v1/repositories/${repositoryId}/architecture/c4${
       params.toString() ? `?${params.toString()}` : ""
     }`;
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await apiFetch(url, { cache: "no-store" });
     if (!res.ok) return null;
     return await res.json();
   } catch (error) {
@@ -1796,7 +1800,7 @@ function mapGitHubInstallation(raw: any): GitHubInstallation {
 
 export async function fetchGitHubSession(): Promise<GitHubSessionResponse | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/github/session`, {
+    const res = await apiFetch(`${API_BASE}/api/v1/github/session`, {
       cache: "no-store",
       credentials: "include",
     });
@@ -1832,7 +1836,7 @@ export function githubInstallStartUrl(nextPath = "/"): string {
 }
 
 export async function logoutGitHub(): Promise<void> {
-  await fetch(`${API_BASE}/api/v1/github/logout`, {
+  await apiFetch(`${API_BASE}/api/v1/github/logout`, {
     method: "POST",
     credentials: "include",
   });

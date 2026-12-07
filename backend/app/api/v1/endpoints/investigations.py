@@ -8,6 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.auth import (
+    Principal,
+    authorize_tenant_path,
+    get_authorized_repository,
+    get_current_principal,
+    require_write_principal,
+)
 from app.core.db import get_db
 from app.investigation import (
     ChangeDecomposer,
@@ -19,7 +26,6 @@ from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.distillation import GLOBAL_OMISSION_REGISTRY, TokenBudgetDistiller
 from app.models.dependency import CodeDependency
 from app.models.investigation import Investigation
-from app.models.repository import Repository
 from app.schemas.investigation import (
     ChangeDecompositionReportSchema,
     CodeOwnershipReportSchema,
@@ -35,7 +41,7 @@ from app.schemas.investigation import (
     ReferenceDetailResponse,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
 
 @router.get("/repository/{repository_id}", response_model=list[InvestigationRead])
@@ -63,13 +69,9 @@ async def list_repository_investigations(
 async def create_investigation(
     inv_in: InvestigationCreate,
     db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(require_write_principal),
 ) -> Investigation:
-    repo = await db.get(Repository, inv_in.repository_id)
-    if not repo:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Repository not found",
-        )
+    await get_authorized_repository(db, inv_in.repository_id, principal)
 
     investigation = Investigation(
         repository_id=inv_in.repository_id,
@@ -128,14 +130,10 @@ async def preview_intent(
 async def preview_impact(
     payload: PreFlightImpactRequest,
     db: AsyncSession = Depends(get_db),
+    principal: Principal = Depends(get_current_principal),
 ) -> PreFlightImpactResponse:
     """Pre-flight impact preview computing blast radius, guarding tests, risk tier, and PR overlaps deterministically."""
-    repo = await db.get(Repository, payload.repository_id)
-    if not repo:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Repository not found",
-        )
+    await get_authorized_repository(db, payload.repository_id, principal)
 
     engine = InvestigationEngine()
     result = await engine.preview_impact(
@@ -155,6 +153,7 @@ async def run_investigation(
     investigation_id: uuid.UUID,
     run_req: Optional[InvestigationRunRequest] = None,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> Investigation:
     query = (
         select(Investigation)

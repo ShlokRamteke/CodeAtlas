@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import enum
+import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import DateTime, Enum, Integer, String
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
     from app.models.issue import Issue
     from app.models.pull_request import PullRequest
     from app.models.source_file import SourceFile
+    from app.models.tenancy import Tenant
 
 
 class RepositoryStatus(str, enum.Enum):
@@ -29,6 +31,12 @@ class RepositoryStatus(str, enum.Enum):
 class Repository(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "repositories"
 
+    tenant_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
     owner: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(510), unique=True, index=True, nullable=False)
@@ -65,3 +73,4 @@ class Repository(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     engineering_docs: Mapped[List["EngineeringDocument"]] = relationship(
         "EngineeringDocument", back_populates="repository", cascade="all, delete-orphan"
     )
+    tenant: Mapped[Optional["Tenant"]] = relationship("Tenant", back_populates="repositories")

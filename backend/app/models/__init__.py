@@ -29,6 +29,14 @@ from app.models.pull_request import PullRequest, PullRequestState
 from app.models.repository import Repository
 from app.models.source_file import SourceFile
 from app.models.symbol import ArchitecturalRole, Symbol, SymbolKind
+from app.models.tenancy import (
+    Membership,
+    Organization,
+    Tenant,
+    TenantKind,
+    TenantRole,
+    User,
+)
 
 __all__ = [
     "Base",
@@ -62,4 +70,10 @@ __all__ = [
     "DesignConstraint",
     "ConstraintCategory",
     "ConstraintLevel",
+    "Tenant",
+    "TenantKind",
+    "TenantRole",
+    "User",
+    "Organization",
+    "Membership",
 ]

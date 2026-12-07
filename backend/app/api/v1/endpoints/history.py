@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import Principal, authorize_tenant_path, require_write_principal
 from app.core.db import get_db
 from app.history.git_indexer import GitHistoryIndexer
 from app.history.historical_linker import HistoricalLinker
@@ -43,7 +44,7 @@ from app.schemas.history import (
     SymbolHistoryResponse,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
 
 async def _format_pr_read(pr: PullRequest, db: AsyncSession) -> PullRequestRead:
@@ -418,6 +419,7 @@ async def ingest_repository_commits(
     repository_id: uuid.UUID,
     payload: IngestCommitsRequest,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> IngestCommitsResponse:
     """Ingest structured commit history payload for a repository."""
     repo = await db.get(Repository, repository_id)
@@ -596,6 +598,7 @@ async def ingest_repository_pull_requests(
     repository_id: uuid.UUID,
     payload: IngestPullRequestsRequest,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> IngestPullRequestsResponse:
     """Ingest structured pull request payload for a repository."""
     repo = await db.get(Repository, repository_id)
@@ -772,6 +775,7 @@ async def ingest_repository_issues(
     repository_id: uuid.UUID,
     payload: IngestIssuesRequest,
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> IngestIssuesResponse:
     """Ingest structured issues payload for a repository."""
     repo = await db.get(Repository, repository_id)
@@ -799,6 +803,7 @@ async def hydrate_missing_references(
         30, ge=1, le=100, description="Max individual reference lookups to perform"
     ),
     db: AsyncSession = Depends(get_db),
+    _principal: Principal = Depends(require_write_principal),
 ) -> HydrateReferencesResponse:
     """
     On-demand targeted reference hydration.
