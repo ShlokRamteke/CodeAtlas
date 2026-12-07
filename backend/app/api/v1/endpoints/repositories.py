@@ -5,19 +5,21 @@ import uuid
 from dataclasses import asdict
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.architecture.c4_exporter import C4ArchitectureExporter
 from app.context_builder.builder import CurrentSystemContextBuilder
+from app.core.audit import record_audit
 from app.core.auth import (
     Principal,
     authorize_tenant_path,
     get_current_principal,
     require_write_principal,
 )
+from app.core.cache import cached_repository_response, invalidate_repository_cache
 from app.core.db import get_db
 from app.ingestion.engine import IngestionEngine
 from app.ingestion.github_fetcher import GitHubRepoFetcher
@@ -352,8 +354,10 @@ async def get_repository(
 
 
 @router.get("/{repository_id}/overview", response_model=RepositoryOverviewResponse)
+@cached_repository_response("overview")
 async def get_repository_overview(
     repository_id: uuid.UUID,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> RepositoryOverviewResponse:
     """
@@ -382,6 +386,17 @@ async def ingest_repository_files(
         arch = await engine.ingest_files(repository_id, payload.files)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+
+    await invalidate_repository_cache(repository_id)
+    await record_audit(
+        db,
+        action="repository.ingest",
+        resource_type="repository",
+        resource_id=str(repository_id),
+        tenant_id=_principal.tenant_id,
+        user_id=_principal.user_id,
+        metadata={"file_count": len(payload.files), "secret_scan": True},
+    )
 
     return ArchitectureOverviewResponse(
         repository_id=repository_id,
@@ -514,8 +529,10 @@ async def list_repository_dependencies(
 
 
 @router.get("/{repository_id}/architecture", response_model=ArchitectureOverviewResponse)
+@cached_repository_response("architecture")
 async def get_repository_architecture(
     repository_id: uuid.UUID,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> ArchitectureOverviewResponse:
     # 1. Fetch files and symbols
@@ -610,9 +627,11 @@ async def get_repository_architecture(
     "/{repository_id}/components/{component_path:path}/overview",
     response_model=ComponentDetailResponse,
 )
+@cached_repository_response("component-overview")
 async def get_component_detail(
     repository_id: uuid.UUID,
     component_path: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> ComponentDetailResponse:
     """Retrieve structured details for an architectural component."""
@@ -1179,8 +1198,10 @@ async def get_repository_context(
     "/{repository_id}/architecture/c4",
     response_model=C4ArchitectureExportResponse,
 )
+@cached_repository_response("c4")
 async def get_repository_c4_architecture(
     repository_id: uuid.UUID,
+    request: Request,
     component: Optional[str] = Query(None, description="Optional component or file path filter"),
     db: AsyncSession = Depends(get_db),
 ) -> C4ArchitectureExportResponse:

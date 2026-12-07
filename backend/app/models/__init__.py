@@ -1,3 +1,4 @@
+from app.models.audit import AuditLog
 from app.models.base import Base
 from app.models.commit import Commit
 from app.models.commit_file_change import ChangeType, CommitFileChange
@@ -42,6 +43,7 @@ from app.models.usage import UsageRecord
 
 __all__ = [
     "Base",
+    "AuditLog",
     "Repository",
     "SourceFile",
     "Symbol",

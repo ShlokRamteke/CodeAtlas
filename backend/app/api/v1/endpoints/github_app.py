@@ -10,6 +10,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import record_audit
 from app.core.auth import get_current_principal
 from app.core.config import settings
 from app.core.db import get_db
@@ -285,6 +286,15 @@ async def github_oauth_callback(
     try:
         account_user, tenant, _membership = await provision_personal_workspace(db, user)
         await db.commit()
+        await record_audit(
+            db,
+            action="tenant.provisioned",
+            resource_type="tenant",
+            resource_id=str(tenant.id),
+            tenant_id=tenant.id,
+            user_id=account_user.id,
+            metadata={"login": account_user.login},
+        )
     except Exception as exc:  # noqa: BLE001 - surface provisioning failures as OAuth errors
         await db.rollback()
         logger.warning("Unable to provision GitHub workspace: %s", exc)
@@ -419,6 +429,20 @@ async def github_install_callback(
         links = []
 
     await db.commit()
+
+    await record_audit(
+        db,
+        action="github.installation.connected",
+        resource_type="github_installation",
+        resource_id=str(installation.installation_id),
+        tenant_id=tenant_id,
+        user_id=principal.user_id,
+        metadata={
+            "account_login": installation.account_login,
+            "repository_selection": installation.repository_selection,
+            "read_only": installation.read_only,
+        },
+    )
 
     for link in links:
         if link.repository_id:

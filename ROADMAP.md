@@ -15,7 +15,7 @@ GitHub
 → Project Knowledge
 → canonical ProjectContext + Project Graph (PostgreSQL)
 → scoped retrieval
-→ bounded investigation (LangGraph)
+→ bounded investigation engine
 → evidence verification
 → Pre-Change Investigation Brief
 → SaaS UI / MCP
@@ -89,13 +89,17 @@ Relevant code can be traced into its history and supporting engineering evidence
 
 ---
 
-## Phase 4 — Change Investigation Engine
+## Phase 4 — Change Investigation Engine (Completed: PH4-01–PH4-10)
 
 ### Goal
 Turn current-system, historical, and engineering context into the core **Pre-Change Investigation** workflow.
 
+> **Open item:** the focused "Why Does This Exist?" and "Feature Archaeology"
+> workflows are not implemented yet and are planned alongside the Phase 7 MCP
+> tools, so Phase 4's Definition of Done is not fully met.
+
 ### Structured Tasks
-- **PH4-01 — Bounded Investigation Engine & Planner** *(Completed)*: Change intent parsing, bounded LangGraph state graph (1–3 model calls), OpenRouter gateway, Anthropic-standard hierarchical XML prompting.
+- **PH4-01 — Bounded Investigation Engine & Planner** *(Completed)*: Change intent parsing, bounded investigation state machine (1–3 model calls), OpenRouter gateway, Anthropic-standard hierarchical XML prompting.
 - **PH4-02 — Blast Radius & Co-Change Hidden Coupling** *(Completed)*: Static upstream/downstream call graph reachability, recency-decayed co-change mining, and unexplained hidden coupling detection.
 - **PH4-03 — Quantitative Change Risk & Defect Pressure** *(Completed)*: Unified diff parsing, Kamei empirical metrics ($LA, LD, NF, ND, NS$), Shannon churn entropy $H(P)$, and 20,000-commit deep walk defect pressure mining ($\tau = 365\text{d}$).
 - **PH4-04 — Guarding Test & Verification Gap Analyzer** *(Completed)*: Test call path reachability, reach-ranking test ordering, untested change alerts, and stale test detection.
@@ -116,22 +120,22 @@ A developer can provide a proposed change and receive a grounded, evidence-backe
 ## Phase 5 — Semantic Indexing & Decision Models (Completed)
 
 ### Goal
-Enrich the deterministic repository index with fast, typed, non-autoregressive "System One" decision models (Laya / ModernBERT / `/v1/systemone` protocol) running locally on CPU at sub-40ms latency and zero per-token cloud costs.
+Enrich the deterministic repository index with fast, typed, non-autoregressive "System One" decision models — **Cloudflare Workers AI Clef** by default, with drop-in local **Kev** serving via the shared `/v1/systemone` contract — without generative token costs.
 
 ### Structured Tasks
-- **PH5-01 — System One Client & Protocol Adapter** *(Completed)*: `/v1/systemone` async client, choice/score/noul support, calibrated probability parser, deterministic fallback.
-- **PH5-02 — Architectural Symbol Role Classification** *(Completed)*: Symbol role tagging (controller, service, repository, entity, middleware, utility) persisting to `ContextEntity`.
+- **PH5-01 — System One Client & Protocol Adapter** *(Completed)*: `/v1/systemone` async client and Cloudflare Workers AI Clef adapter, choice/score/noul support, calibrated probability parser, deterministic fallback.
+- **PH5-02 — Architectural Symbol Role Classification** *(Completed)*: Symbol role tagging (controller, service, repository, entity, middleware, utility) persisting to the `Symbol` model (`architectural_role` column).
 - **PH5-03 — Semantic Constraint & Invariant Mining** *(Completed)*: Extracting natural-language architectural rules from docs into `DesignConstraint` records with domain tagging.
 - **PH5-04 — Git History Defect Intent Categorizer** *(Completed)*: Tagging bug-fixing commits across git history to refine Kamei defect pressure calculations.
 - **PH5-05 — C4 Container & Subsystem Boundary Classifier** *(Completed)*: Automatic classification of monorepo packages/services into C4 container roles.
-- **PH5-06 — Local Container Serving & Benchmark** *(Completed)*: Container definitions for `laya-serve` (`compose.yaml` and `podman-compose.yml`), sub-40ms CPU latency benchmarks, batch throughput scaling, and E2E indexing quality regression suite.
+- **PH5-06 — Hosted & Local Serving, Benchmark** *(Completed)*: Cloudflare Clef hosted default plus optional local Kev serving, batch chunking, and latency/quality regression benchmarks.
 
 ### Done when
-Repositories can be indexed with rich architectural roles, semantic invariants, and container boundaries in sub-second local CPU passes with graceful fallback.
+Repositories can be indexed with rich architectural roles, semantic invariants, and container boundaries in low-latency passes (hosted Clef or local Kev) with deterministic fallback.
 
 ---
 
-## Phase 6 — SaaS Experience & Core
+## Phase 6 — SaaS Experience & Core (Completed)
 
 ### Goal
 Turn the change-investigation engine into a clear developer-facing web experience and secure multi-tenant SaaS product.
@@ -153,7 +157,7 @@ Turn the change-investigation engine into a clear developer-facing web experienc
 - **PH6-09 — Multi-Tenant Data Isolation & Authorization** *(Completed)*: `Tenant`, `User`, `Organization`, and `Membership` models with owner/admin/member/viewer roles; signed-session principal and tenant-scoped repository/investigation authorization; router-level path guards returning `404` for cross-tenant access; membership role enforcement for mutating operations; tenant-aware GitHub OAuth provisioning and App installation binding; legacy-data claiming for verified owners; and cross-tenant isolation tests.
 - **PH6-10 — Asynchronous Indexing Workers** *(Completed)*: Redis-backed ARQ queue with a dedicated worker container, durable `indexing_jobs` records, staged progress (`queued`/`cloning`/`ast_parsing`/`history_indexing`/`complete`/`failed`), retry limits, reindex and GitHub App sync offloaded from API requests, and a tenant-scoped polling status endpoint consumed by the frontend.
 - **PH6-11 — Rate Limiting, Token Tracking & Cost Controls** *(Completed)*: Redis fixed-window rate limiting with standard rate-limit headers and fail-open behavior; per-tenant monthly token/cost budgets; durable `usage_records` for investigation tokens, model calls, latency, and estimated cost; budget enforcement before investigation runs; tenant-scoped usage summary API; and an LLM usage dashboard with budget progress bars and per-model breakdown.
-- **PH6-12 — Caching Layer & Security Audit Logging**: Redis/in-memory query caching and structured security audit logging.
+- **PH6-12 — Caching Layer & Security Audit Logging** *(Completed)*: Redis response caching for repository overviews, architecture, component details, timelines, and C4 exports with tenant/repository-version keys and write invalidation; append-only `audit_logs` with secret/source scrubbing for repository access, investigation runs, ingestion, OAuth provisioning, and installation events; owner/admin audit-log API; and compliance tests for redaction and tenant isolation.
 
 ### Done when
 A developer can select a target, describe a proposed change, run an investigation, and inspect the resulting evidence-backed brief through a secure, multi-tenant web application.
@@ -212,4 +216,4 @@ The benchmark is repeatable, investigation quality is measurable, model usage is
 
 ## Current Status
 
-See [`STATUS.md`](file:///Users/shlok/Projects/Archelogiest/STATUS.md).
+See [`STATUS.md`](STATUS.md).

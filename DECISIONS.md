@@ -76,8 +76,15 @@ Code modification and automatic PR creation are deferred.
 
 **Decision**
 
-Use a controlled LangGraph workflow with explicit tools rather than a large
-autonomous multi-agent swarm.
+Use a controlled, bounded investigation pipeline with explicit stages and tools
+rather than a large autonomous multi-agent swarm.
+
+**Implementation note**
+
+The engine is implemented as an internal state machine in
+`backend/app/investigation/` with direct LLM calls over OpenRouter/OpenAI-compatible
+HTTP providers; the LangGraph dependency referenced in the original decision was
+not adopted.
 
 **Reason**
 
@@ -546,3 +553,28 @@ Rate limiting protects the API and shared Redis from abuse, while tenant budgets
 **Trade-off**
 
 Cost estimates use a single configurable rate pair and may drift from the provider's actual invoice for models with different pricing. Usage is recorded per completed investigation rather than per individual model call; this is sufficient for budget enforcement and dashboards, while per-call tracing remains an observability concern.
+
+---
+
+## ADR-024 — Tenant-Scoped Redis Response Cache and Append-Only Security Audit Log
+
+**Status:** Accepted
+
+**Date:** 2026-12-07
+
+**Decision**
+
+1. Cache high-frequency repository JSON responses (overview, architecture, component details, timeline, C4) in Redis with a short TTL.
+2. Scope every cache key by tenant, repository, endpoint identity, request path/query, and a per-repository version counter. Writes and worker completion increment the version, so cache entries for stale repository state are never served and one tenant can never read another tenant's cached response.
+3. Fail open when Redis is unavailable; the endpoint recomputes and returns fresh data.
+4. Persist security audit events in an append-only `audit_logs` table with tenant/user, action, resource, status, IP/user-agent, and bounded metadata.
+5. Recursively scrub audit metadata before persistence: secret-like keys, authorization/cookie values, prompts, snippets, and raw source are replaced or omitted.
+6. Record repository/investigation access (success and denied), investigation runs, ingestion, OAuth workspace provisioning, and GitHub installation events. Expose recent tenant logs to owner/admin roles only.
+
+**Reason**
+
+Read-heavy architecture/timeline endpoints are repeatedly requested during investigation and are expensive to recompute. Tenant-scoped versioned keys make caching safe without cross-tenant leakage or fragile key scanning. A durable audit trail is required for security review, but it must never become a secondary store of secrets or source code.
+
+**Trade-off**
+
+Audit writes add one insert/commit on repository-scoped requests. Cache invalidation is version-based rather than key deletion, so old entries remain until TTL expiry. Audit log retention/rotation and export are operational concerns for a later phase.

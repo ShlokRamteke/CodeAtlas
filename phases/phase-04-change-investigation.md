@@ -1,4 +1,4 @@
-# Phase 4 — Change Investigation Engine
+# Phase 4 — Change Investigation Engine (Core Complete)
 
 ## Goal
 
@@ -44,7 +44,7 @@ Pre-Change Investigation Brief
 
 ### 1. Investigation Engine
 - [x] **PH4-01: Bounded Investigation Engine & Planner** *(Completed)*
-  - Build bounded LangGraph workflow with strict 1–3 model call limits.
+  - Build a bounded investigation state machine with strict 1–3 model call limits.
   - Parse change intent (natural language query, diff, or file list) into normalized targets.
 - [x] **PH4-02: Blast Radius & Co-Change Hidden Coupling** *(Completed)*
   - Compute static upstream and downstream call graph reachability.
@@ -93,6 +93,10 @@ Pre-Change Investigation Brief
 
 
 ### 2. Specialized Workflows
+
+> **Not implemented yet.** These two focused workflows remain open and are planned
+> to ship alongside the Phase 7 MCP tools (`why_does_this_exist`, `trace_feature`).
+
 - [ ] **Pre-Change Investigation Brief** — Core product workflow: investigate a proposed change and generate a comprehensive brief.
 - [ ] **Why Does This Exist?** — Focused investigation: explain why a workaround, pattern, or dependency was introduced.
 - [ ] **Feature Archaeology** — Focused investigation: trace how a capability evolved over time.
@@ -119,6 +123,10 @@ The engine produces a structured brief containing:
 - Evidence citations and line-level source locations
 
 ## Acceptance Criteria & Definition of Done
+
+> PH4-01–PH4-10 are complete, but this Definition of Done is **not yet fully met**:
+> the focused "Why Does This Exist?" and "Feature Archaeology" workflows above are
+> still open, and Phase 7 is sequenced to deliver them as MCP tools.
 
 - [ ] A developer can provide a proposed change and receive a grounded investigation brief covering affected scope, relationships, historical context, constraints, important signals, unknowns, and source evidence.
 - [ ] Quantitative change risk score (Kamei metrics + Shannon entropy + defect pressure) is computed deterministically without LLM calls.

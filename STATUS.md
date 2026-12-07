@@ -2,15 +2,15 @@
 
 ## Current Phase
 
-Phase 6 &mdash; SaaS Experience & Core (In Progress)
+Phase 6 &mdash; SaaS Experience & Core (Complete)
 
 ## Current Task
 
-PH6-11 Complete &mdash; Rate Limiting, Token Tracking & Cost Controls
+PH6-12 Complete &mdash; Caching Layer & Security Audit Logging
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-11 Complete / Ready for PH6-12
+PHASE 6 COMPLETE &mdash; SaaS Experience & Core / Ready for Phase 7
 
 
 
@@ -22,6 +22,9 @@ uses current code, relationships, history, and engineering evidence to help a
 developer understand a proposed change before implementation.
 
 ## Completed
+
+> Test counts recorded in individual entries below are point-in-time snapshots
+> from the session that logged them. The current full backend suite is 277 tests.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -166,7 +169,7 @@ developer understand a proposed change before implementation.
   - Contracts & Frontend UI: added `C4Person`, `C4System`, `C4Container`, `C4Component`, `C4Relationship`, `C4Diagrams`, and `C4ArchitectureExport` to `@codeatlas/contracts`. Implemented interactive `C4ArchitectureViewer` component in Next.js UI with diagram level switcher, copy code buttons, download links, container/component inventory, and invariant tables.
   - 100% automated test pass rate across 131 pytest tests, ruff clean, and Next.js frontend production build clean.
 - **Phase 5 — Task PH5-01 (System One Client & Protocol Adapter)**:
-  - Implemented `SystemOneClient` supporting the `/v1/systemone` specification (`POST /v1/systemone`) for fast, non-autoregressive decision models (Laya / ModernBERT) running on local CPU.
+  - Implemented `SystemOneClient` supporting the `/v1/systemone` specification (`POST /v1/systemone`) for fast, non-autoregressive decision models (originally Laya / ModernBERT on local CPU; later upgraded to Cloudflare Clef / Kev — see the System One Runtime Upgrade entry below).
   - Supported all 3 core decision primitives: `ChoiceQuestion` (categorical selection), `NoulQuestion` (probabilistic boolean yes/no), and `ScoreQuestion` (continuous/ordinal scale).
   - Calibrated probability parsing with certainty distance calculation ($\max(P, 1 - P)$) and strict confidence threshold gating ($P \ge 0.85$).
   - Graceful deterministic fallback handling on connection loss, server error, or low model confidence ($< 0.85$).
@@ -331,6 +334,14 @@ developer understand a proposed change before implementation.
   - Frontend `UsageDashboard` on the home page with monthly token/cost progress bars, model calls, investigation count, and per-model cost breakdown; `UsageSummary`/`ModelUsage` contracts and API mapper added.
   - Tests: `backend/tests/test_rate_limit.py` (thresholds, middleware `429`/headers, fail-open) and `backend/tests/test_usage.py` (cost estimation, summary aggregation, tenant-scoped endpoint, budget exhaustion, usage recording on run, over-budget run blocking).
   - Verification: full backend suite `269 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0012_usage_budgets` applied locally; live `/api/v1/usage/summary` returns tenant budgets and rate-limit headers appear on repository requests.
+- **Phase 6 — Task PH6-12 (Caching Layer & Security Audit Logging)**:
+  - Tenant/repository-version-scoped Redis response cache (`backend/app/core/cache.py`) for repository overview, architecture, component overview, timeline, and C4 exports; write paths and worker completion increment the repository cache version; cache failures fail open.
+  - Append-only `audit_logs` table + Alembic `0013_audit_logs` with tenant/user, action, resource, status, IP/user-agent, and scrubbed metadata.
+  - Audit service (`backend/app/core/audit.py`) recursively removes secret-like keys/values, authorization/cookie data, prompts, snippets, and raw source; records repository/investigation access (success and denied), investigation runs, ingestion, OAuth workspace provisioning, and GitHub installation events.
+  - Owner/admin-only `GET /api/v1/audit/recent` with tenant isolation and optional action filter.
+  - Config/env: `CACHE_ENABLED`, `CACHE_TTL_SECONDS`, `AUDIT_LOG_ENABLED`.
+  - Tests: `backend/tests/test_cache.py` (hit/miss, invalidation, tenant-scoped keys, fail-open) and `backend/tests/test_audit.py` (metadata redaction, scrubbed persistence, access/denied audit, tenant-scoped recent logs).
+  - Verification: full backend suite `277 passed`, ruff clean, Compose configs valid, migration `0013_audit_logs` applied locally; live architecture requests populate cache keys and `/api/v1/audit/recent` returns the caller's access events.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -347,9 +358,6 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 6**: SaaS Experience & Core:
-  - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08, PH6-09, PH6-10, and PH6-11 complete; PH6-12 (Caching & Audit Logging) remaining.
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -359,7 +367,12 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-12 (Caching Layer & Security Audit Logging).
+Begin Phase 7 — Model Context Protocol (MCP) Integration.
+
+Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
+"**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and
+are planned to ship alongside the Phase 7 MCP tools (`why_does_this_exist`,
+`trace_feature`). Phase 4's Definition of Done is therefore not yet fully met.
 
 ## Session Rule
 

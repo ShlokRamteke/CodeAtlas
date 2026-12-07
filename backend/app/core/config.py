@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     LLM_OUTPUT_COST_PER_MILLION: float = 15.0
     LLM_MONTHLY_TOKEN_BUDGET: int = 1_000_000
     LLM_MONTHLY_COST_BUDGET_USD: float = 10.0
+
+    # Caching & audit logging
+    CACHE_ENABLED: bool = True
+    CACHE_TTL_SECONDS: int = 60
+    AUDIT_LOG_ENABLED: bool = True
     OPENAI_API_KEY: str | None = None
     OPENAI_MODEL: str = "gpt-4o"
     OPENROUTER_API_KEY: str | None = None
