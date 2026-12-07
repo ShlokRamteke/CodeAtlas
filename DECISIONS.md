@@ -498,3 +498,27 @@ The product must guarantee that one customer cannot read or mutate another custo
 **Trade-off**
 
 Every repository-scoped request performs one extra repository lookup (cached in the SQLAlchemy identity map when the handler loads the same row). The current model supports one active tenant per session; tenant switching/invitations and organization-owned shared workspaces are future work. Sync still runs in FastAPI background tasks until PH6-10.
+
+---
+
+## ADR-022 — Redis-backed ARQ Workers with a Durable Indexing Job Table
+
+**Status:** Accepted
+
+**Date:** 2026-12-07
+
+**Decision**
+
+1. Offload re-indexing and GitHub App repository sync to a dedicated ARQ worker process backed by Redis. The API process never performs long-running GitHub fetches, AST parsing, or history walks for these operations.
+2. Keep the durable source of truth in PostgreSQL. Every enqueue creates an `indexing_jobs` row with status, stage, progress, attempts, max attempts, and error. Redis is the dispatch mechanism, not the system of record.
+3. Expose `GET /api/v1/repositories/{repository_id}/indexing-status` for polling. The frontend polls until `complete` or `failed` and then refreshes repository data.
+4. Use staged progress (`queued`, `cloning`, `ast_parsing`, `history_indexing`, `complete`, `failed`) and bounded retries. The worker checks tenant ownership and read-only installation permissions before touching repository data.
+5. Keep the first onboarding `connect-github` request synchronous; it is an interactive path that needs immediate architecture feedback. Re-index and App sync are asynchronous.
+
+**Reason**
+
+Repository indexing is the slowest operation in the product and currently blocks HTTP requests. A separate worker keeps API latency predictable and lets indexing survive API restarts. PostgreSQL already provides transactional job state; Redis/ARQ adds reliable dispatch and retries without introducing another durable database.
+
+**Trade-off**
+
+The local stack now includes Redis and a worker container. If Redis is unavailable, re-index requests return `503` while existing reads and investigations keep working. In-process work is no longer used for re-index/sync, so operators must run the worker service.

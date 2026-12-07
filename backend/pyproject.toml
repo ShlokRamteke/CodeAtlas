@@ -25,6 +25,8 @@ dependencies = [
     "tree-sitter-python>=0.23.0",
     "pygments>=2.17.0",
     "pyjwt[crypto]>=2.9.0",
+    "arq>=0.26.0",
+    "redis>=5.0.0",
 ]
 
 

@@ -29,7 +29,11 @@ else:
 EOF
 
 echo "Running Alembic database migrations..."
-alembic upgrade head
+if [ "${SKIP_MIGRATIONS:-0}" = "1" ]; then
+  echo "SKIP_MIGRATIONS=1; skipping migrations."
+else
+  alembic upgrade head
+fi
 
 echo "Starting FastAPI application..."
 exec "$@"

@@ -23,6 +23,7 @@ from app.models.historical_link import (
     CommitPullRequestLink,
     PullRequestIssueLink,
 )
+from app.models.indexing_job import IndexingJob, IndexingJobStage, IndexingJobStatus
 from app.models.investigation import Investigation, InvestigationStatus
 from app.models.issue import Issue, IssueState
 from app.models.pull_request import PullRequest, PullRequestState
@@ -62,6 +63,9 @@ __all__ = [
     "GitHubInstallation",
     "GitHubInstallationRepository",
     "GitHubWebhookDelivery",
+    "IndexingJob",
+    "IndexingJobStage",
+    "IndexingJobStatus",
     "Investigation",
     "InvestigationStatus",
     "EngineeringDocument",

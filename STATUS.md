@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-09 Complete &mdash; Multi-Tenant Data Isolation & Authorization
+PH6-10 Complete &mdash; Asynchronous Indexing Workers
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-09 Complete / Ready for PH6-10
+IN PROGRESS &mdash; Phase 6 Task PH6-10 Complete / Ready for PH6-11
 
 
 
@@ -314,6 +314,15 @@ developer understand a proposed change before implementation.
   - Frontend API calls now send credentials (`apiFetch` with `credentials: "include"`) so repository/investigation data is loaded under the signed session.
   - Tests: `backend/tests/test_tenant_isolation.py` covers repository/investigation cross-tenant `404`s, tenant-scoped listing, tenant assignment on create, viewer write denial, unauthenticated `401`, and "denied request creates no row". Test harness seeds a default principal and auto-assigns the default tenant for legacy fixtures.
   - Verification: full backend suite `254 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0010_tenancy` applied to the local Podman database; live unauthenticated `/api/v1/repositories/` returns `401` and `/api/v1/github/session` remains unauthenticated-safe.
+- **Phase 6 — Task PH6-10 (Asynchronous Indexing Workers)**:
+  - Redis-backed ARQ worker (`backend/app/workers/`) and dedicated `codeatlas-worker` container; Redis service added to `compose.yaml` and `podman-compose.yml`.
+  - Durable `indexing_jobs` table + Alembic `0011_indexing_jobs`: repository/tenant, kind (`reindex`/`sync`), status, stage, progress, attempts, max attempts, ARQ job id, error, and timestamps.
+  - `POST /api/v1/repositories/{id}/reindex` now returns `202` with a queued job (deduplicating active jobs) instead of blocking on GitHub fetch/AST/history work. `GET /api/v1/repositories/{id}/indexing-status` exposes tenant-scoped progress.
+  - Worker stages: `queued` → `cloning` → `ast_parsing` → `history_indexing` → `complete`/`failed`; bounded retries (`INDEXING_JOB_MAX_ATTEMPTS`, default 3); tenant and read-only installation checks before repository access.
+  - GitHub App installs and webhooks now enqueue `sync` jobs instead of using FastAPI `BackgroundTasks`; queue outages are logged and do not fail webhook delivery.
+  - Frontend re-index flows in the home page and architecture explorer queue a job, poll status, show stage/progress, and refresh once complete. `IndexingJob` contract type and `waitForIndexingJob` helper added.
+  - Tests: `backend/tests/test_indexing_jobs.py` covers queueing, active-job dedupe, queue-unavailable `503`, successful worker progress, bounded retries/final failure, tenant-scoped status, and provisioning idempotency.
+  - Verification: full backend suite `260 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean. Local Podman stack now runs Redis and `codeatlas-worker`; live re-index verified progressing `queued` → `cloning` → `history_indexing` → `complete` with repository status returning to `ready`.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -325,7 +334,7 @@ developer understand a proposed change before implementation.
 
 - **Phase 6**: SaaS Experience & Core:
   - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08 and PH6-09 complete; PH6-10 (Async Indexing Workers), PH6-11 (Rate Limiting & Token Budgets), PH6-12 (Caching & Audit Logging) remaining.
+  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08, PH6-09, and PH6-10 complete; PH6-11 (Rate Limiting & Token Budgets) and PH6-12 (Caching & Audit Logging) remaining.
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -335,7 +344,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-10 (Asynchronous Indexing Workers).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-11 (Rate Limiting, Token Tracking & Cost Controls).
 
 ## Session Rule
 

@@ -16,7 +16,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type { HealthResponse, Repository } from "@codeatlas/contracts";
-import { fetchHealth, fetchRepositories, connectGitHubRepository, reindexRepository } from "@/lib/api";
+import { fetchHealth, fetchRepositories, connectGitHubRepository, reindexRepository, waitForIndexingJob } from "@/lib/api";
 import { ArchitectureExplorer } from "@/components/ArchitectureExplorer";
 import { GitHubAppConnection } from "@/components/GitHubAppConnection";
 
@@ -53,16 +53,27 @@ export default function Home() {
     setSuccessMsg(null);
 
     try {
-      const result = await reindexRepository(selectedRepo.id);
-      if (result) {
-        setRepositories((prev) =>
-          prev.map((r) => (r.id === result.repository.id ? result.repository : r))
-        );
-        setSelectedRepo(result.repository);
+      const job = await reindexRepository(selectedRepo.id);
+      if (!job) throw new Error("Failed to queue re-index.");
+      setSuccessMsg("Re-index queued. Watching progress...");
+
+      const finished = await waitForIndexingJob(selectedRepo.id, (latest) => {
         setSuccessMsg(
-          `Successfully re-indexed ${result.repository.fullName}! (${result.architecture.symbolCount} symbols updated)`
+          `Re-indexing ${selectedRepo.fullName}: ${latest.stage.replace(/_/g, " ")} (${latest.progress}%)`
         );
+      });
+
+      if (!finished || finished.status !== "complete") {
+        throw new Error(finished?.error || "Re-index did not complete.");
       }
+
+      const repos = await fetchRepositories();
+      setRepositories(repos);
+      const updated = repos.find((r) => r.id === selectedRepo.id);
+      if (updated) setSelectedRepo(updated);
+      setSuccessMsg(
+        `Successfully re-indexed ${selectedRepo.fullName}! (${updated?.symbolCount ?? 0} symbols updated)`
+      );
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to re-index repository.");
     } finally {

@@ -93,7 +93,7 @@ def no_background_sync(monkeypatch: pytest.MonkeyPatch):
     async def _noop(*args, **kwargs):
         return None
 
-    monkeypatch.setattr(github_app_endpoint, "sync_repository_task", _noop)
+    monkeypatch.setattr(github_app_endpoint, "create_indexing_job", _noop)
 
 
 def test_verify_webhook_signature_accepts_valid_and_rejects_invalid():
