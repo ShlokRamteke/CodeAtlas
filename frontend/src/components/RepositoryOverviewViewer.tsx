@@ -84,7 +84,7 @@ export function RepositoryOverviewViewer({
     return (
       <Panel className="p-10">
         <div className="mx-auto flex max-w-md flex-col items-start gap-3">
-          <Lamp tone="ochre" pulse label="Sampling repository" />
+          <Lamp tone="ochre" pulse label="Charting repository" />
           <p className="text-sm text-ink-dim">
             Computing repository health and reading the core sample.
           </p>
@@ -102,7 +102,7 @@ export function RepositoryOverviewViewer({
     return (
       <Panel className="p-8">
         <EmptyState
-          title="The sample could not be read"
+          title="The chart could not be read"
           body={error || "No overview data is available for this repository."}
           action={
             <Button variant="quiet" onClick={loadOverview}>
@@ -135,7 +135,7 @@ export function RepositoryOverviewViewer({
   return (
     <div className="space-y-5">
       {/* ---------------------------------------------------- identity + action */}
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 max-w-2xl space-y-2.5">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-ink">
@@ -176,7 +176,7 @@ export function RepositoryOverviewViewer({
       {/* -------------------------------------------------------- vitals ledger */}
       <div className="flex flex-col gap-5">
         <Panel className="order-2 lg:order-1">
-          <div className="grid grid-cols-2 divide-x divide-rule-soft sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 divide-x divide-y divide-rule-soft sm:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
             {vitalStats.map((s) => (
               <Stat
                 key={s.label}

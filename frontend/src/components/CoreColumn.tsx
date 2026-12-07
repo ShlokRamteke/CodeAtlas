@@ -108,7 +108,6 @@ export function CoreColumn({
   maxHeight?: number;
 }) {
   const bands = useMemo(() => buildBands(commits), [commits]);
-  const display = useMemo(() => [...bands].reverse(), [bands]);
   const horizons = useMemo(() => {
     const map = new Map<string, string[]>();
     if (!components.length || !bands.length) return map;
@@ -136,43 +135,49 @@ export function CoreColumn({
 
   const [selected, setSelected] = useState<string | null>(null);
 
-  const total = display.reduce((n, b) => n + b.count, 0);
-  const maxCount = Math.max(1, ...display.map((b) => b.count));
-  const maxChurn = Math.max(1, ...display.map((b) => b.churn));
-  const totalDefect = display.reduce((n, b) => n + b.defectCount, 0);
+  const total = bands.reduce((n, b) => n + b.count, 0);
+  const maxCount = Math.max(1, ...bands.map((b) => b.count));
+  const maxChurn = Math.max(1, ...bands.map((b) => b.churn));
+  const totalDefect = bands.reduce((n, b) => n + b.defectCount, 0);
   const active = bands.find((b) => b.key === selected) ?? null;
   const activeHorizons = active ? horizons.get(active.key) ?? [] : [];
+  const trackHeight = Math.min(Math.max(maxHeight, 180), 240);
+  const routeY = Math.round(trackHeight * 0.52);
+  const labelEvery = Math.ceil(bands.length / 8);
+  const single = bands.length === 1;
 
   if (bands.length === 0) {
     return (
-      <div className="border border-rule bg-panel">
+      <div className="border border-rule border-t-2 border-t-ink bg-panel">
         <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
           <h3 className="text-xs font-semibold tracking-wide text-ink">
-            Core Column
+            Route profile
           </h3>
           <Label>no samples</Label>
         </div>
         <div className="flex h-44 items-center justify-center border-b border-rule-soft bg-well">
           <p className="max-w-sm px-6 text-center text-xs leading-relaxed text-ink-faint">
-            No commit history is indexed yet. Once the repository is sampled, its
-            quarters appear here as strata.
+            No commit history is indexed yet. Once the repository is charted, its
+            quarters appear here as waypoints on the route.
           </p>
         </div>
         <div className="px-4 py-2 text-2xs text-ink-faint">
-          Depth is time. Hover a band to read its sample; select one to see the
-          evidence in that layer.
+          Time runs left to right. Select a waypoint to read its evidence.
         </div>
       </div>
     );
   }
 
   return (
-    <div id="core-column" className="border border-rule bg-panel">
+    <div
+      id="core-column"
+      className="border border-rule border-t-2 border-t-ink bg-panel"
+    >
       {/* header */}
       <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2 border-b border-rule px-4 py-3">
         <div className="flex items-baseline gap-3">
           <h3 className="text-sm font-semibold tracking-tight text-ink">
-            Core Column
+            Route profile
           </h3>
           <span className="font-mono text-2xs tabular-nums text-ink-faint">
             {bands[0].key} → {bands[bands.length - 1].key}
@@ -185,18 +190,14 @@ export function CoreColumn({
               className="h-2.5 w-5 border border-ochre/40"
               style={{ background: "hsl(var(--ochre) / 0.22)" }}
             />
-            <Label>changes</Label>
+            <Label>route volume</Label>
           </div>
           <div className="flex items-center gap-1.5">
             <span
               aria-hidden
-              className="h-2.5 w-5 border border-iron/40"
-              style={{
-                background:
-                  "repeating-linear-gradient(45deg, hsl(var(--iron) / 0.9) 0 1px, transparent 1px 3px)",
-              }}
+              className="chart-hatch h-2.5 w-5 border border-iron/40"
             />
-            <Label>defect repairs</Label>
+            <Label>restricted airspace</Label>
           </div>
           <span className="font-mono text-2xs tabular-nums text-ink-faint">
             {fmtNum(total)} commits · {fmtNum(totalDefect)} fixes
@@ -204,185 +205,176 @@ export function CoreColumn({
         </div>
       </div>
 
-      {/* column grid */}
-      <div className="grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[96px_minmax(0,1fr)_14px_132px]">
-        <div className="col-span-3 hidden border-b border-rule-soft bg-well/40 px-2 py-1 sm:col-span-4 sm:block">
-          <div className="grid grid-cols-[96px_minmax(0,1fr)_14px_132px]">
-            <span className="log-label text-3xs">era</span>
-            <span className="log-label text-3xs">
-              commit volume · defect share
-            </span>
-            <span aria-hidden />
-            <span className="flex justify-between pr-3">
-              <span className="log-label text-3xs">lines · n</span>
-              <span className="log-label text-3xs">horizon</span>
-            </span>
+      {/* route profile */}
+      <div className="overflow-x-auto">
+        <div className={cn("px-4 pb-2 pt-4", bands.length > 4 ? "min-w-[720px]" : "min-w-0")}>
+          <div className="grid grid-cols-[62px_minmax(0,1fr)] gap-0">
+            <div className="flex flex-col justify-between border-r border-rule-soft py-1 pr-2">
+              <span className="log-label text-3xs">volume</span>
+              <span className="font-mono text-3xs text-ink-faint">
+                {bands.length} wp
+              </span>
+              <span className="log-label text-3xs">risk</span>
+            </div>
+
+            <div
+              className="relative"
+              style={{ height: trackHeight }}
+              role="group"
+              aria-label="Commit history as a route profile"
+            >
+              {/* route line */}
+              <div
+                aria-hidden
+                className="absolute inset-x-0 h-[2px] bg-ink/70"
+                style={{ top: routeY }}
+              />
+              <div
+                aria-hidden
+                className="absolute inset-x-0 h-px bg-rule-soft"
+                style={{ top: routeY + 5 }}
+              />
+
+              {bands.map((b, i) => {
+                const before = bands
+                  .slice(0, i)
+                  .reduce((s, x) => s + x.count, 0);
+                const left = single ? 34 : (before / total) * 100;
+                const width = single ? 32 : Math.max((b.count / total) * 100, 1.2);
+                const density = b.count / maxCount;
+                const defectShare = b.count ? b.defectCount / b.count : 0;
+                const isActive = b.key === selected;
+                const isPeakChurn = b.churn === maxChurn && b.churn > 0;
+                const bandHorizons = horizons.get(b.key) ?? [];
+                return (
+                  <button
+                    key={b.key}
+                    type="button"
+                    onMouseEnter={() => setSelected(b.key)}
+                    onFocus={() => setSelected(b.key)}
+                    onClick={() => setSelected(b.key)}
+                    aria-label={`${b.key} waypoint: ${b.count} commits, ${
+                      b.defectCount
+                    } defect repairs${
+                      bandHorizons.length
+                        ? `, first appearance of ${bandHorizons.join(", ")}`
+                        : ""
+                    }`}
+                    aria-pressed={isActive}
+                    title={`${b.key} · ${b.count} commits · ${
+                      (defectShare * 100) | 0
+                    }% repairs`}
+                    className={cn(
+                      "group absolute bottom-0 top-0 -mx-px px-px text-left outline-offset-2 transition-colors",
+                      isActive ? "bg-ochre/10" : "hover:bg-ochre/[0.06]"
+                    )}
+                    style={{ left: `${left}%`, width: `${width}%` }}
+                  >
+                    {/* volume above the route */}
+                    <span
+                      aria-hidden
+                      className="absolute inset-x-1 border border-ochre/35"
+                      style={{
+                        bottom: trackHeight - routeY + 3,
+                        height: 10 + density * 46,
+                        background: `hsl(var(--ochre) / ${
+                          0.1 + density * 0.2
+                        })`,
+                      }}
+                    />
+                    {/* peak churn marker */}
+                    {isPeakChurn && (
+                      <span
+                        aria-hidden
+                        className="absolute bottom-1/2 left-1/2 -translate-x-1/2 border-b-[6px] border-l-[4px] border-r-[4px] border-b-silt border-l-transparent border-r-transparent"
+                        style={{ marginBottom: 58 }}
+                        title="Peak churn"
+                      />
+                    )}
+                    {/* horizon marker: first appearance of a component */}
+                    {bandHorizons.length > 0 && (
+                      <span
+                        aria-hidden
+                        className="absolute left-1/2 -translate-x-1/2 rotate-45 border border-ochre bg-panel"
+                        style={{
+                          top: routeY - 14,
+                          width: 8,
+                          height: 8,
+                        }}
+                      />
+                    )}
+                    {/* station ring */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border bg-panel",
+                        isActive ? "border-ochre" : "border-ink"
+                      )}
+                      style={{ width: 13, height: 13 }}
+                    >
+                      <span
+                        className={cn(
+                          "block rounded-full",
+                          b.defectCount ? "bg-iron" : "bg-verd"
+                        )}
+                        style={{ width: 4, height: 4 }}
+                      />
+                    </span>
+                    {/* restricted airspace below the route */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute inset-x-1 border-t",
+                        b.defectCount
+                          ? "chart-hatch border-iron/60"
+                          : "border-rule-soft"
+                      )}
+                      style={{
+                        top: routeY + 7,
+                        height: b.defectCount
+                          ? 6 + defectShare * 34
+                          : 3,
+                      }}
+                    />
+                    {/* waypoint label */}
+                    {i % labelEvery === 0 && (
+                      <span
+                        className={cn(
+                          "absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-3xs tabular-nums",
+                          isActive ? "text-ochre" : "text-ink-faint"
+                        )}
+                        style={{ bottom: 0 }}
+                      >
+                        {b.key}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* left: era labels */}
-        <div
-          className="relative border-r border-rule-soft"
-          style={{ height: maxHeight }}
-          aria-hidden
-        >
-          {display.map((b, i) => {
-            const top =
-              display.slice(0, i).reduce((s, x) => s + x.count, 0) / total;
-            const height = b.count / total;
-            return (
-              <div
-                key={b.key}
-                className="absolute inset-x-0 flex items-center justify-end pr-2"
-                style={{ top: `${top * 100}%`, height: `${height * 100}%` }}
-              >
-                <span className="font-mono text-2xs tabular-nums text-ink-faint">
-                  {b.key}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* middle: strata */}
-        <div style={{ height: maxHeight }} className="relative">
-          {display.map((b, i) => {
-            const isActive = b.key === selected;
-            const height = Math.max((b.count / total) * 100, 100 / 40);
-            const defectShare = b.count ? b.defectCount / b.count : 0;
-            const density = b.count / maxCount;
-            const isPeakChurn = b.churn === maxChurn && b.churn > 0;
-            const bandHorizons = horizons.get(b.key) ?? [];
-            return (
-              <button
-                key={b.key}
-                type="button"
-                onMouseEnter={() => setSelected(b.key)}
-                onFocus={() => setSelected(b.key)}
-                onClick={() => setSelected(b.key)}
-                aria-label={`${b.key}: ${b.count} commits, ${
-                  b.defectCount
-                } defect repairs${
-                  bandHorizons.length
-                    ? `, first appearance of ${bandHorizons.join(", ")}`
-                    : ""
-                }`}
-                aria-pressed={isActive}
-                title={`${b.key} · ${b.count} commits · ${defectShare * 100 | 0}% repairs`}
-                className={cn(
-                  "group relative block w-full overflow-hidden border-t text-left transition-[filter] duration-200",
-                  i === 0 ? "border-t-0" : "border-rule-soft",
-                  isActive ? "brightness-125" : "hover:brightness-110"
-                )}
-                style={{
-                  height: `${height}%`,
-                  background: `linear-gradient(90deg, hsl(var(--ochre) / ${
-                    0.08 + density * 0.16
-                  }) 0%, hsl(var(--ochre) / ${0.05 + density * 0.09}) 100%)`,
-                }}
-              >
-                {/* defect share: iron field at the right */}
-                <span
-                  aria-hidden
-                  className="absolute inset-y-0 right-0"
-                  style={{
-                    width: `${Math.max(
-                      defectShare * 100,
-                      defectShare > 0 ? 2 : 0
-                    )}%`,
-                    background: "hsl(var(--iron) / 0.16)",
-                    borderLeft:
-                      defectShare > 0
-                        ? "1px solid hsl(var(--iron) / 0.55)"
-                        : undefined,
-                  }}
-                />
-                {/* peak churn mark */}
-                {isPeakChurn && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-y-2 left-2 w-px bg-silt/70"
-                  />
-                )}
-                {isActive && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-0 border border-ochre/70"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* depth tape */}
-        <div
-          className="relative hidden border-l border-rule-soft sm:block"
-          style={{ height: maxHeight }}
-          aria-hidden
-          title="Depth scale"
-        >
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(to bottom, hsl(var(--ink-faint) / 0.75) 0 1px, transparent 1px 32px), repeating-linear-gradient(to bottom, hsl(var(--ink-faint) / 0.3) 0 1px, transparent 1px 8px)",
-              backgroundSize: "12px 100%, 6px 100%",
-              backgroundRepeat: "repeat-y, repeat-y",
-              backgroundPosition: "left top, left top",
-            }}
-          />
-        </div>
-
-        {/* right: measurements and horizons */}
-        <div
-          className="relative hidden border-l border-rule-soft sm:block"
-          style={{ height: maxHeight }}
-          aria-hidden
-        >
-          {display.map((b, i) => {
-            const top =
-              display.slice(0, i).reduce((s, x) => s + x.count, 0) / total;
-            const height = b.count / total;
-            const bandHorizons = horizons.get(b.key) ?? [];
-            return (
-              <div
-                key={b.key}
-                className="absolute inset-x-0 flex flex-col justify-center gap-0.5 px-2"
-                style={{ top: `${top * 100}%`, height: `${height * 100}%` }}
-              >
-                <span
-                  className={cn(
-                    "truncate font-mono text-3xs tabular-nums",
-                    bandHorizons.length ? "text-ochre" : "text-ink-dim"
-                  )}
-                >
-                  {bandHorizons.length
-                    ? `+ ${bandHorizons[0]}${
-                        bandHorizons.length > 1
-                          ? ` +${bandHorizons.length - 1}`
-                          : ""
-                      }`
-                    : `${fmtNum(b.churn)} ln · ${b.count} c`}
-                </span>
-              </div>
-            );
-          })}
+          <div className="mt-1 flex justify-between border-t border-rule-soft pt-1.5 pl-[62px]">
+            <span className="log-label text-3xs">oldest waypoint</span>
+            <span className="log-label text-3xs">newest waypoint →</span>
+          </div>
         </div>
       </div>
 
       {/* caption */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule px-4 py-1.5">
-        <Label>youngest at top · oldest at base</Label>
+        <Label>time runs left to right · band width = commit volume</Label>
         <div className="flex items-center gap-4">
-          <span className="font-mono text-2xs text-ink-faint">depth = time</span>
+          <span className="font-mono text-2xs text-ink-faint">
+            ring = quarter
+          </span>
           <span className="hidden font-mono text-2xs text-silt sm:inline">
-            ┃ peak churn, marked at the left edge
+            ▲ peak churn
           </span>
         </div>
       </div>
 
-      {/* selected sample */}
+      {/* selected waypoint */}
       <div className="border-t border-rule bg-well/60 px-4 py-3">
         {active ? (
           <div className="space-y-2">
@@ -406,7 +398,7 @@ export function CoreColumn({
             </div>
             {activeHorizons.length > 0 && (
               <p className="font-mono text-2xs text-ochre">
-                Horizon · first appearance of {activeHorizons.join(", ")}
+                First sighting · {activeHorizons.join(", ")}
               </p>
             )}
             <ul className="divide-y divide-rule-soft">
@@ -443,16 +435,16 @@ export function CoreColumn({
                 onClick={onOpenHistory}
                 className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
               >
-                Open this layer in Git History
+                Open this waypoint in Git History
               </button>
             )}
           </div>
         ) : (
           <p className="text-2xs text-ink-faint">
-            Hover or focus a band to read its sample. Strata are quarters unless
-            the history runs longer than three years, in which case they are
-            years. A horizon marks a component&rsquo;s first appearance in the
-            commit record.
+            Hover or focus a station to read its sample. Waypoints are quarters
+            unless the history runs longer than three years, in which case they
+            are years. A diamond marks a component&rsquo;s first appearance in
+            the commit record.
           </p>
         )}
       </div>

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   Activity,
   Sparkles,
+  Route,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -3070,7 +3071,7 @@ export function PreChangeInvestigationViewer({
             </div>
           ) : (
             <div className="p-12 rounded-xl bg-panel/30 border border-dashed border-rule text-center space-y-3">
-              <Sparkles className="w-8 h-8 text-ochre/60 mx-auto" />
+              <Route className="w-8 h-8 text-ochre/60 mx-auto" />
               <h3 className="text-sm font-semibold text-ink-dim">
                 No Investigation Selected
               </h3>

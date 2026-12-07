@@ -355,6 +355,12 @@ developer understand a proposed change before implementation.
   - Rebuilt the app shell: grouped section rail (Structure / Provenance / Synthesis / Intake), repository + health header, deep-linkable sections (`#section` / `?section=`), restructured intake/connect screen.
   - Restructured Overview, Components (defaults to coupling table), Symbols, Relationships, Engineering Context, ProjectContext, Change Investigation entry, Git History, and Add/Index into ledgers; removed phase badges, gradient text, emoji glyph icons, nested cards, and decorative grid/gradients. Preserved every API call, contract, state machine, and product claim.
   - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean; first-viewport checks pass at 1440×900 and 390×844; detector clear after fixing the grid-background finding; `DESIGN.md` + `.impeccable/design.json` written from the built system.
+- **Frontend aesthetic replacement — "Sectional Chart" visual world (`feat/redesign-core-log`)**:
+  - Replaced the Core Log palette, which echoed ConvertZone's dark console + amber system, with a chart-paper sectional-chart world: `#EFEBDD` ground, near-black chart ink, airspace magenta as the working accent, water cobalt for structure, terrain green for clear, restricted red for risk, hairline neatlines, and a faint page graticule.
+  - New signature **Route profile** on Overview replacing the Core Column: quarters as stations on a horizontal route (oldest left), commit volume above the line, restricted-airspace hatch below for defect share, station rings, peak-churn triangle, first-sighting diamonds, and a selected-waypoint ledger of real commits. A single indexed quarter renders as one centred station.
+  - Shell rebuilt as a chart title block: route mark, wordmark with "Sectional · pre-change" subtitle, aerodrome selector with branch, edition tag, 2px ink rule; the work-area rail became a colour-keyed legend (no numbered tabs).
+  - Intake rebuilt around an investigation route strip; disabled primary buttons and the empty investigation state corrected for the light palette; Mermaid switched to its light base theme.
+  - `DESIGN.md` and `.impeccable/design.json` rewritten from the built system. Verification: typecheck, 16/16 frontend tests, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 plus Structure, History, Engineering Context, and Investigation views.
 
 ## Remaining
 

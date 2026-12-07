@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Code2,
   Database,
-  FolderGit2,
   GitBranch,
   Github,
   History,
@@ -147,55 +146,102 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* ------------------------------------------------------------- header */}
-      <header className="sticky top-0 z-40 border-b border-rule bg-ground/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b-2 border-ink bg-ground/95">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
           <div className="flex shrink-0 items-center gap-2.5">
-            <span
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 32 32"
               aria-hidden
-              className="flex h-7 w-7 flex-col justify-center gap-[2px] border border-rule bg-panel px-1"
+              className="text-ink"
             >
-              <span className="h-[3px] bg-ochre" />
-              <span className="h-[3px] bg-ochre/55" />
-              <span className="h-[3px] bg-iron/70" />
-              <span className="h-[3px] bg-silt/50" />
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-ink">
-              CodeAtlas
-            </span>
+              <rect
+                x="0.5"
+                y="0.5"
+                width="31"
+                height="31"
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity="0.55"
+              />
+              <path
+                d="M4 22 L11.5 22 L17 13 L27 13"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+              />
+              <circle
+                cx="11.5"
+                cy="22"
+                r="2.6"
+                className="fill-panel"
+                stroke="currentColor"
+                strokeWidth="1.4"
+              />
+              <circle
+                cx="17"
+                cy="13"
+                r="2.6"
+                className="fill-panel"
+                stroke="currentColor"
+                strokeWidth="1.4"
+              />
+              <path
+                d="M17 13 L23 13"
+                stroke="hsl(var(--ochre))"
+                strokeWidth="2.4"
+              />
+            </svg>
+            <div className="leading-none">
+              <span className="block text-sm font-semibold uppercase tracking-[0.18em] text-ink">
+                CodeAtlas
+              </span>
+              <span className="mt-1 hidden font-mono text-3xs uppercase tracking-label text-ink-faint sm:block">
+                Sectional · pre-change
+              </span>
+            </div>
           </div>
 
           {repositories.length > 0 && (
             <div className="flex min-w-0 items-center gap-2 border-l border-rule pl-3 md:pl-4">
-              <FolderGit2 className="hidden h-3.5 w-3.5 shrink-0 text-ink-faint sm:block" />
-              <label htmlFor="repo-select" className="sr-only">
-                Active repository
-              </label>
-              <select
-                id="repo-select"
-                value={selectedRepo?.id || ""}
-                onChange={(e) => {
-                  const r = repositories.find((x) => x.id === e.target.value);
-                  if (r) setSelectedRepo(r);
-                }}
-                className="max-w-[128px] truncate border border-transparent bg-transparent py-1 font-mono text-xs text-ink transition-colors hover:border-rule focus:border-ochre/60 focus:outline-none sm:max-w-[260px] md:max-w-[340px]"
-              >
-                {repositories.map((repo) => (
-                  <option key={repo.id} value={repo.id} className="bg-panel">
-                    {repo.fullName || `${repo.owner}/${repo.name}`}
-                  </option>
-                ))}
-              </select>
-              {selectedRepo && (
-                <span className="hidden items-center gap-1 font-mono text-2xs text-ink-faint lg:flex">
-                  <GitBranch className="h-3 w-3" />
-                  {selectedRepo.defaultBranch}
-                </span>
-              )}
+              <div className="min-w-0">
+                <span className="log-label block text-3xs">Aerodrome</span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <label htmlFor="repo-select" className="sr-only">
+                    Active repository
+                  </label>
+                  <select
+                    id="repo-select"
+                    value={selectedRepo?.id || ""}
+                    onChange={(e) => {
+                      const r = repositories.find((x) => x.id === e.target.value);
+                      if (r) setSelectedRepo(r);
+                    }}
+                    className="max-w-[104px] truncate border border-transparent bg-transparent py-0.5 font-mono text-xs text-ink transition-colors hover:border-rule focus:border-ochre/60 focus:outline-none sm:max-w-[260px] md:max-w-[340px]"
+                  >
+                    {repositories.map((repo) => (
+                      <option key={repo.id} value={repo.id} className="bg-panel">
+                        {repo.fullName || `${repo.owner}/${repo.name}`}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedRepo && (
+                    <span className="hidden items-center gap-1 font-mono text-3xs text-ink-faint lg:flex">
+                      <GitBranch className="h-3 w-3" />
+                      {selectedRepo.defaultBranch}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
           <div className="ml-auto flex items-center gap-3">
-            <div className="hidden items-center gap-3 sm:flex">
+            <span className="hidden font-mono text-3xs uppercase tracking-label text-ink-faint xl:inline">
+              ED 2026.4
+            </span>
+            <div className="hidden items-center gap-3 lg:flex">
               <Lamp
                 tone={apiTone as any}
                 label={
@@ -219,7 +265,7 @@ export default function Home() {
                 size="sm"
                 onClick={handleReindex}
                 disabled={reindexing}
-                className="hidden sm:inline-flex"
+                className="hidden whitespace-nowrap sm:inline-flex"
                 title="Re-fetch from GitHub and rebuild all AST, commit, PR, and issue indexes"
               >
                 <RefreshCw
@@ -235,7 +281,7 @@ export default function Home() {
               aria-expanded={intakeOpen}
               aria-controls="connect-panel"
               aria-label="Connect repository"
-              className="shrink-0 px-2 sm:px-2.5"
+              className="shrink-0 whitespace-nowrap px-2 sm:px-2.5"
             >
               <Github className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Connect repository</span>
@@ -402,26 +448,79 @@ function Intake({ form }: { form: React.ReactNode }) {
   ];
 
   return (
-    <div className="grid gap-8 py-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-14">
-      <div className="max-w-xl space-y-5">
-        <h1 className="text-pretty text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">
-          Evidence-backed repository understanding
-        </h1>
-        <p className="max-w-[58ch] text-sm leading-relaxed text-ink-dim">
-          Understand unfamiliar software before you change it. Deterministic
-          Tree-sitter AST symbol graphs, test relationships, and dependency maps
-          powering deep codebase comprehension.
-        </p>
+    <div className="grid gap-10 py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-16">
+      <div className="max-w-xl space-y-6">
+        <div className="border-b-2 border-ink pb-5">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <span className="log-label">Sectional chart</span>
+            <span className="font-mono text-3xs uppercase tracking-label text-ink-faint">
+              ED 2026.4
+            </span>
+          </div>
+          <h1 className="text-pretty text-3xl font-semibold leading-tight tracking-tight text-ink sm:text-4xl">
+            Read the route before you change it.
+          </h1>
+          <p className="mt-3 max-w-[58ch] text-sm leading-relaxed text-ink-dim">
+            Understand unfamiliar software before you change it. Deterministic
+            Tree-sitter AST symbol graphs, test relationships, and dependency maps
+            powering deep codebase comprehension.
+          </p>
+        </div>
+
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="log-label">Investigation route</span>
+            <span className="font-mono text-3xs text-ink-faint">
+              one pass · bounded calls
+            </span>
+          </div>
+          <div className="relative border border-rule bg-panel px-4 pb-2 pt-4">
+            <div
+              aria-hidden
+              className="absolute left-8 right-8 top-[26px] h-px bg-ink/60"
+            />
+            <div
+              aria-hidden
+              className="absolute left-[38%] top-[24px] h-[5px] w-[22%] bg-ochre"
+            />
+            <ol className="relative flex items-start justify-between gap-1">
+              {["Structure", "History", "Context", "Investigation"].map(
+                (label, i) => (
+                  <li
+                    key={label}
+                    className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "block h-3.5 w-3.5 rounded-full border bg-panel",
+                        i === 3 ? "border-ochre" : "border-ink"
+                      )}
+                    >
+                      {i === 3 && (
+                        <span className="block h-full w-full scale-50 rounded-full bg-ochre" />
+                      )}
+                    </span>
+                    <span className="font-mono text-3xs uppercase tracking-wide text-ink-dim">
+                      {label}
+                    </span>
+                  </li>
+                )
+              )}
+            </ol>
+          </div>
+        </div>
+
         <div className="max-w-lg pt-1">{form}</div>
       </div>
 
       <div className="lg:pt-2">
-        <Panel>
+        <Panel className="border-t-2 border-t-ink">
           <div className="flex items-center justify-between border-b border-rule px-4 py-2.5">
             <h2 className="text-xs font-semibold tracking-wide text-ink">
-              What the log records
+              What the chart records
             </h2>
-            <Label>three layers</Label>
+            <Label>three sources</Label>
           </div>
           <ul className="divide-y divide-rule-soft">
             {records.map((r) => {

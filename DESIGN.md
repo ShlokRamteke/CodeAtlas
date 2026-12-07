@@ -2,21 +2,21 @@
 name: CodeAtlas
 description: Evidence-backed repository understanding for pre-change investigation.
 colors:
-  ground-shale: "#0B0E0F"
-  well-shale: "#080B0C"
-  panel-shale: "#111618"
-  panel-raised: "#181E21"
-  ink-chalk: "#E8E1D4"
-  ink-dim: "#AAA292"
-  ink-faint: "#8C8373"
-  rule: "#2A3337"
-  rule-soft: "#1F2629"
-  ochre-oxide: "#D39845"
-  ochre-bright: "#EEB463"
-  iron-hematite: "#E07967"
-  verdigris: "#5EB099"
-  silt-blue: "#8DA6B9"
-  warn-amber: "#DEB35E"
+  ground-chart: "#EFEBDD"
+  well-chart: "#E9E3D2"
+  panel-chart: "#F6F2E7"
+  panel-raised: "#EDE7D6"
+  ink-chart: "#1B1D1A"
+  ink-dim: "#4D4840"
+  ink-faint: "#6C6455"
+  rule: "#CFC5AE"
+  rule-soft: "#DED5C0"
+  airspace-magenta: "#A62E5B"
+  magenta-bright: "#C43B6E"
+  restricted-red: "#B23A2E"
+  terrain-green: "#2F6B4F"
+  water-cobalt: "#2F5E8C"
+  warn-ochre: "#94620F"
 typography:
   display:
     fontFamily: "Archivo, system-ui, sans-serif"
@@ -49,9 +49,9 @@ typography:
     lineHeight: 1.4
 rounded:
   sm: "3px"
-  md: "4px"
-  lg: "5px"
-  xl: "6px"
+  md: "3px"
+  lg: "4px"
+  xl: "4px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -60,18 +60,18 @@ spacing:
   xl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.ochre-oxide}"
-    textColor: "{colors.ground-shale}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.airspace-magenta}"
+    textColor: "{colors.panel-chart}"
+    rounded: "{rounded.sm}"
     padding: "6px 14px"
   button-quiet:
-    backgroundColor: "{colors.panel-raised}"
-    textColor: "{colors.ink-chalk}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.panel-chart}"
+    textColor: "{colors.ink-chart}"
+    rounded: "{rounded.sm}"
     padding: "6px 14px"
   input:
-    backgroundColor: "{colors.well-shale}"
-    textColor: "{colors.ink-chalk}"
+    backgroundColor: "{colors.well-chart}"
+    textColor: "{colors.ink-chart}"
     rounded: "{rounded.sm}"
     padding: "6px 10px"
   badge:
@@ -80,8 +80,8 @@ components:
     rounded: "{rounded.sm}"
     padding: "2px 6px"
   panel:
-    backgroundColor: "{colors.panel-shale}"
-    textColor: "{colors.ink-chalk}"
+    backgroundColor: "{colors.panel-chart}"
+    textColor: "{colors.ink-chart}"
     rounded: "0px"
     padding: "0px"
 ---
@@ -90,46 +90,46 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Core Log"**
+**Creative North Star: "The Sectional Chart"**
 
-CodeAtlas is a core-logging bench for software. The repository is read as dated sediment: quarters stack as strata under a depth tape, boundaries are horizons where a component first appears, and the ochre working accent is the lamp raking across the core tray. The interface is a working instrument, not a dashboard of cards: dense ledgers, hairline rules, tabular figures, and one chart whose axis is time.
+CodeAtlas is a flight-planning desk for software changes. A repository is read the way a pilot reads a sectional chart: components are waypoints, dependencies are airways, quarters are stations along a route, and risk is restricted airspace you must plan around. The interface is a working sheet, not a console: chart-paper ground, neatline rules, legend strips, condensed annotations, and one route that carries the repository's history.
 
-The system is dark-only by use scene: a senior engineer at a night desk reading a codebase the way a geologist reads a core sample. Depth and temperature come from the material — shale ground, chalk ink, oxide and hematite in the data — never from glass, glow, or gradient decoration. Every screen is a region of the same bench: navigation on the left, evidence in the middle, measurement at the edge.
+The use scene decides the light: a senior engineer at a daylight desk, spreading a printed chart beside the code, cross-checking a route before filing a change. That makes the field paper-white and the ink near-black; magenta is the airspace ink that marks the working route, cobalt is water and structure, green is clear terrain, and red is restricted airspace that only appears where a real defect or critical state exists.
 
 Brand commitment carried from PRODUCT.md: modern, clean, high-density analytics, refined rather than loud. The world supplies type, palette, density, and one signature move; navigation and controls stay the standard web conventions an engineer already knows.
 
 **Key Characteristics:**
-- One signature move: the Core Column and its depth tape, on Overview.
-- Ledgers, not card lattices: divided strips, tables, and panels with 1px rules.
-- Ochre is a working accent, never a wash; iron, verdigris, silt, and amber carry state and data.
-- Archivo for reading, Archivo Narrow caps for measurement labels, system mono for paths, hashes, and counts.
-- Flat at rest; tonal layering instead of drop shadows.
+- One signature move: the Route profile on Overview — quarters as stations along a horizontal airway, volume above the line, restricted airspace below.
+- Legend, not tabs: five colour-keyed work areas in the rail; the key line is the area's identity.
+- Magenta is the working ink; cobalt, green, and red stay factual.
+- Archivo for reading, Archivo Narrow caps for chart annotations, system mono for paths, hashes, and counts.
+- Paper flat at rest: neatline rules and tonal steps, never glass or glow.
 
 ## Colors
 
-A shale-dark ground with chalk text and an iron-oxide accent; state colours are signal colours and appear only where they mean something.
+A chart-paper field with near-black ink and airspace magenta for the working route; state colours are chart symbols and appear only where they mean something.
 
 ### Primary
-- **Ochre Oxide** (#D39845): the working accent. Primary actions, active navigation, selected core bands, horizons, and the core column's change hatch. Hover to Ochre Bright (#EEB463).
-- **Iron Hematite** (#E07967): defect repairs, critical risk, failed requests, and destructive or blocking state. Never used as decoration.
-- **Verdigris** (#5EB099): healthy state, guarding coverage, merged or closed artifacts.
-- **Silt Blue** (#8DA6B9): structural relationships, architectural composition, secondary data series.
-- **Warn Amber** (#DEB35E): degraded, moderate, or attention-needed state.
+- **Airspace Magenta** (#A62E5B): the working accent. Primary actions, active navigation, the selected route band, and the flown segment of the investigation route. Hover to Magenta Bright (#C43B6E).
+- **Restricted Red** (#B23A2E): defect share, critical risk, failed requests, and blocking state. Drawn as hatch, never as decoration.
+- **Terrain Green** (#2F6B4F): healthy state, guarding coverage, merged or closed artifacts.
+- **Water Cobalt** (#2F5E8C): structural relationships, architectural composition, secondary data series.
+- **Warn Ochre** (#94620F): degraded, moderate, or attention-needed state; deliberately darker than a console amber.
 
 ### Neutral
-- **Shale Ground** (#0B0E0F): page field.
-- **Deep Well** (#080B0C): inputs, code blocks, recessed ledger cells.
-- **Panel Shale** (#111618): panels and ledgers.
-- **Panel Raised** (#181E21): quiet buttons, headers, hover state.
-- **Rule** (#2A3337) and **Rule Soft** (#1F2629): 1px structure and internal dividers.
-- **Chalk Ink** (#E8E1D4): primary text.
-- **Dim Ink** (#AAA292): secondary text and body copy.
-- **Faint Ink** (#8C8373): metadata at 4.5:1 or better; never below 10px.
+- **Chart Ground** (#EFEBDD): page field with a faint graticule.
+- **Chart Well** (#E9E3D2): inputs, recessed cells, and the selected-sample strip.
+- **Chart Panel** (#F6F2E7): panels and ledgers.
+- **Panel Raised** (#EDE7D6): quiet buttons, headers, hover state.
+- **Rule** (#CFC5AE) and **Rule Soft** (#DED5C0): 1px neatline structure and internal dividers.
+- **Chart Ink** (#1B1D1A): primary text.
+- **Dim Ink** (#4D4840): secondary text and body copy.
+- **Faint Ink** (#6C6455): metadata at 4.5:1 or better; never below 10px.
 
 ### Named Rules
-**The One Oxide Rule.** Ochre is the only decorative-permitted colour, and even it appears mostly as data. If a surface needs emphasis that is not a state, use weight, size, or a rule — not a second accent.
+**The Airspace Rule.** Magenta is the only colour allowed to carry emphasis, and it carries the route. If a surface needs emphasis that is not a state, use weight, size, or a neatline — not a second accent.
 
-**The Evidence-Before-Color Rule.** Iron, verdigris, amber, and silt appear only where a fact exists behind them. A green dot without a healthy check and a red block without a repair count is decoration, which this system refuses.
+**The Evidence-Before-Color Rule.** Red, green, cobalt, and ochre appear only where a fact exists behind them. A red hatch without a repair count and a green ring without a healthy check is decoration, which this system refuses.
 
 ## Typography
 
@@ -138,15 +138,15 @@ A shale-dark ground with chalk text and an iron-oxide accent; state colours are 
 **Label Font:** Archivo Narrow (self-hosted, 500–700 variable)
 **Mono Font:** system monospace stack
 
-**Character:** Archivo is a sturdy grotesque that holds up at ledger density and reads as engineering print rather than brand voice. The narrow cut, tracked in caps, gives labels the character of drafting annotations. Mono is reserved for code-adjacent data — paths, hashes, counts, signatures — never for prose.
+**Character:** Archivo is a sturdy grotesque that holds at ledger density and reads as chart print rather than brand voice. The narrow cut, tracked in caps, gives labels the character of aeronautical marginalia. Mono is reserved for code-adjacent data — paths, hashes, counts, coordinates — never for prose.
 
 ### Hierarchy
 - **Display** (600, 2.25rem/1.12, -0.02em): page and entity titles. One per screen; no gradient, no eyebrow above it.
 - **Headline** (600, 1.125rem/1.3): section and panel titles.
 - **Title** (600, 0.8125rem, tracking-wide): row titles, viewer headers.
 - **Body** (400, 0.875rem/1.55, max 70ch): summaries and contextual prose, in Dim Ink.
-- **Label** (600, 0.625rem, 0.13em, uppercase, Archivo Narrow): table headers, counts, field labels, depth captions.
-- **Mono** (400, 0.6875rem, tabular): file paths, SHAs, line counts, signatures.
+- **Label** (600, 0.625rem, 0.13em, uppercase, Archivo Narrow): table headers, counts, field labels, chart margins.
+- **Mono** (400, 0.6875rem, tabular): file paths, SHAs, line counts, waypoint keys.
 
 ### Named Rules
 **The Tabular Rule.** Every number that can be compared vertically uses `font-variant-numeric: tabular-nums`. Columns must align to the digit.
@@ -155,49 +155,50 @@ A shale-dark ground with chalk text and an iron-oxide accent; state colours are 
 
 ## Layout
 
-A fixed 232px left rail of named sections over a hairline depth rule, a 56px top bar, and a fluid bench capped at 1440px. Content padding is 20px at `lg`, 16px below. Panels are unbordered on the outer page edge and separated by 20px gutters; inside a panel, cells are divided by 1px Rule Soft lines and 12px padding.
+A fixed 232px legend rail of five colour-keyed work areas, a 64px chart title-block masthead, and a fluid sheet capped at 1440px. Content padding is 20px at `lg`, 16px below. Panels sit square on the page, separated by 20px gutters; inside a panel, cells are divided by 1px Rule Soft lines and 12px padding.
 
-Density is the default: tables at 11–12px with 10px row padding, ledger cells at 12px/10px. The rhythm is 4/8/12/20/32. Stats read as a divided strip, not four cards. Below 1024px the rail becomes a single horizontally scrollable row; below 640px the Core Column's measurement column and the table's action column drop, and the column reorders above the vitals ledger so the signature leads the first viewport. Touch targets on controls stay at least 28px high.
+Density is the default: tables at 11–12px with 10px row padding, ledger cells at 12px/10px. The rhythm is 4/8/12/20/32. Stats read as a divided strip, not four cards. Below 1024px the legend rail becomes a single horizontally scrollable row; below 640px the route profile's margin column compresses and the chart scrolls horizontally only when more than four waypoints exist. Touch targets on controls stay at least 28px high.
 
 ## Elevation & Depth
 
-Flat by default. Depth is tonal: Ground → Well → Panel → Panel Raised, separated by 1px rules. Shadows exist only for overlays and the sticky shell, with a real offset and soft blur (`0 10px 24px -18px`); a zero-offset glow is refused. The Core Column's strata are the one place depth is drawn physically: band height is commit volume, the iron field is defect share, the tape's ticks are the scale.
+Paper flat by default. Depth is tonal: Ground → Well → Panel → Panel Raised, separated by 1px rules. Shadows exist only for overlays and the sticky shell, with a real offset and soft blur (`0 10px 24px -18px`); a zero-offset glow is refused. The Route profile is the one place depth is drawn physically: volume rises above the route line, restricted airspace falls below it, and the station rings sit on the line.
 
 ### Named Rules
-**The Hairline Rule.** Structure is drawn with 1px. If a region needs separation, add a rule or a tonal step; do not add a second background, a gradient, or a shadow.
+**The Neatline Rule.** Structure is drawn with 1px. If a region needs separation, add a rule or a tonal step; do not add a second background, a gradient, or a shadow.
 
 ## Shapes
 
-Rectilinear. Panels are square to 6px; controls and badges 3–4px; lamps are the only circles. A one-sided stripe on a box is refused: use a full border, a tint, or a leading marker. Data shapes (strata, hatches, ticks) are the only irregular geometry, and they are always measured.
+Rectilinear. Panels are square; controls and badges 3px; lamps are the only circles, with station rings as the measured exception. A one-sided stripe on a box is refused: use a full border, a tint, or a leading marker. Data shapes (route bands, hatches, rings, station ticks) are the only irregular geometry, and they are always measured.
 
 ## Components
 
 ### Buttons
-- **Shape:** 4px radius, 1px border, 12px horizontal padding (`sm` 10px).
-- **Primary:** Ochre Oxide field, Ground text, Iron-free; hover Ochre Bright; disabled resolves to Panel Raised with Faint Ink.
-- **Quiet:** Panel Raised field, Chalk text, Rule border; hover Rule Soft.
+- **Shape:** 3px radius, 1px border, 12px horizontal padding (`sm` 10px).
+- **Primary:** Airspace Magenta field, Chart Panel text; hover Magenta Bright; disabled resolves to Panel Raised with Faint Ink.
+- **Quiet:** Chart Panel field, Chart Ink text, Rule border; hover Rule Soft.
 - **Ghost:** transparent, Dim Ink; hover Panel Raised. Used for tertiary actions and icon-only row actions.
 
 ### Panels and ledgers
-- **Shape:** square corners; 1px Rule border; Panel Shale field.
+- **Shape:** square corners; 1px Rule border; Chart Panel field. Signature panels carry a 2px Chart Ink top rule as a title block.
 - **Header:** 10.5px/10px padding, 1px bottom rule, Title left, Label count right; optional hint in Faint Ink.
 - **Divided strips:** one panel, cells split by 1px Rule Soft, no nested cards. Used for vitals, health, and counts.
 
 ### Inputs / fields
 - **Style:** Well field, 1px Rule, 3px radius, 6px/10px padding, mono for paths and queries.
-- **Focus:** 1px ochre border plus the global 2px ochre focus ring at 2px offset.
-- **Placeholder:** Faint Ink at ≥4.5:1; disabled resolves to Panel Shale with Faint Ink.
+- **Focus:** 1px magenta border plus the global 2px magenta focus ring at 2px offset.
+- **Placeholder:** Faint Ink at ≥4.5:1; disabled resolves to Panel with Faint Ink.
 
 ### Navigation
-- **Rail:** 232px, grouped by Structure / Provenance / Synthesis / Intake, each item 24px high with a 14px icon, 13px label, count in tabular mono. Active: ochre text on an 8% ochre tint, no side stripe.
-- **Top bar:** wordmark, repository select, branch, API/DB lamps, re-index, connect. Sticky with the ground at 95% and a 1px rule.
-- **Mobile:** the rail becomes one horizontally scrollable row; the wordmark and connect action remain, the connect label collapses to its icon.
+- **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
+- **Legend rail:** 232px, five work areas — Overview, Structure, History, Context, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
+- **Facets:** the active area opens one view strip at the top of the bench, cells divided by 1px Rule; the active cell is magenta text on an 8% tint. The strip scrolls horizontally on narrow screens. Only one facet strip is visible at a time; the shell never stacks a second tab row.
+- **Mobile:** the rail becomes one horizontally scrollable row of the five areas plus the utility action; the wordmark and connect action remain, the subtitle hides, and the connect label collapses to its icon.
 
 ### Tables
 - 10.5px tracked caps headers in Archivo Narrow; 11px tabular body in mono where the cell is code or a number. Rows divided by Rule Soft; hover washes Panel Raised; the first column carries the link, the last only an icon action.
 
-### Core Column (signature)
-A full-width stratigraphic chart: quarters as bands, newest at top; band height is commit volume; the right edge of a band is an iron field sized to its defect share; a slit line marks peak churn; a 14px depth tape of ticks sits at the right edge; the right column prints lines/commits or the horizon (a component's first appearance in the commit record). Bands are buttons: hover, focus, click, and `aria-pressed` select; the selected sample expands below with its real commits. Empty state is a plain well with one sentence, never a decorative grid.
+### Route profile (signature)
+A full-width chart of the repository's quarters: oldest at left, newest at right. Each waypoint is a station ring on a horizontal route line; the band above it carries commit volume (width is volume, height is density), and the hatch below carries defect share as restricted airspace. A cobalt triangle marks peak churn; a magenta diamond marks a component's first sighting. A single quarter renders as one centred station, never as a full-width bar. Stations are buttons: hover, focus, click, and `aria-pressed` select; the selected waypoint expands below with its real commits. Empty state is a plain well with one sentence, never a decorative grid.
 
 ### Status
 Lamps are 6px circles with a soft 6px glow and a mono label; badges are square 3px caps in a 10% tinted field with a 35% border. Both derive tone from a single state map.
@@ -205,9 +206,9 @@ Lamps are 6px circles with a soft 6px glow and a mono label; badges are square 3
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep one accent doing the working job; let iron and verdigris stay factual.
-- **Do** draw structure with 1px rules and tonal steps, and align every number to the digit.
-- **Do** let the Core Column lead Overview at every breakpoint; it is the product's argument.
+- **Do** keep magenta doing the route's work; let red, green, cobalt, and ochre stay factual.
+- **Do** draw structure with 1px neatlines and tonal steps, and align every number to the digit.
+- **Do** let the Route profile lead Overview at every breakpoint; it is the product's argument.
 - **Do** preserve standard web controls and full keyboard access on charts, tables, and the rail.
 - **Do** keep body copy at Dim Ink or brighter; Faint Ink is for metadata only.
 
@@ -216,4 +217,4 @@ Lamps are 6px circles with a soft 6px glow and a mono label; badges are square 3
 - **Don't** use gradient text, glass, zero-offset glows, or a bar down one side of a rounded box.
 - **Don't** build pages from same-size icon/title/text cards or nest a card inside a card.
 - **Don't** put emoji or Unicode glyphs in place of a drawn icon.
-- **Don't** show color where no state or data exists; a grey screen with one accent is not restraint, it is an unfinished job.
+- **Don't** show colour where no state or data exists; a paper field with one accent is not restraint, it is an unfinished chart.

@@ -32,8 +32,6 @@ import {
   ingestRepositoryPullRequests,
   ingestRepositoryIssues,
   ingestRepositoryFiles,
-  reindexRepository,
-  waitForIndexingJob,
 } from "@/lib/api";
 import {
   Boxes,
@@ -45,7 +43,6 @@ import {
   FileCode,
   Network,
   RefreshCw,
-  RotateCw,
   FolderTree,
   UploadCloud,
   FilePlus,
@@ -62,6 +59,7 @@ import {
   GitPullRequest,
   CircleDot,
   GitMerge,
+  Bug,
   ArrowRight,
   ExternalLink,
   History,
@@ -90,6 +88,69 @@ import { buttonClass, cn, Lamp } from "./ui/primitives";
 interface ArchitectureExplorerProps {
   repository: Repository;
 }
+
+const TAB_IDS = [
+  "overview",
+  "components",
+  "timeline",
+  "symbols",
+  "relationships",
+  "git_history",
+  "engineering",
+  "project_context",
+  "c4_export",
+  "investigation",
+  "ingest",
+] as const;
+
+type TabId = (typeof TAB_IDS)[number];
+
+type HistorySubTab = "commits" | "trace" | "prs" | "issues" | "retrieval";
+
+type AreaId =
+  | "overview"
+  | "structure"
+  | "history"
+  | "context"
+  | "investigation"
+  | "ingest";
+
+/** Legacy hashes keep resolving to the same view; facet hashes are additive. */
+const HASH_TO_VIEW: Record<
+  string,
+  { tab: TabId; history?: HistorySubTab }
+> = {
+  overview: { tab: "overview" },
+  components: { tab: "components" },
+  symbols: { tab: "symbols" },
+  relationships: { tab: "relationships" },
+  c4_export: { tab: "c4_export" },
+  timeline: { tab: "timeline" },
+  git_history: { tab: "timeline" },
+  engineering: { tab: "engineering" },
+  project_context: { tab: "project_context" },
+  investigation: { tab: "investigation" },
+  ingest: { tab: "ingest" },
+  commits: { tab: "git_history", history: "commits" },
+  trace: { tab: "git_history", history: "trace" },
+  prs: { tab: "git_history", history: "prs" },
+  issues: { tab: "git_history", history: "issues" },
+  retrieval: { tab: "git_history", history: "retrieval" },
+};
+
+const AREA_FOR_TAB: Record<TabId, AreaId> = {
+  overview: "overview",
+  components: "structure",
+  symbols: "structure",
+  relationships: "structure",
+  c4_export: "structure",
+  timeline: "history",
+  git_history: "history",
+  engineering: "context",
+  project_context: "context",
+  investigation: "investigation",
+  ingest: "ingest",
+};
 
 const TEMPLATES: Record<
   string,
@@ -371,34 +432,19 @@ def test_aggregates():
 };
 
 export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) {
-  const TAB_IDS = [
-    "overview",
-    "components",
-    "timeline",
-    "symbols",
-    "relationships",
-    "git_history",
-    "engineering",
-    "project_context",
-    "c4_export",
-    "investigation",
-    "ingest",
-  ] as const;
-  type TabId = (typeof TAB_IDS)[number];
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [prefilledInvestigationTarget, setPrefilledInvestigationTarget] = useState<string>("");
+  const [historySubTab, setHistorySubTab] = useState<HistorySubTab>("commits");
 
   // Deep-linkable sections: the URL hash mirrors the active section.
   useEffect(() => {
     const readHash = () => {
       const hash = window.location.hash.replace("#", "");
-      if ((TAB_IDS as readonly string[]).includes(hash)) {
-        setActiveTab(hash as TabId);
-        return;
-      }
       const section = new URLSearchParams(window.location.search).get("section");
-      if (section && (TAB_IDS as readonly string[]).includes(section)) {
-        setActiveTab(section as TabId);
+      const target = HASH_TO_VIEW[hash] ?? HASH_TO_VIEW[section ?? ""];
+      if (target) {
+        setActiveTab(target.tab);
+        if (target.history) setHistorySubTab(target.history);
       }
     };
     readHash();
@@ -412,15 +458,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
       hashSynced.current = true;
       return;
     }
-    const next = `#${activeTab}`;
+    const next = `#${activeTab === "git_history" ? historySubTab : activeTab}`;
     if (window.location.hash !== next) {
       window.history.replaceState(null, "", next);
     }
-  }, [activeTab]);
-
-  const [historySubTab, setHistorySubTab] = useState<
-    "timeline" | "commits" | "trace" | "prs" | "issues" | "retrieval"
-  >("timeline");
+  }, [activeTab, historySubTab]);
   const [selectedTimelineComponent, setSelectedTimelineComponent] = useState<string>("");
   const [componentSearchTarget, setComponentSearchTarget] = useState<string>("");
   const [topologyFocusPath, setTopologyFocusPath] = useState<string>("");
@@ -441,7 +483,6 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   const [historyLoading, setHistoryLoading] = useState(false);
   const [traceLoading, setTraceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [reindexing, setReindexing] = useState(false);
   const [ingesting, setIngesting] = useState(false);
 
   // Deterministic Historical Retrieval State
@@ -577,33 +618,6 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   }, [activeTab, historySubTab, retrievalType, repository.id]);
 
 
-  async function handleReindex() {
-    setReindexing(true);
-    try {
-      const job = await reindexRepository(repository.id);
-      if (!job) throw new Error("Failed to queue re-index.");
-      setSuccessMsg("Re-index queued. Watching progress...");
-
-      const finished = await waitForIndexingJob(repository.id, (latest) => {
-        setSuccessMsg(
-          `Re-indexing: ${latest.stage.replace(/_/g, " ")} (${latest.progress}%)`
-        );
-      });
-      if (!finished || finished.status !== "complete") {
-        throw new Error(finished?.error || "Re-index did not complete.");
-      }
-      await loadData();
-      setSuccessMsg(`Successfully re-indexed ${repository.fullName}!`);
-      setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (e: any) {
-      console.error("Reindex error:", e);
-      setSuccessMsg(e.message || "Re-index failed.");
-    } finally {
-      setReindexing(false);
-    }
-  }
-
-
   async function handleIngestTemplate(templateKey: string) {
     setIngesting(true);
     setSuccessMsg(null);
@@ -664,165 +678,251 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     setIngesting(false);
   }
 
-  const navGroups: Array<{
+  type AreaMode = {
+    id: string;
     label: string;
-    items: Array<{
-      id: string;
-      label: string;
-      icon: React.ComponentType<{ className?: string }>;
-      count?: number;
-    }>;
+    icon: React.ComponentType<{ className?: string }>;
+    tab: TabId;
+    history?: HistorySubTab;
+    count?: number;
+  };
+
+  const workAreas: Array<{
+    id: Exclude<AreaId, "ingest">;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    modes: AreaMode[];
   }> = [
+    { id: "overview", label: "Overview", icon: Compass, modes: [] },
     {
+      id: "structure",
       label: "Structure",
-      items: [
-        { id: "overview", label: "Overview & health", icon: Compass },
+      icon: Boxes,
+      modes: [
         {
           id: "components",
           label: "Components",
           icon: Boxes,
+          tab: "components",
           count: architecture?.majorComponents.length,
         },
-        { id: "symbols", label: "Symbols", icon: Code2 },
+        {
+          id: "symbols",
+          label: "Symbols",
+          icon: Code2,
+          tab: "symbols",
+          count: architecture?.symbolCount,
+        },
         {
           id: "relationships",
           label: "Relationships",
           icon: Network,
+          tab: "relationships",
           count: architecture?.relationships.length,
+        },
+        {
+          id: "c4_export",
+          label: "C4 & export",
+          icon: Layers,
+          tab: "c4_export",
         },
       ],
     },
     {
-      label: "Provenance",
-      items: [
-        { id: "timeline", label: "Evolution timeline", icon: History },
-        { id: "git_history", label: "Git history", icon: GitCommit, count: commits.length },
-        { id: "engineering", label: "Engineering context", icon: BookOpen },
+      id: "history",
+      label: "History",
+      icon: History,
+      modes: [
+        { id: "timeline", label: "Evolution", icon: History, tab: "timeline" },
+        {
+          id: "commits",
+          label: "Commits",
+          icon: GitCommit,
+          tab: "git_history",
+          history: "commits",
+          count: commits.length,
+        },
+        {
+          id: "trace",
+          label: "Lineage",
+          icon: GitMerge,
+          tab: "git_history",
+          history: "trace",
+        },
+        {
+          id: "prs",
+          label: "Pull requests",
+          icon: GitPullRequest,
+          tab: "git_history",
+          history: "prs",
+          count: pullRequests.length,
+        },
+        {
+          id: "issues",
+          label: "Issues",
+          icon: CircleDot,
+          tab: "git_history",
+          history: "issues",
+          count: issues.length,
+        },
+        {
+          id: "retrieval",
+          label: "Search & evidence",
+          icon: Search,
+          tab: "git_history",
+          history: "retrieval",
+        },
       ],
     },
     {
-      label: "Synthesis",
-      items: [
-        { id: "project_context", label: "Unified ProjectContext", icon: FileText },
-        { id: "c4_export", label: "C4 & diagram export", icon: Layers },
-        { id: "investigation", label: "Change investigation", icon: Sparkles },
+      id: "context",
+      label: "Context",
+      icon: BookOpen,
+      modes: [
+        {
+          id: "engineering",
+          label: "Engineering context",
+          icon: BookOpen,
+          tab: "engineering",
+        },
+        {
+          id: "project_context",
+          label: "ProjectContext",
+          icon: FileText,
+          tab: "project_context",
+        },
       ],
     },
-    {
-      label: "Intake",
-      items: [{ id: "ingest", label: "Add / index code", icon: UploadCloud }],
-    },
+    { id: "investigation", label: "Investigation", icon: Target, modes: [] },
   ];
 
-  const currentLabel =
-    navGroups.flatMap((g) => g.items).find((i) => i.id === activeTab)?.label ??
-    "Overview";
+  const activeAreaId = AREA_FOR_TAB[activeTab];
+  const activeArea = workAreas.find((area) => area.id === activeAreaId);
+  const activeMode = activeArea?.modes.find(
+    (mode) => activeTab === mode.tab && (!mode.history || historySubTab === mode.history)
+  );
+  const areaLabel =
+    activeTab === "ingest" ? "Add / index code" : activeArea?.label ?? "Overview";
+
+  const openArea = (area: (typeof workAreas)[number]) => {
+    const first = area.modes[0];
+    if (!first) {
+      setActiveTab(area.id as TabId);
+      return;
+    }
+    setActiveTab(first.tab);
+    if (first.history) setHistorySubTab(first.history);
+  };
+
+  const openMode = (mode: AreaMode) => {
+    setActiveTab(mode.tab);
+    if (mode.history) setHistorySubTab(mode.history);
+  };
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[212px_minmax(0,1fr)]">
-      {/* Section rail */}
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[232px_minmax(0,1fr)]">
+      {/* Work-area rail */}
       <aside className="self-start lg:sticky lg:top-[76px]">
         <nav
-          aria-label="Workspace sections"
-          className="overflow-x-auto border border-rule bg-panel lg:overflow-visible"
+          aria-label="Work areas"
+          className="border border-rule border-t-2 border-t-ink bg-panel"
         >
-          <div className="hidden items-baseline justify-between border-b border-rule px-3 py-2 lg:flex">
-            <span className="log-label">Sections</span>
-            <span className="font-mono text-3xs tabular-nums text-ink-faint">
-              {navGroups.flatMap((g) => g.items).length}
-            </span>
+          <div className="hidden items-center justify-between border-b border-rule px-3 py-2 lg:flex">
+            <span className="log-label">Legend</span>
+            <span className="font-mono text-3xs text-ink-faint">5 areas</span>
           </div>
-          <div className="flex lg:block">
-            {navGroups.map((group) => (
-              <div
-                key={group.label}
-                className="border-rule-soft lg:border-b lg:last:border-0"
+          <div className="flex overflow-x-auto lg:block lg:overflow-visible">
+            <ul className="flex lg:block lg:py-1">
+              {workAreas.map((area) => {
+                const Icon = area.icon;
+                const active = activeAreaId === area.id;
+                const tone =
+                  area.id === "overview"
+                    ? "bg-ink"
+                    : area.id === "structure"
+                      ? "bg-silt"
+                      : area.id === "history"
+                        ? "bg-ochre"
+                        : area.id === "context"
+                          ? "bg-verd"
+                          : "bg-iron";
+                return (
+                  <li key={area.id} className="shrink-0 lg:shrink">
+                    <button
+                      type="button"
+                      onClick={() => openArea(area)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs transition-colors lg:w-full lg:py-1.5",
+                        active
+                          ? "bg-ochre/10 font-semibold text-ochre"
+                          : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn("h-0.5 w-4 shrink-0", tone)}
+                      />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {area.label}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex shrink-0 border-l border-rule lg:mt-1.5 lg:block lg:border-l-0 lg:border-t lg:border-rule-soft lg:pt-1.5">
+              <p className="hidden px-3 pb-1 lg:block">
+                <span className="log-label">Utility</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("ingest")}
+                aria-current={activeTab === "ingest" ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs transition-colors lg:w-full lg:py-1.5",
+                  activeTab === "ingest"
+                    ? "bg-ochre/10 font-semibold text-ochre"
+                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                )}
               >
-                <p className="hidden px-3 pb-1 pt-2.5 text-3xs font-semibold uppercase tracking-label text-ink-faint lg:block">
-                  {group.label}
-                </p>
-                <ul className="flex pb-0 lg:block lg:pb-1.5">
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const active = activeTab === item.id;
-                    return (
-                      <li key={item.id} className="shrink-0 lg:shrink">
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab(item.id as any)}
-                          aria-current={active ? "page" : undefined}
-                          className={cn(
-                            "flex items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs transition-colors lg:w-full lg:py-1.5",
-                            active
-                              ? "bg-ochre/10 font-semibold text-ochre"
-                              : "text-ink-dim hover:bg-panel-2 hover:text-ink"
-                          )}
-                        >
-                          <Icon className="h-3.5 w-3.5 shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">
-                            {item.label}
-                          </span>
-                          {item.count !== undefined && item.count > 0 && (
-                            <span className="hidden font-mono text-3xs tabular-nums text-ink-faint lg:inline">
-                              {item.count}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+                <span aria-hidden className="hidden w-4 shrink-0 lg:block" />
+                <UploadCloud className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  Add / index code
+                </span>
+              </button>
+            </div>
           </div>
         </nav>
-
-        <div className="mt-3 flex items-stretch gap-1.5">
-          <button
-            type="button"
-            onClick={loadData}
-            disabled={loading}
-            className={cn(
-              buttonClass({ variant: "quiet", size: "sm" }),
-              "flex-1"
-            )}
-            title="Refresh local data"
-          >
-            <RefreshCw
-              className={cn("h-3.5 w-3.5", loading && "animate-spin")}
-            />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={handleReindex}
-            disabled={reindexing}
-            className={cn(buttonClass({ variant: "quiet", size: "sm" }))}
-            title="Re-fetch all files, commits, PRs, and issues from GitHub"
-          >
-            <RotateCw
-              className={cn("h-3.5 w-3.5", reindexing && "animate-spin")}
-            />
-            {reindexing ? "Re-indexing" : "Re-index"}
-          </button>
-        </div>
       </aside>
 
       {/* Section body */}
       <div className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <h2 className="truncate text-base font-semibold tracking-tight text-ink">
-              {currentLabel}
+            <h2 className="shrink-0 text-base font-semibold tracking-tight text-ink">
+              {areaLabel}
             </h2>
-            <span aria-hidden className="text-ink-faint">
+            {activeMode && (
+              <>
+                <span aria-hidden className="text-ink-faint">
+                  /
+                </span>
+                <span className="truncate text-xs font-medium text-ink-dim">
+                  {activeMode.label}
+                </span>
+              </>
+            )}
+            <span aria-hidden className="hidden text-ink-faint sm:inline">
               /
             </span>
             <span className="hidden truncate font-mono text-2xs text-ink-faint sm:inline">
               {repository.fullName}
             </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <span className="hidden font-mono text-2xs tabular-nums text-ink-faint md:inline">
               {architecture?.fileCount ?? repository.fileCount} files ·{" "}
               {architecture?.symbolCount ?? repository.symbolCount} symbols
@@ -831,8 +931,62 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
               tone={repository.status === "ready" ? "verd" : "warn"}
               label={repository.status}
             />
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={loading}
+              className={cn(
+                buttonClass({ variant: "ghost", size: "sm" }),
+                "h-7 w-7 p-0"
+              )}
+              title="Refresh repository data"
+              aria-label="Refresh repository data"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", loading && "animate-spin")}
+              />
+            </button>
           </div>
         </div>
+
+        {activeArea && activeArea.modes.length > 1 && (
+          <nav
+            aria-label={`${activeArea.label} views`}
+            className="mb-4 flex overflow-x-auto border border-rule bg-panel"
+          >
+            {activeArea.modes.map((mode) => {
+              const ModeIcon = mode.icon;
+              const selected = activeMode?.id === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => openMode(mode)}
+                  aria-current={selected ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-r border-rule px-3 py-2 text-xs transition-colors last:border-r-0",
+                    selected
+                      ? "bg-ochre/10 font-semibold text-ochre"
+                      : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                  )}
+                >
+                  <ModeIcon className="h-3.5 w-3.5" />
+                  {mode.label}
+                  {mode.count !== undefined && mode.count > 0 && (
+                    <span
+                      className={cn(
+                        "font-mono text-3xs tabular-nums",
+                        selected ? "text-ochre/75" : "text-ink-faint"
+                      )}
+                    >
+                      {mode.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
         {successMsg && (
           <div className="mb-4 flex items-center gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd">
@@ -842,12 +996,6 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         )}
 
         <div className="min-h-[320px]">
-        {successMsg && (
-          <div className="mb-4 p-3 rounded-lg bg-verd/10 border border-verd/20 text-verd text-xs flex items-center gap-2">
-            <Check className="w-4 h-4" />
-            {successMsg}
-          </div>
-        )}
 
         {activeTab === "overview" ? (
           <RepositoryOverviewViewer
@@ -1097,113 +1245,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             )}
           </div>
         ) : activeTab === "git_history" ? (
-          /* Git History & File Evolution Tab */
+          /* History record views */
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-rule">
-              <div>
-                <h4 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <GitCommit className="h-4 w-4 text-warn" />
-                  Historical traceability &amp; artifact linking
-                </h4>
-                <p className="text-xs text-ink-dim mt-0.5">
-                  Trace code changes from Files &rarr; Commits &rarr; Pull Requests &rarr; Originating Issues.
-                </p>
-              </div>
-
-              {/* Sub-tab Navigation */}
-              <div className="flex items-center gap-1.5 p-1 bg-panel border border-rule rounded-lg text-xs">
-                <button
-                  onClick={() => setHistorySubTab("timeline")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "timeline"
-                      ? "bg-ochre/20 text-ochre border border-ochre/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <History className="w-3.5 h-3.5 text-ochre" />
-                  Evolution Timeline
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("commits")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "commits"
-                      ? "bg-warn/20 text-warn border border-warn/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <GitCommit className="w-3.5 h-3.5" />
-                  Commits ({commits.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("trace")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "trace"
-                      ? "bg-ochre/20 text-ochre border border-ochre/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <ArrowRight className="w-3.5 h-3.5" />
-                  Provenance Trace
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("prs")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "prs"
-                      ? "bg-silt/20 text-silt border border-silt/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <GitPullRequest className="w-3.5 h-3.5" />
-                  PRs ({pullRequests.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("issues")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "issues"
-                      ? "bg-verd/20 text-verd border border-verd/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <CircleDot className="w-3.5 h-3.5" />
-                  Issues ({issues.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("retrieval")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "retrieval"
-                      ? "bg-silt/20 text-silt border border-silt/30"
-                      : "text-ink-dim hover:text-ink"
-                  }`}
-                >
-                  <Target className="w-3.5 h-3.5 text-silt" />
-                  Search &amp; Evidence
-                </button>
-              </div>
-            </div>
-
-
-            {/* Historical Evolution Timeline Sub-Tab */}
-            {historySubTab === "timeline" && architecture && (
-              <HistoricalTimelineViewer
-                repository={repository}
-                architecture={architecture}
-                initialComponentPath={selectedTimelineComponent}
-                compact
-                onSelectComponent={(p) => setSelectedTimelineComponent(p)}
-                onNavigateToPR={() => {
-                  setHistorySubTab("prs");
-                }}
-                onNavigateToIssue={() => {
-                  setHistorySubTab("issues");
-                }}
-                onInvestigateFiles={(files) => {
-                  setPrefilledInvestigationTarget(files.join(", "));
-                  setActiveTab("investigation");
-                }}
-              />
-            )}
-
-            {/* Commits Sub-Tab */}
+            {/* Commits */}
             {historySubTab === "commits" && (
               <div className="space-y-4">
                 {commits.length === 0 ? (
@@ -1243,11 +1287,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               <span
                                 className={`text-[10px] uppercase font-mono px-1.5 py-0.5 rounded font-semibold border ${
                                   c.commitIntent === "bugfix" || c.commitIntent === "security_patch"
-                                    ? "bg-iron/60 text-iron border-iron/30"
+                                    ? "bg-iron/10 text-iron border-iron/30"
                                     : c.commitIntent === "feature"
-                                    ? "bg-verd/60 text-verd border-verd/30"
+                                    ? "bg-verd/10 text-verd border-verd/30"
                                     : c.commitIntent === "refactor"
-                                    ? "bg-warn/60 text-warn border-warn/30"
+                                    ? "bg-warn/10 text-warn border-warn/30"
                                     : "bg-panel-2 text-ink-dim border-rule"
                                 }`}
                               >
@@ -1255,8 +1299,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               </span>
                             )}
                             {c.isDefectFix && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-iron/70 text-iron border border-iron/40 font-semibold" title="Defect Repair">
-                                🐞 Defect Fix
+                              <span className="inline-flex items-center gap-1 rounded border border-iron/30 bg-iron/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-iron" title="Defect repair">
+                                <Bug className="h-3 w-3" />
+                                Defect fix
                               </span>
                             )}
                             <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-panel-2 text-ochre border border-rule">

@@ -46,28 +46,28 @@
 }
 
 :root {
-  /* Shale ground, chalk ink, iron-oxide working accent. */
-  --ground: 193 18% 5%;
-  --well: 195 20% 4%;
-  --panel: 195 16% 8%;
-  --panel-2: 196 16% 11%;
-  --ink: 40 30% 87%;
-  --ink-dim: 40 12% 62%;
-  --ink-faint: 38 10% 50%;
-  --rule: 197 13% 19%;
-  --rule-soft: 197 13% 14%;
-  --ochre: 35 62% 55%;
-  --ochre-bright: 35 80% 66%;
-  --iron: 9 66% 64%;
-  --verd: 163 34% 53%;
-  --silt: 206 24% 64%;
-  --warn: 40 66% 62%;
-  --radius: 4px;
+  /* Chart paper, chart ink, airspace magenta, water cobalt, terrain green. */
+  --ground: 44 34% 91%;
+  --well: 43 30% 86%;
+  --panel: 48 43% 96%;
+  --panel-2: 43 31% 88%;
+  --ink: 90 5% 11%;
+  --ink-dim: 40 8% 28%;
+  --ink-faint: 40 9% 39%;
+  --rule: 42 25% 72%;
+  --rule-soft: 42 25% 81%;
+  --ochre: 338 57% 42%;
+  --ochre-bright: 338 56% 50%;
+  --iron: 5 59% 44%;
+  --verd: 152 39% 30%;
+  --silt: 208 50% 37%;
+  --warn: 38 82% 32%;
+  --radius: 3px;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -81,19 +81,30 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Sediment grain: the ground is material, not a flat fill. */
+  /* Chart graticule: the ground is a measured sheet, not a flat fill. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    opacity: 0.5;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+    opacity: 0.55;
+    background-image:
+      repeating-linear-gradient(
+        to right,
+        hsl(var(--rule) / 0.35) 0 1px,
+        transparent 1px 96px
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        hsl(var(--rule) / 0.3) 0 1px,
+        transparent 1px 96px
+      );
+    background-position: -1px -1px;
   }
 
   ::selection {
-    background: hsl(var(--ochre) / 0.28);
+    background: hsl(var(--ochre) / 0.22);
     color: hsl(var(--ink));
   }
 
@@ -106,7 +117,7 @@
   input,
   textarea,
   select {
-    caret-color: hsl(var(--ochre-bright));
+    caret-color: hsl(var(--ochre));
   }
 
   * {
@@ -132,7 +143,7 @@
 }
 
 @layer components {
-  /* Chalk annotation: the small tracked label used on the core log. */
+  /* Chart annotation: the small tracked label used on the sheet. */
   .log-label {
     @apply text-2xs font-semibold uppercase tracking-label text-ink-dim;
     font-family: "Archivo Narrow", "Archivo", -apple-system, BlinkMacSystemFont,
@@ -144,7 +155,7 @@
       "Segoe UI", Roboto, sans-serif;
   }
 
-  /* A measured rule, as on a depth tape. */
+  /* A measured rule, as on a chart neatline. */
   .log-rule {
     @apply border-0 border-t border-rule;
   }
@@ -166,5 +177,18 @@
     );
     background-size: 8px 100%;
     background-repeat: repeat-x;
+  }
+
+  /* Restricted-airspace hatch: defect share, drawn as a chart fill. */
+  .chart-hatch {
+    background-image: repeating-linear-gradient(
+      45deg,
+      hsl(var(--iron) / 0.5) 0 1px,
+      transparent 1px 4px
+    );
+  }
+
+  .chart-ticket {
+    @apply border border-ink bg-ink text-panel;
   }
 }

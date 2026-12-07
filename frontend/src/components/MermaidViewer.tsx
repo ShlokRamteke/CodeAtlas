@@ -49,19 +49,19 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
 
         mermaid.initialize({
           startOnLoad: false,
-          theme: "dark",
+          theme: "base",
           themeVariables: {
-            darkMode: true,
-            background: "#020617",
-            primaryColor: "#4f46e5",
-            primaryTextColor: "#f8fafc",
-            primaryBorderColor: "#6366f1",
-            lineColor: "#64748b",
-            secondaryColor: "#0f172a",
-            tertiaryColor: "#1e293b",
+            darkMode: false,
+            background: "#f6f2e7",
+            primaryColor: "#a62e5b",
+            primaryTextColor: "#1b1d1a",
+            primaryBorderColor: "#a62e5b",
+            lineColor: "#6e675a",
+            secondaryColor: "#e9e3d2",
+            tertiaryColor: "#ded5c0",
+            fontFamily: '"Archivo", system-ui, sans-serif',
           },
           securityLevel: "loose",
-          fontFamily: "ui-sans-serif, system-ui, sans-serif",
         });
 
         const cleanChart = sanitizeMermaidSource(chart);

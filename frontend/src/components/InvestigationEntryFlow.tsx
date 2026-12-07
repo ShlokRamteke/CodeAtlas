@@ -953,7 +953,7 @@ export function InvestigationEntryFlow({
           <button
             type="submit"
             disabled={running || !query.trim()}
-            className="w-full py-3 px-4 rounded-xl bg-ochre hover:bg-ochre-bright-bright disabled:opacity-50 text-ink font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-lift shadow-lift"
+            className="flex w-full items-center justify-center gap-2 rounded-sm border border-ochre bg-ochre px-4 py-3 text-sm font-medium text-panel transition-colors hover:bg-ochre-bright disabled:border-rule disabled:bg-panel-2 disabled:text-ink-faint"
           >
             {running ? (
               <>
