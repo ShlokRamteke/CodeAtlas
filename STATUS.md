@@ -6,11 +6,11 @@ Phase 6 &mdash; SaaS Experience & Core (In Progress)
 
 ## Current Task
 
-PH6-10 Complete &mdash; Asynchronous Indexing Workers
+PH6-11 Complete &mdash; Rate Limiting, Token Tracking & Cost Controls
 
 ## Status
 
-IN PROGRESS &mdash; Phase 6 Task PH6-10 Complete / Ready for PH6-11
+IN PROGRESS &mdash; Phase 6 Task PH6-11 Complete / Ready for PH6-12
 
 
 
@@ -323,6 +323,14 @@ developer understand a proposed change before implementation.
   - Frontend re-index flows in the home page and architecture explorer queue a job, poll status, show stage/progress, and refresh once complete. `IndexingJob` contract type and `waitForIndexingJob` helper added.
   - Tests: `backend/tests/test_indexing_jobs.py` covers queueing, active-job dedupe, queue-unavailable `503`, successful worker progress, bounded retries/final failure, tenant-scoped status, and provisioning idempotency.
   - Verification: full backend suite `260 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean. Local Podman stack now runs Redis and `codeatlas-worker`; live re-index verified progressing `queued` → `cloning` → `history_indexing` → `complete` with repository status returning to `ready`.
+- **Phase 6 — Task PH6-11 (Rate Limiting, Token Tracking & Cost Controls)**:
+  - Redis fixed-window API rate limiter (`backend/app/core/rate_limit.py`) with signed-session/IP keys, `X-RateLimit-*` headers, `429` + `Retry-After`, health/docs/webhook exclusions, socket timeouts, and fail-open behavior when Redis is unavailable.
+  - Tenant monthly budgets (`monthly_token_budget`, `monthly_cost_budget_usd`) and durable `usage_records` table + Alembic `0012_usage_budgets`; records provider/model, prompt/completion/total tokens, model calls, latency, and estimated USD cost.
+  - Investigation runs check both budgets before any model call (`429` when exhausted) and record usage after completion with configurable per-million input/output rates.
+  - `GET /api/v1/usage/summary` returns tenant-scoped current-month totals, budget percentages, investigation count, and per-model breakdown.
+  - Frontend `UsageDashboard` on the home page with monthly token/cost progress bars, model calls, investigation count, and per-model cost breakdown; `UsageSummary`/`ModelUsage` contracts and API mapper added.
+  - Tests: `backend/tests/test_rate_limit.py` (thresholds, middleware `429`/headers, fail-open) and `backend/tests/test_usage.py` (cost estimation, summary aggregation, tenant-scoped endpoint, budget exhaustion, usage recording on run, over-budget run blocking).
+  - Verification: full backend suite `269 passed`, ruff clean, `@codeatlas/contracts` `tsc`, `npm test` 16/16, `npm run typecheck`, `next build` clean; migration `0012_usage_budgets` applied locally; live `/api/v1/usage/summary` returns tenant budgets and rate-limit headers appear on repository requests.
 - **System One Runtime Upgrade — Cloudflare Clef & High-ROI Groundedness (`feat/cloudflare-clef-systemone`)**:
   - Updated `backend/app/semantic/systemone.py` and `SystemOneClient` (`backend/app/semantic/client.py`) to support **Cloudflare Workers AI Clef** (`@cf/cloudflare/clef-flash` 9B default, `@cf/cloudflare/clef` 27B) alongside local **Kev** (`/v1/systemone`): `criteria` wire mapping, Workers AI `result` envelope unwrapping, 64-question batch chunking, missing-credential graceful fallback, `Authorization: Bearer` auth, and Cloudflare `/ai/models/search` + Kev `/v1/models` health checks.
   - Added `DECISION_MODEL_INDEXING_ENABLED=false` default toggle (`SystemOneClient.for_indexing()`): keeps repository indexing on 0ms deterministic heuristics (0 Neurons) unless explicitly enabled, avoiding wasted zero-shot AST symbol calls.
@@ -334,7 +342,7 @@ developer understand a proposed change before implementation.
 
 - **Phase 6**: SaaS Experience & Core:
   - *Part A (SaaS Experience & Investigation UI)*: Complete (PH6-01 through PH6-07).
-  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08, PH6-09, and PH6-10 complete; PH6-11 (Rate Limiting & Token Budgets) and PH6-12 (Caching & Audit Logging) remaining.
+  - *Part B (SaaS Core, Multi-Tenancy & Security)*: PH6-08, PH6-09, PH6-10, and PH6-11 complete; PH6-12 (Caching & Audit Logging) remaining.
 - **Phase 7**: Model Context Protocol (MCP) Integration.
 - **Phase 8**: Evaluation & Production Hardening.
 
@@ -344,7 +352,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 6 (SaaS Experience & Core): Task PH6-11 (Rate Limiting, Token Tracking & Cost Controls).
+Continue Phase 6 (SaaS Experience & Core): Task PH6-12 (Caching Layer & Security Audit Logging).
 
 ## Session Rule
 

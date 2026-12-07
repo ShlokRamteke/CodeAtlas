@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api.v1.api import api_router
 from app.core.config import settings
+from app.core.rate_limit import check_rate_limit, is_rate_limited_path, rate_limit_key
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -23,6 +24,29 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    if request.method == "OPTIONS" or not is_rate_limited_path(request.url.path):
+        return await call_next(request)
+
+    allowed, remaining, retry_after, limit = await check_rate_limit(rate_limit_key(request))
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. Please retry later."},
+            headers={
+                "Retry-After": str(max(retry_after, 1)),
+                "X-RateLimit-Limit": str(limit),
+                "X-RateLimit-Remaining": "0",
+            },
+        )
+
+    response = await call_next(request)
+    response.headers["X-RateLimit-Limit"] = str(limit)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    return response
 
 
 @app.get("/health", tags=["health"])

@@ -4,7 +4,7 @@ import enum
 import uuid
 from typing import TYPE_CHECKING, List, Optional
 
-from sqlalchemy import BigInteger, Enum, ForeignKey, String, UniqueConstraint, Uuid
+from sqlalchemy import BigInteger, Enum, Float, ForeignKey, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -40,6 +40,8 @@ class Tenant(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     github_account_id: Mapped[Optional[int]] = mapped_column(
         BigInteger, unique=True, index=True, nullable=True
     )
+    monthly_token_budget: Mapped[int] = mapped_column(Integer, default=1_000_000, nullable=False)
+    monthly_cost_budget_usd: Mapped[float] = mapped_column(Float, default=10.0, nullable=False)
 
     memberships: Mapped[List["Membership"]] = relationship(
         "Membership", back_populates="tenant", cascade="all, delete-orphan"

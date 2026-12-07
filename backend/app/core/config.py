@@ -44,6 +44,17 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     INDEXING_JOB_MAX_ATTEMPTS: int = 3
     INDEXING_JOB_TIMEOUT_SECONDS: int = 900
+
+    # Rate limiting (Redis fixed window)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120
+    RATE_LIMIT_WINDOW_SECONDS: int = 60
+
+    # LLM usage budget and cost accounting
+    LLM_INPUT_COST_PER_MILLION: float = 3.0
+    LLM_OUTPUT_COST_PER_MILLION: float = 15.0
+    LLM_MONTHLY_TOKEN_BUDGET: int = 1_000_000
+    LLM_MONTHLY_COST_BUDGET_USD: float = 10.0
     OPENAI_API_KEY: str | None = None
     OPENAI_MODEL: str = "gpt-4o"
     OPENROUTER_API_KEY: str | None = None

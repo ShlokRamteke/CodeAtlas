@@ -38,6 +38,7 @@ from app.models.tenancy import (
     TenantRole,
     User,
 )
+from app.models.usage import UsageRecord
 
 __all__ = [
     "Base",
@@ -80,4 +81,5 @@ __all__ = [
     "User",
     "Organization",
     "Membership",
+    "UsageRecord",
 ]
