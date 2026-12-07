@@ -829,7 +829,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         >
           <div className="hidden items-center justify-between border-b border-rule px-3 py-2 lg:flex">
             <span className="log-label">Legend</span>
-            <span className="font-mono text-3xs text-ink-faint">5 areas</span>
+            <span className="font-mono text-2xs text-ink-dim">5 areas</span>
           </div>
           <div className="flex overflow-x-auto lg:block lg:overflow-visible">
             <ul className="flex lg:block lg:py-1">
@@ -1027,7 +1027,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 </p>
                 <button
                   onClick={() => setActiveTab("ingest")}
-                  className="mt-4 px-4 py-2 bg-ochre hover:bg-ochre-bright-bright text-ground rounded-lg text-xs font-medium transition"
+                  className="mt-4 px-4 py-2 bg-ochre hover:bg-ochre-bright text-ground rounded-sm text-xs font-medium transition"
                 >
                   Choose Repository Template
                 </button>
@@ -1087,13 +1087,14 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   placeholder="Filter symbols by name (e.g. AuthService, processPayment)..."
                   value={symbolQuery}
                   onChange={(e) => setSymbolQuery(e.target.value)}
-                  className="w-full bg-ground border border-rule rounded-lg pl-9 pr-3 py-1.5 text-xs text-ink placeholder-rule focus:outline-none focus:border-ochre"
+                  className="w-full bg-well border border-rule rounded-sm pl-9 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre"
                 />
               </div>
               <select
+                aria-label="Symbol kind filter"
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value)}
-                className="bg-ground border border-rule rounded-lg px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
+                className="bg-well border border-rule rounded-sm px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
               >
                 <option value="">All Symbol Kinds</option>
                 <option value="class">Classes</option>
@@ -1103,9 +1104,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 <option value="method">Methods</option>
               </select>
               <select
+                aria-label="Architectural role filter"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="bg-ground border border-rule rounded-lg px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
+                className="bg-well border border-rule rounded-sm px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
               >
                 <option value="">All Architectural Roles</option>
                 <option value="controller">Controllers</option>
@@ -1118,9 +1120,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             </div>
 
             {/* Symbols Table */}
-            <div className="border border-rule rounded-lg overflow-hidden">
+            <div className="border border-rule overflow-x-auto">
               <table className="w-full text-left text-xs text-ink-dim">
-                <thead className="bg-ground text-ink-dim font-semibold border-b border-rule">
+                <thead className="bg-well text-ink-dim font-semibold border-b border-rule text-3xs uppercase tracking-label">
                   <tr>
                     <th className="p-3">Symbol</th>
                     <th className="p-3">Role</th>
@@ -1129,7 +1131,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     <th className="p-3 text-right">Lines</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule/60 bg-ground/40">
+                <tbody className="divide-y divide-rule/60 bg-panel">
                   {symbols.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="p-6 text-center text-ink-faint">
@@ -1143,17 +1145,17 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         <td className="p-3">
                           {sym.architecturalRole ? (
                             <span
-                              className={`px-2 py-0.5 rounded-sm text-[10px] uppercase font-bold border ${
+                              className={`px-2 py-0.5 rounded-sm text-3xs uppercase font-bold border ${
                                 sym.architecturalRole === "controller"
                                   ? "bg-silt/10 text-silt border-silt/30"
                                   : sym.architecturalRole === "service"
                                   ? "bg-silt/10 text-silt border-silt/30"
                                   : sym.architecturalRole === "repository"
-                                  ? "bg-warn/10 text-warn border-warn/30"
+                                  ? "bg-panel text-warn border-warn/30"
                                   : sym.architecturalRole === "entity"
                                   ? "bg-verd/10 text-verd border-verd/30"
                                   : sym.architecturalRole === "middleware"
-                                  ? "bg-iron/10 text-iron border-iron/30"
+                                  ? "bg-panel text-iron border-iron/30"
                                   : "bg-panel-2 text-ink-dim border-rule"
                               }`}
                             >
@@ -1164,7 +1166,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           )}
                         </td>
                         <td className="p-3">
-                          <span className="px-2 py-0.5 rounded-sm text-[10px] uppercase font-bold bg-panel-2 text-ochre border border-ochre/20">
+                          <span className="px-2 py-0.5 rounded-sm text-3xs uppercase font-bold bg-panel-2 text-ink-dim border border-rule">
                             {sym.kind}
                           </span>
                         </td>
@@ -1224,12 +1226,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         className={`px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide ${
                           rel.type === "tested_by"
                             ? "border border-verd/30 bg-verd/10 text-verd"
-                            : "border border-ochre/30 bg-ochre/10 text-ochre"
+                            : "border border-rule bg-panel-2 text-ink-dim"
                         }`}
                       >
                         {rel.type}
                       </span>
-                      <span className="bg-panel-2 px-1.5 py-0.5 font-mono text-3xs tabular-nums text-ink-faint">
+                      <span className="bg-panel-2 px-1.5 py-0.5 font-mono text-2xs tabular-nums text-ink-dim">
                         {rel.confidence ? `${Math.round(rel.confidence * 100)}%` : "100%"}
                       </span>
                     </div>
@@ -1263,14 +1265,14 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     {commits.map((c) => (
                       <div
                         key={c.id || c.commitHash}
-                        className="p-4 rounded-xl bg-ground/60 border border-rule hover:border-rule transition space-y-2.5"
+                        className="p-4 rounded-none bg-panel border border-rule hover:border-ink-faint transition space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1">
                             <div className="text-xs font-semibold text-ink leading-snug">
                               {c.message}
                             </div>
-                            <div className="flex items-center gap-3 text-[11px] text-ink-dim flex-wrap">
+                            <div className="flex items-center gap-3 text-2xs text-ink-dim flex-wrap">
                               <span className="flex items-center gap-1">
                                 <User className="w-3 h-3 text-ink-faint" />
                                 {c.authorName}
@@ -1285,13 +1287,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {c.commitIntent && (
                               <span
-                                className={`text-[10px] uppercase font-mono px-1.5 py-0.5 rounded font-semibold border ${
+                                className={`text-3xs uppercase font-mono px-1.5 py-0.5 rounded-sm font-semibold border ${
                                   c.commitIntent === "bugfix" || c.commitIntent === "security_patch"
-                                    ? "bg-iron/10 text-iron border-iron/30"
+                                    ? "bg-panel text-iron border-iron/30"
                                     : c.commitIntent === "feature"
                                     ? "bg-verd/10 text-verd border-verd/30"
                                     : c.commitIntent === "refactor"
-                                    ? "bg-warn/10 text-warn border-warn/30"
+                                    ? "bg-panel text-warn border-warn/30"
                                     : "bg-panel-2 text-ink-dim border-rule"
                                 }`}
                               >
@@ -1299,19 +1301,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               </span>
                             )}
                             {c.isDefectFix && (
-                              <span className="inline-flex items-center gap-1 rounded border border-iron/30 bg-iron/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-iron" title="Defect repair">
+                              <span className="inline-flex items-center gap-1 rounded-sm border border-iron/30 bg-panel px-1.5 py-0.5 font-mono text-3xs font-semibold text-iron" title="Defect repair">
                                 <Bug className="h-3 w-3" />
                                 Defect fix
                               </span>
                             )}
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-panel-2 text-ochre border border-rule">
+                            <span className="font-mono text-2xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                               {c.commitHash.slice(0, 7)}
                             </span>
                             {c.insertions !== undefined && (
-                              <span className="text-[10px] font-mono text-verd">+{c.insertions}</span>
+                              <span className="text-3xs font-mono text-verd">+{c.insertions}</span>
                             )}
                             {c.deletions !== undefined && (
-                              <span className="text-[10px] font-mono text-iron">-{c.deletions}</span>
+                              <span className="text-3xs font-mono text-iron">-{c.deletions}</span>
                             )}
                           </div>
                         </div>
@@ -1319,13 +1321,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         {/* Linked PRs & Issues Badges */}
                         {((c.linkedPullRequests && c.linkedPullRequests.length > 0) ||
                           (c.linkedIssues && c.linkedIssues.length > 0)) && (
-                          <div className="pt-2 border-t border-rule/80 flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] text-ink-faint font-medium">Trace Links:</span>
+                          <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                            <span className="text-2xs text-ink-faint font-medium">Trace Links:</span>
                             {c.linkedPullRequests?.map((pr, idx) => (
                               <span
                                 key={idx}
                                 onClick={() => setHistorySubTab("prs")}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-silt/50 hover:bg-silt/50 text-silt border border-silt/30 text-[10px] font-mono cursor-pointer transition"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-silt/10 hover:bg-silt/10 text-silt border border-silt/30 text-3xs font-mono cursor-pointer transition"
                                 title={pr.title || `PR #${pr.prNumber}`}
                               >
                                 <GitPullRequest className="w-3 h-3 text-silt" />
@@ -1336,7 +1338,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               <span
                                 key={idx}
                                 onClick={() => setHistorySubTab("issues")}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-verd/50 hover:bg-verd/50 text-verd border border-verd/30 text-[10px] font-mono cursor-pointer transition"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-verd/10 hover:bg-verd/10 text-verd border border-verd/30 text-3xs font-mono cursor-pointer transition"
                                 title={iss.title || `Issue #${iss.issueNumber}`}
                               >
                                 <CircleDot className="w-3 h-3 text-verd" />
@@ -1348,7 +1350,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                         {c.fileChanges && c.fileChanges.length > 0 && (
                           <div className="pt-1 flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] text-ink-faint">Changed Files:</span>
+                            <span className="text-2xs text-ink-faint">Changed Files:</span>
                             {c.fileChanges.map((fc, idx) => (
                               <span
                                 key={idx}
@@ -1356,7 +1358,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                                   setSelectedHistoryFile(fc.filePath);
                                   setHistorySubTab("trace");
                                 }}
-                                className="cursor-pointer px-1.5 py-0.5 rounded bg-panel hover:bg-panel-2 text-ink-dim font-mono text-[10px] border border-rule hover:border-rule transition"
+                                className="cursor-pointer px-1.5 py-0.5 rounded-sm bg-panel hover:bg-panel-2 text-ink-dim font-mono text-3xs border border-rule hover:border-rule transition"
                               >
                                 {fc.filePath} ({fc.changeType})
                               </span>
@@ -1373,18 +1375,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {/* Provenance Trace Sub-Tab */}
             {historySubTab === "trace" && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-4 p-4 bg-ground/60 border border-rule rounded-xl">
+                <div className="flex items-center justify-between gap-4 p-4 bg-panel border border-rule rounded-none">
                   <div className="space-y-0.5">
                     <div className="text-xs font-semibold text-ink">Select File to Trace Lineage</div>
-                    <div className="text-[11px] text-ink-dim">
+                    <div className="text-2xs text-ink-dim">
                       Discovers the introducing commit, evolution diffs, linked PRs, and resolving issues.
                     </div>
                   </div>
                   {architecture && (
                     <select
+                      aria-label="Lineage file"
                       value={selectedHistoryFile}
                       onChange={(e) => setSelectedHistoryFile(e.target.value)}
-                      className="bg-ground border border-rule text-ink text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-ochre font-mono"
+                      className="bg-well border border-rule text-ink text-xs rounded-sm px-3 py-1.5 focus:outline-none focus:border-ochre font-mono"
                     >
                       <option value="">Select File to Inspect</option>
                       {architecture.majorComponents.map((c) => (
@@ -1399,13 +1402,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {selectedHistoryFile ? (
                   <div className="space-y-4">
                     {/* File Header & Introducing Commit */}
-                    <div className="p-4 rounded-xl bg-ground/80 border border-ochre/30 space-y-4">
+                    <div className="p-4 rounded-none bg-panel border border-ochre/30 space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <FileCode className="w-4 h-4 text-ochre" />
                           <span className="text-xs font-semibold text-ink font-mono">{selectedHistoryFile}</span>
                         </div>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-ochre/10 text-ochre border border-ochre/20">
+                        <span className="text-2xs px-2 py-0.5 rounded-sm bg-ochre/10 text-ochre border border-ochre/20">
                           {historicalTrace
                             ? `${historicalTrace.totalCommits} commits • ${historicalTrace.totalPullRequests} PRs • ${historicalTrace.totalIssues} issues`
                             : "Loading trace..."}
@@ -1413,19 +1416,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       </div>
 
                       {fileHistory?.introducingCommit && (
-                        <div className="p-3 bg-verd/30 border border-verd/30 rounded-lg flex items-start gap-3">
+                        <div className="p-3 bg-verd/10 border border-verd/30 rounded-sm flex items-start gap-3">
                           <CheckCircle2 className="w-4 h-4 text-verd flex-shrink-0 mt-0.5" />
                           <div>
                             <div className="text-xs font-bold text-verd flex items-center gap-2">
                               Introducing Commit (Origin)
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-verd/50 text-verd">
+                              <span className="font-mono text-3xs px-1.5 py-0.5 rounded-sm bg-verd/10 text-verd">
                                 {fileHistory.introducingCommit.commit_hash.slice(0, 7)}
                               </span>
                             </div>
                             <div className="text-xs text-ink mt-1 font-medium">
                               {fileHistory.introducingCommit.message}
                             </div>
-                            <div className="text-[11px] text-ink-dim mt-1 flex items-center gap-3">
+                            <div className="text-2xs text-ink-dim mt-1 flex items-center gap-3">
                               <span>Author: <strong>{fileHistory.introducingCommit.author_name}</strong></span>
                               <span>Date: {fileHistory.introducingCommit.committed_at.slice(0, 10)}</span>
                               <span className="text-verd font-mono">+{fileHistory.introducingCommit.insertions} lines</span>
@@ -1445,12 +1448,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         {historicalTrace.traceChain.map((step, idx) => (
                           <div
                             key={idx}
-                            className="p-4 rounded-xl bg-ground/60 border border-rule space-y-3"
+                            className="p-4 rounded-none bg-well border border-rule space-y-3"
                           >
                             <div className="flex items-start justify-between gap-4">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  className={`px-2 py-0.5 rounded-sm text-3xs font-bold uppercase ${
                                     step.changeType === "added"
                                       ? "bg-verd/10 text-verd border border-verd/20"
                                       : "bg-silt/10 text-silt border border-silt/20"
@@ -1465,32 +1468,32 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                                   {step.message}
                                 </span>
                               </div>
-                              <span className="text-[11px] text-ink-faint">
+                              <span className="text-2xs text-ink-faint">
                                 {step.committedAt.slice(0, 10)} by {step.authorName}
                               </span>
                             </div>
 
                             {/* Chain Nodes */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-rule/80">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-rule">
                               {/* Linked PRs */}
-                              <div className="p-2.5 rounded-lg bg-silt/20 border border-silt/20 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-silt flex items-center gap-1.5">
+                              <div className="p-2.5 rounded-sm bg-silt/20 border border-silt/20 space-y-1.5">
+                                <div className="text-3xs font-bold uppercase text-silt flex items-center gap-1.5">
                                   <GitPullRequest className="w-3 h-3" />
                                   Linked Pull Request ({step.linkedPullRequests.length})
                                 </div>
                                 {step.linkedPullRequests.length === 0 ? (
-                                  <div className="text-[11px] text-ink-faint italic">Direct commit (no PR)</div>
+                                  <div className="text-2xs text-ink-faint italic">Direct commit (no PR)</div>
                                 ) : (
                                   step.linkedPullRequests.map((pr: any, pIdx: number) => (
                                     <div key={pIdx} className="text-xs space-y-0.5">
                                       <div className="text-silt font-semibold flex items-center gap-1.5">
                                         PR #{pr.number}: {pr.title}
-                                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-silt/60 text-silt uppercase">
+                                        <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-silt/10 text-silt uppercase">
                                           {pr.state}
                                         </span>
                                       </div>
                                       {pr.linked_issues && pr.linked_issues.length > 0 && (
-                                        <div className="text-[10px] text-verd">
+                                        <div className="text-3xs text-verd">
                                           Resolves: {pr.linked_issues.map((i: any) => `#${i.number}`).join(", ")}
                                         </div>
                                       )}
@@ -1500,23 +1503,23 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               </div>
 
                               {/* Linked Issues */}
-                              <div className="p-2.5 rounded-lg bg-verd/20 border border-verd/20 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-verd flex items-center gap-1.5">
+                              <div className="p-2.5 rounded-sm bg-verd/20 border border-verd/20 space-y-1.5">
+                                <div className="text-3xs font-bold uppercase text-verd flex items-center gap-1.5">
                                   <CircleDot className="w-3 h-3" />
                                   Linked Issue / Requirement ({step.linkedIssues.length})
                                 </div>
                                 {step.linkedIssues.length === 0 ? (
-                                  <div className="text-[11px] text-ink-faint italic">No direct issue closure tagged</div>
+                                  <div className="text-2xs text-ink-faint italic">No direct issue closure tagged</div>
                                 ) : (
                                   step.linkedIssues.map((iss: any, iIdx: number) => (
                                     <div key={iIdx} className="text-xs space-y-0.5">
                                       <div className="text-verd font-semibold flex items-center gap-1.5">
                                         Issue #{iss.number}: {iss.title}
-                                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-verd/60 text-verd uppercase">
+                                        <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-verd/10 text-verd uppercase">
                                           {iss.state}
                                         </span>
                                       </div>
-                                      <div className="text-[10px] text-ink-dim">
+                                      <div className="text-3xs text-ink-dim">
                                         Link Type: <strong>{iss.link_type}</strong>
                                       </div>
                                     </div>
@@ -1530,8 +1533,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     )}
                   </div>
                 ) : (
-                  <div className="py-12 text-center text-ink-faint text-sm">
-                    Select a component file above to inspect its full Code &rarr; Commit &rarr; PR &rarr; Issue lineage.
+                  <div className="border border-dashed border-rule px-6 py-14 text-center">
+                    <p className="text-sm font-medium text-ink-dim">No lineage selected</p>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-ink-faint">
+                      Select a component file above to inspect its full Code &rarr; Commit &rarr; PR &rarr; Issue lineage.
+                    </p>
                   </div>
                 )}
               </div>
@@ -1548,7 +1554,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   pullRequests.map((pr) => (
                     <div
                       key={pr.id || pr.number}
-                      className="p-4 rounded-xl bg-ground/60 border border-rule space-y-2.5 hover:border-rule transition"
+                      className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1">
@@ -1558,12 +1564,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               PR #{pr.number}: {pr.title}
                             </span>
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                              className={`text-3xs px-2 py-0.5 rounded-sm font-bold uppercase ${
                                 pr.state === "merged"
-                                  ? "bg-silt/10 text-silt border border-silt/20"
+                                  ? "bg-verd/10 text-verd border border-verd/20"
                                   : pr.state === "closed"
-                                  ? "bg-iron/10 text-iron border border-iron/20"
-                                  : "bg-verd/10 text-verd border border-verd/20"
+                                  ? "bg-panel text-iron border border-iron/20"
+                                  : "bg-silt/10 text-silt border border-silt/20"
                               }`}
                             >
                               {pr.state}
@@ -1572,7 +1578,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           {pr.body && (
                             <p className="text-xs text-ink-dim line-clamp-2">{pr.body}</p>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-ink-faint pt-1">
+                          <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{pr.author}</strong></span>
                             {pr.mergedAt && (
                               <span>Merged: {pr.mergedAt.slice(0, 10)}</span>
@@ -1585,7 +1591,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             {pr.labels.map((lbl, idx) => (
                               <span
                                 key={idx}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-panel-2 text-ink-dim border border-rule font-mono"
+                                className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule font-mono"
                               >
                                 {lbl}
                               </span>
@@ -1596,13 +1602,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                       {/* Linked Issues */}
                       {pr.linkedIssues && pr.linkedIssues.length > 0 && (
-                        <div className="pt-2 border-t border-rule/80 flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-ink-faint">Resolves Issues:</span>
+                        <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                          <span className="text-2xs text-ink-faint">Resolves Issues:</span>
                           {pr.linkedIssues.map((iss, idx) => (
                             <span
                               key={idx}
                               onClick={() => setHistorySubTab("issues")}
-                              className="cursor-pointer text-[10px] px-2 py-0.5 rounded bg-verd/50 text-verd border border-verd/30 font-mono flex items-center gap-1"
+                              className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-verd/10 text-verd border border-verd/30 font-mono flex items-center gap-1"
                             >
                               <CircleDot className="w-2.5 h-2.5" />
                               Issue #{iss.issueNumber} ({iss.linkType})
@@ -1627,7 +1633,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   issues.map((issue) => (
                     <div
                       key={issue.id || issue.number}
-                      className="p-4 rounded-xl bg-ground/60 border border-rule space-y-2.5 hover:border-rule transition"
+                      className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1">
@@ -1637,10 +1643,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               Issue #{issue.number}: {issue.title}
                             </span>
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                              className={`text-3xs px-2 py-0.5 rounded-sm font-bold uppercase ${
                                 issue.state === "closed"
-                                  ? "bg-silt/10 text-silt border border-silt/20"
-                                  : "bg-verd/10 text-verd border border-verd/20"
+                                  ? "bg-verd/10 text-verd border border-verd/20"
+                                  : "bg-panel text-warn border border-warn/20"
                               }`}
                             >
                               {issue.state}
@@ -1649,7 +1655,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           {issue.body && (
                             <p className="text-xs text-ink-dim line-clamp-2">{issue.body}</p>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-ink-faint pt-1">
+                          <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{issue.author}</strong></span>
                             {issue.closedAt && (
                               <span>Closed: {issue.closedAt.slice(0, 10)}</span>
@@ -1662,7 +1668,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             {issue.labels.map((lbl, idx) => (
                               <span
                                 key={idx}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-panel-2 text-ink-dim border border-rule font-mono"
+                                className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule font-mono"
                               >
                                 {lbl}
                               </span>
@@ -1673,13 +1679,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                       {/* Linked PRs */}
                       {issue.linkedPullRequests && issue.linkedPullRequests.length > 0 && (
-                        <div className="pt-2 border-t border-rule/80 flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-ink-faint">Addressed in PR:</span>
+                        <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                          <span className="text-2xs text-ink-faint">Addressed in PR:</span>
                           {issue.linkedPullRequests.map((pr, idx) => (
                             <span
                               key={idx}
                               onClick={() => setHistorySubTab("prs")}
-                              className="cursor-pointer text-[10px] px-2 py-0.5 rounded bg-silt/50 text-silt border border-silt/30 font-mono flex items-center gap-1"
+                              className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/30 font-mono flex items-center gap-1"
                             >
                               <GitPullRequest className="w-2.5 h-2.5" />
                               PR #{pr.prNumber} ({pr.linkType})
@@ -1697,24 +1703,24 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {historySubTab === "retrieval" && (
               <div className="space-y-6">
                 {/* Search & Filter Header Box */}
-                <div className="p-5 rounded-xl bg-ground/80 border border-rule space-y-4">
+                <div className="p-5 rounded-none bg-panel border border-rule space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-lg text-silt">
+                      <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-sm text-silt">
                         <Target className="w-4 h-4" />
                       </div>
                       <div>
-                        <h5 className="text-xs font-semibold text-ink">
+                        <h3 className="text-xs font-semibold text-ink">
                           Deterministic Historical Retrieval Engine
-                        </h5>
-                        <p className="text-[11px] text-ink-dim">
+                        </h3>
+                        <p className="text-2xs text-ink-dim">
                           Multi-attribute querying across Commits, Pull Requests, and Issues without LLM invocation.
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-silt/10 text-silt border border-silt/20 font-mono">
+                      <span className="text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/20 font-mono">
                         Zero LLM Calls &bull; 100% Deterministic
                       </span>
                     </div>
@@ -1730,13 +1736,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalQuery(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Search commit messages, PR titles/bodies, and issue descriptions (e.g. 'stripe payment', 'fix: crash', '#45')..."
-                        className="w-full bg-panel border border-rule rounded-lg pl-9 pr-4 py-2 text-xs text-ink placeholder-rule focus:outline-none focus:border-silt font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm pl-9 pr-4 py-2 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
                     <button
                       onClick={handleExecuteRetrieval}
                       disabled={retrievalLoading}
-                      className="px-4 py-2 bg-silt hover:bg-silt disabled:opacity-50 text-ink rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-lift"
+                      className="px-4 py-2 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-semibold transition flex items-center gap-1.5"
                     >
                       {retrievalLoading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1748,9 +1754,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   </div>
 
                   {/* Advanced Multi-Attribute Filters Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-rule/80">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-rule">
                     <div>
-                      <label className="text-[11px] font-medium text-ink-dim block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Symbol Scope:
                       </label>
                       <input
@@ -1759,12 +1765,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalSymbol(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Symbol name (e.g. Order, processPayment)..."
-                        className="w-full bg-panel border border-rule rounded-lg px-2.5 py-1.5 text-xs text-ink placeholder-rule focus:outline-none focus:border-silt font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-ink-dim block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Component / File Path:
                       </label>
                       <input
@@ -1773,12 +1779,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalPath(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Path prefix (e.g. src/services, app/)..."
-                        className="w-full bg-panel border border-rule rounded-lg px-2.5 py-1.5 text-xs text-ink placeholder-rule focus:outline-none focus:border-silt font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-ink-dim block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Author Name / Email:
                       </label>
                       <input
@@ -1787,18 +1793,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalAuthor(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Author (e.g. Shlok, core@)..."
-                        className="w-full bg-panel border border-rule rounded-lg px-2.5 py-1.5 text-xs text-ink placeholder-rule focus:outline-none focus:border-silt font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-ink-dim block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Artifact Filter:
                       </label>
                       <select
+                        aria-label="Retrieval artifact filter"
                         value={retrievalType}
                         onChange={(e) => setRetrievalType(e.target.value as any)}
-                        className="w-full bg-panel border border-rule rounded-lg px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-silt font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-silt font-mono"
                       >
                         <option value="all">All Artifacts (Commits + PRs + Issues)</option>
                         <option value="commit">Commits Only</option>
@@ -1811,8 +1818,8 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                 {/* Evidence Summary Banner */}
                 {evidenceSummary && (
-                  <div className="p-4 rounded-xl bg-ground/60 border border-silt/20 flex items-start gap-3">
-                    <div className="p-2 bg-silt/10 rounded-lg text-silt flex-shrink-0 mt-0.5">
+                  <div className="p-4 rounded-none bg-panel border border-silt/20 flex items-start gap-3">
+                    <div className="p-2 bg-silt/10 rounded-sm text-silt flex-shrink-0 mt-0.5">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div className="flex-1">
@@ -1828,7 +1835,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                 {/* Symbol Evolution Timeline Inspector */}
                 {symbolHistoryData && (
-                  <div className="p-5 rounded-xl bg-ground/90 border border-ochre/30 space-y-4">
+                  <div className="p-5 rounded-none bg-panel border border-ochre/30 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
                       <div>
                         <div className="flex items-center gap-2">
@@ -1837,15 +1844,15 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             Symbol Evolution: {symbolHistoryData.symbolName}
                           </h5>
                         </div>
-                        <p className="text-[11px] text-ink-dim font-mono mt-0.5">
+                        <p className="text-2xs text-ink-dim font-mono mt-0.5">
                           {symbolHistoryData.filePath}
                           {symbolHistoryData.lineStart && ` (lines ${symbolHistoryData.lineStart}-${symbolHistoryData.lineEnd})`}
                         </p>
                       </div>
 
                       {symbolHistoryData.introducingCommit && (
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-warn/10 border border-warn/20 rounded-lg text-xs text-warn">
-                          <span className="text-[10px] uppercase font-bold text-warn">Origin:</span>
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-panel border border-warn/20 rounded-sm text-xs text-warn">
+                          <span className="text-3xs uppercase font-bold text-warn">Origin:</span>
                           <span className="font-mono font-semibold">{symbolHistoryData.introducingCommit.commitHash.slice(0, 7)}</span>
                           <span className="text-ink-dim">&bull; {symbolHistoryData.introducingCommit.authorName}</span>
                         </div>
@@ -1854,23 +1861,23 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                     {/* Timeline Events */}
                     <div className="space-y-3">
-                      <div className="text-[11px] font-semibold text-ink-dim uppercase tracking-wider">
+                      <div className="text-2xs font-semibold text-ink-dim uppercase tracking-wider">
                         Evolutionary Milestones ({symbolHistoryData.evolutionTimeline.length})
                       </div>
                       <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                         {symbolHistoryData.evolutionTimeline.map((ev, idx) => (
                           <div
                             key={idx}
-                            className="p-3 rounded-lg bg-panel border border-rule flex items-start justify-between gap-3 text-xs"
+                            className="p-3 rounded-sm bg-panel border border-rule flex items-start justify-between gap-3 text-xs"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono uppercase font-bold ${
+                                  className={`px-1.5 py-0.5 rounded-sm text-3xs font-mono uppercase font-bold ${
                                     ev.eventType === "introduction"
-                                      ? "bg-warn/20 text-warn border border-warn/30"
+                                      ? "bg-panel text-warn border border-warn/30"
                                       : ev.eventType === "symbol_modification"
-                                      ? "bg-ochre/20 text-ochre border border-ochre/30"
+                                      ? "bg-ochre/10 text-ochre border border-ochre/30"
                                       : "bg-panel-2 text-ink-dim"
                                   }`}
                                 >
@@ -1882,7 +1889,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               <div className="text-ink-dim text-xs font-mono">{ev.summary}</div>
                             </div>
 
-                            <div className="text-[11px] text-ink-faint flex-shrink-0 font-mono">
+                            <div className="text-2xs text-ink-faint flex-shrink-0 font-mono">
                               {ev.timestamp.slice(0, 10)}
                             </div>
                           </div>
@@ -1895,17 +1902,17 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {/* Ranked Evidence Results */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h5 className="text-xs font-semibold text-ink-dim uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-xs font-semibold text-ink-dim uppercase tracking-wider flex items-center gap-2">
                       <ShieldCheck className="w-4 h-4 text-silt" />
                       Ranked Historical Evidence Records ({retrievedEvidence.length})
-                    </h5>
-                    <span className="text-[11px] text-ink-faint">
+                    </h3>
+                    <span className="text-2xs text-ink-faint">
                       Ranked by query relevance &bull; recency &bull; confidence
                     </span>
                   </div>
 
                   {retrievedEvidence.length === 0 ? (
-                    <div className="py-12 text-center bg-ground/40 rounded-xl border border-rule">
+                    <div className="py-12 text-center bg-panel rounded-none border border-rule">
                       <Target className="w-8 h-8 text-ink-faint mx-auto mb-3" />
                       <p className="text-ink-dim text-sm font-medium">No matching historical evidence found.</p>
                       <p className="text-ink-faint text-xs mt-1">
@@ -1917,21 +1924,21 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       {retrievedEvidence.map((ev) => (
                         <div
                           key={ev.id}
-                          className="p-4 rounded-xl bg-ground/80 border border-rule/90 hover:border-silt/30 transition space-y-3"
+                          className="p-4 rounded-none bg-panel border border-rule hover:border-silt/40 transition space-y-3"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="flex items-start gap-2.5">
                               <div className="mt-0.5">
                                 {ev.sourceType === "commit" ? (
-                                  <div className="p-1.5 bg-warn/10 border border-warn/20 rounded-md text-warn">
+                                  <div className="p-1.5 bg-panel border border-warn/20 rounded-sm text-warn">
                                     <GitCommit className="w-3.5 h-3.5" />
                                   </div>
                                 ) : ev.sourceType === "pull_request" ? (
-                                  <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-md text-silt">
+                                  <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-sm text-silt">
                                     <GitPullRequest className="w-3.5 h-3.5" />
                                   </div>
                                 ) : (
-                                  <div className="p-1.5 bg-verd/10 border border-verd/20 rounded-md text-verd">
+                                  <div className="p-1.5 bg-verd/10 border border-verd/20 rounded-sm text-verd">
                                     <CircleDot className="w-3.5 h-3.5" />
                                   </div>
                                 )}
@@ -1940,12 +1947,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               <div>
                                 <div className="text-xs font-semibold text-ink flex items-center gap-2 flex-wrap">
                                   <span>{ev.title}</span>
-                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-panel-2 text-ink-dim border border-rule">
+                                  <span className="text-3xs font-mono px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                                     {ev.id}
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-3 text-[11px] text-ink-dim mt-1 flex-wrap">
+                                <div className="flex items-center gap-3 text-2xs text-ink-dim mt-1 flex-wrap">
                                   {ev.author && <span>Author: <strong className="text-ink-dim">{ev.author}</strong></span>}
                                   {ev.timestamp && <span>Timestamp: {ev.timestamp.slice(0, 10)}</span>}
                                   <span>Match Score: <strong className="text-silt">{Math.round(ev.score * 100)}%</strong></span>
@@ -1956,18 +1963,18 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           </div>
 
                           {/* Snippet Block */}
-                          <div className="p-3 bg-panel rounded-lg border border-rule text-xs font-mono text-ink-dim whitespace-pre-wrap leading-relaxed">
+                          <div className="p-3 bg-panel rounded-sm border border-rule text-xs font-mono text-ink-dim whitespace-pre-wrap leading-relaxed">
                             {ev.snippet}
                           </div>
 
                           {/* Citations & Trace Tags */}
                           {ev.citations && ev.citations.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-rule/80">
-                              <span className="text-[11px] text-ink-faint">Citations:</span>
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-rule">
+                              <span className="text-2xs text-ink-faint">Citations:</span>
                               {ev.citations.map((cite, idx) => (
                                 <span
                                   key={idx}
-                                  className="text-[10px] px-2 py-0.5 rounded bg-silt/40 text-silt border border-silt/30 font-mono"
+                                  className="text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/30 font-mono"
                                 >
                                   {cite}
                                 </span>
@@ -1991,13 +1998,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {/* Target Header Bar */}
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-rule">
               <div>
-                <h4 className="text-sm font-semibold text-ink flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-silt" />
                   Canonical ProjectContext
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-silt/10 text-silt border border-silt/20">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/20">
                     Single Knowledge Source
                   </span>
-                </h4>
+                </h3>
                 <p className="text-xs text-ink-dim mt-0.5">
                   One structured context model shared between Human UI and AI/Agent reasoning.
                 </p>
@@ -2008,9 +2015,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-ink-dim">Context Scope:</span>
                   <select
+                    aria-label="ProjectContext scope"
                     value={selectedContextComp}
                     onChange={(e) => setSelectedContextComp(e.target.value)}
-                    className="bg-ground border border-rule text-ink text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-silt font-mono"
+                    className="bg-well border border-rule text-ink text-xs rounded-sm px-3 py-1.5 focus:outline-none focus:border-silt font-mono"
                   >
                     <option value="">Full Repository Context</option>
                     {architecture.majorComponents.map((c) => (
@@ -2026,11 +2034,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {projectContext ? (
               <div className="space-y-6">
                 {/* Meta & Provenance Pill Bar */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-ground/60 p-3.5 rounded-xl border border-rule">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-panel p-3.5 border border-rule">
                   <div className="flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-verd flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-ink-faint uppercase font-semibold">Confidence</div>
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Confidence</div>
                       <div className="text-xs font-bold text-verd">
                         {Math.round(projectContext.confidence * 100)}% Verified
                       </div>
@@ -2040,7 +2048,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   <div className="flex items-center gap-2">
                     <FileCheck className="w-4 h-4 text-ochre flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-ink-faint uppercase font-semibold">Entities &amp; Edges</div>
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Entities &amp; Edges</div>
                       <div className="text-xs font-bold text-ink">
                         {projectContext.entities.length} entities &bull; {projectContext.relationships.length} rels
                       </div>
@@ -2050,17 +2058,17 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   <div className="flex items-center gap-2">
                     <HelpCircle className="w-4 h-4 text-warn flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-ink-faint uppercase font-semibold">Identified Unknowns</div>
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Identified Unknowns</div>
                       <div className="text-xs font-bold text-warn">
                         {projectContext.unknowns.length} gaps flagged
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <FileCode className="w-4 h-4 text-silt flex-shrink-0" />
-                    <div>
-                      <div className="text-[10px] text-ink-faint uppercase font-semibold">Provenance</div>
+                    <div className="min-w-0">
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Provenance</div>
                       <div className="text-xs font-mono font-medium text-silt truncate">
                         {projectContext.provenance}
                       </div>
@@ -2071,13 +2079,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {/* Dual Views: Human Markdown vs AI/Agent Prompt */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* 1. Human UI View */}
-                  <div className="bg-ground/80 p-5 rounded-xl border border-rule space-y-4">
+                  <div className="bg-panel p-5 border border-rule space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-ochre uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5" />
                         Human UI View (Markdown Projection)
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-ochre/10 text-ochre border border-ochre/20">
+                      <span className="text-3xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                         Rendered for Developer
                       </span>
                     </div>
@@ -2088,10 +2096,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   </div>
 
                   {/* 2. AI / Agent Context Block */}
-                  <div className="bg-ground/80 p-5 rounded-xl border border-rule space-y-4 flex flex-col justify-between">
+                  <div className="bg-panel p-5 border border-rule space-y-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-silt uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5" />
                           AI / Agent Projection (Token-Efficient)
                         </span>
@@ -2101,19 +2109,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             setCopiedLlm(true);
                             setTimeout(() => setCopiedLlm(false), 1500);
                           }}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-silt/10 hover:bg-silt/20 border border-silt/20 rounded text-[11px] text-silt transition"
+                          className="flex items-center gap-1 px-2.5 py-1 bg-panel-2 hover:bg-rule border border-rule rounded-sm text-2xs text-ink-dim transition"
                         >
                           {copiedLlm ? <Check className="w-3 h-3 text-verd" /> : <Copy className="w-3 h-3" />}
                           {copiedLlm ? "Copied!" : "Copy Agent Prompt"}
                         </button>
                       </div>
 
-                      <pre className="p-3 bg-panel rounded-lg text-[11px] font-mono text-silt/90 whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-[380px] border border-silt/10">
+                      <pre className="p-3 bg-well rounded-sm text-2xs font-mono text-ink-dim whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-[380px] border border-rule">
                         {projectContext.llmPromptContext}
                       </pre>
                     </div>
 
-                    <div className="flex items-start gap-1.5 border-t border-rule-soft pt-3 text-[11px] text-ink-faint">
+                    <div className="flex items-start gap-1.5 border-t border-rule-soft pt-3 text-2xs text-ink-faint">
                       <Info className="mt-0.5 h-3 w-3 shrink-0" />
                       <span>
                         <strong className="text-ink-dim">Unified pipeline:</strong> Both Human UI and LLM reasoning consume this exact same <code>ProjectContext</code> structure.
@@ -2124,24 +2132,24 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                 {/* Unknowns & Architectural Gaps Panel */}
                 {projectContext.unknowns.length > 0 && (
-                  <div className="bg-ground/80 p-5 rounded-xl border border-warn/20">
-                    <h5 className="text-xs font-semibold text-warn uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <div className="bg-panel p-5 border border-warn/30">
+                    <h4 className="text-xs font-semibold text-warn uppercase tracking-wider mb-3 flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4" />
                       Identified Uncertainties &amp; Gaps ({projectContext.unknowns.length})
-                    </h5>
+                    </h4>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-y divide-rule-soft">
                       {projectContext.unknowns.map((u, i) => (
                         <div
                           key={i}
-                          className="p-3 rounded-lg bg-panel border border-rule flex items-start gap-2 text-xs"
+                          className="p-3 flex items-start gap-2 text-xs"
                         >
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-bold flex-shrink-0 ${
+                            className={`px-1.5 py-0.5 rounded-sm text-3xs uppercase font-bold flex-shrink-0 ${
                               u.severity === "high"
-                                ? "bg-iron/10 text-iron border border-iron/20"
+                                ? "bg-panel text-iron border border-iron/20"
                                 : u.severity === "medium"
-                                ? "bg-warn/10 text-warn border border-warn/20"
+                                ? "bg-panel text-warn border border-warn/20"
                                 : "bg-panel-2 text-ink-dim"
                             }`}
                           >
@@ -2149,7 +2157,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           </span>
                           <div>
                             <div className="font-mono text-ink font-medium">{u.target}</div>
-                            <div className="text-ink-dim text-[11px] mt-0.5">{u.description}</div>
+                            <div className="text-ink-dim text-2xs mt-0.5">{u.description}</div>
                           </div>
                         </div>
                       ))}
@@ -2202,10 +2210,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           <div className="space-y-8">
             {/* 1. Quick Ingest Templates */}
             <div>
-              <h4 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
                 <Play className="w-4 h-4 text-ochre" />
                 Option 1: Load Pre-Built Codebase Templates
-              </h4>
+              </h3>
               <p className="text-xs text-ink-dim mb-4">
                 Instant full-stack architectures with modules, interfaces, and test relationships.
               </p>
@@ -2218,8 +2226,8 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-baseline gap-2">
-                        <h5 className="text-sm font-medium text-ink">{tpl.label}</h5>
-                        <span className="font-mono text-3xs tabular-nums text-ink-faint">
+                        <h4 className="text-sm font-medium text-ink">{tpl.label}</h4>
+                        <span className="font-mono text-2xs tabular-nums text-ink-dim">
                           {Object.keys(tpl.files).length} files ·{" "}
                           {tpl.commits?.length || 0} commits
                         </span>
@@ -2247,10 +2255,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
             {/* 2. Custom Code Editor */}
             <div className="pt-6 border-t border-rule">
-              <h4 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
                 <FilePlus className="w-4 h-4 text-ochre" />
                 Option 2: Add Custom Code Files
-              </h4>
+              </h3>
               <p className="text-xs text-ink-dim mb-4">
                 Paste any TypeScript, JavaScript, or Python code to parse with Tree-sitter.
               </p>
@@ -2263,7 +2271,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     value={customPath}
                     onChange={(e) => setCustomPath(e.target.value)}
                     placeholder="e.g. src/services/PaymentService.ts or app/models.py"
-                    className="w-full bg-panel border border-rule rounded-lg px-3 py-1.5 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
+                    className="w-full bg-panel border border-rule rounded-sm px-3 py-1.5 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
                   />
                 </div>
 
@@ -2274,14 +2282,14 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     value={customCode}
                     onChange={(e) => setCustomCode(e.target.value)}
                     placeholder="Paste code here..."
-                    className="w-full bg-panel border border-rule rounded-lg p-3 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
+                    className="w-full bg-panel border border-rule rounded-sm p-3 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
                   />
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
                   <button
                     onClick={handleStageFile}
-                    className="px-3.5 py-1.5 bg-panel-2 hover:bg-rule text-ink rounded-lg text-xs font-medium transition"
+                    className="px-3.5 py-1.5 bg-panel-2 hover:bg-rule text-ink rounded-sm text-xs font-medium transition"
                   >
                     + Stage File ({Object.keys(stagedFiles).length} staged)
                   </button>
@@ -2308,7 +2316,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       }
                     }}
                     disabled={ingesting || (!customPath.trim() && Object.keys(stagedFiles).length === 0)}
-                    className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright-bright disabled:opacity-50 text-ink rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-lift"
+                    className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-medium transition flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${ingesting ? "animate-spin" : ""}`} />
                     {ingesting ? "Parsing AST..." : "Parse & Index Now"}
@@ -2316,9 +2324,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 </div>
 
                 {Object.keys(stagedFiles).length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-rule/80">
+                  <div className="mt-3 pt-3 border-t border-rule">
                     <div className="text-xs text-ink-dim font-medium mb-1">Staged Files:</div>
-                    <ul className="text-xs font-mono text-ochre space-y-1">
+                    <ul className="text-xs font-mono text-ink-dim space-y-1">
                       {Object.keys(stagedFiles).map((p) => (
                         <li key={p}>• {p}</li>
                       ))}

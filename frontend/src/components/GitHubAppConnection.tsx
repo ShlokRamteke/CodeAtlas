@@ -93,7 +93,7 @@ export function GitHubAppConnection() {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-rule bg-panel/60 px-4 py-3 text-xs text-ink-dim">
+      <div className="border border-rule bg-panel px-4 py-3 text-xs text-ink-dim">
         Checking GitHub connection...
       </div>
     );
@@ -104,15 +104,13 @@ export function GitHubAppConnection() {
   const hasInstallation = installations.length > 0;
 
   return (
-    <div className="rounded-xl border border-rule bg-panel/60 p-4 space-y-3 text-left">
+    <div className="border border-rule bg-panel p-4 space-y-3 text-left">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-panel-2 border border-rule text-ink">
-            <Github className="w-4 h-4" />
-          </div>
+          <Github className="h-5 w-5 text-ink-dim" />
           <div>
             <p className="text-sm font-semibold text-ink">GitHub App</p>
-            <p className="text-[11px] text-ink-dim">
+            <p className="text-2xs text-ink-dim">
               Read-only access to repositories, pull requests and issues.
             </p>
           </div>
@@ -123,7 +121,7 @@ export function GitHubAppConnection() {
             {!hasInstallation && (
               <a
                 href={githubInstallStartUrl("/")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-ochre/40 bg-ochre/20 px-3 py-1.5 text-xs font-semibold text-ochre hover:bg-ochre/30"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-ochre/40 bg-ochre/10 px-3 py-1.5 text-xs font-semibold text-ochre hover:bg-ochre/15"
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Install read-only app
@@ -132,7 +130,7 @@ export function GitHubAppConnection() {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rule px-3 py-1.5 text-xs font-medium text-ink-dim hover:bg-panel-2"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-rule px-3 py-1.5 text-xs font-medium text-ink-dim hover:bg-panel-2"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign out
@@ -143,7 +141,7 @@ export function GitHubAppConnection() {
         {!notConfigured && !session?.authenticated && (
           <a
             href={githubOAuthStartUrl("/")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-ink-dim hover:bg-ink-faint"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-ochre px-3 py-1.5 text-xs font-semibold text-ground hover:bg-ochre-bright"
           >
             <Github className="w-3.5 h-3.5" />
             Sign in with GitHub
@@ -152,7 +150,7 @@ export function GitHubAppConnection() {
       </div>
 
       {notConfigured && (
-        <div className="flex items-start gap-2 rounded-lg border border-warn/20 bg-warn/10 p-2.5 text-[11px] text-warn">
+        <div className="flex items-start gap-2 rounded-sm border border-warn/20 bg-panel p-2.5 text-2xs text-warn">
           <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
           <span>
             {!session ? (
@@ -171,10 +169,10 @@ export function GitHubAppConnection() {
 
       {banner && (
         <div
-          className={`flex items-center gap-2 rounded-lg border p-2.5 text-[11px] ${
+          className={`flex items-center gap-2 rounded-sm border p-2.5 text-2xs ${
             banner.tone === "success"
               ? "border-verd/20 bg-verd/10 text-verd"
-              : "border-iron/20 bg-iron/10 text-iron"
+              : "border-iron/20 bg-panel text-iron"
           }`}
         >
           {banner.tone === "success" ? (
@@ -213,28 +211,28 @@ export function GitHubAppConnection() {
           </div>
 
           {hasInstallation ? (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-rule-soft border-y border-rule-soft">
               {installations.map((installation) => (
                 <li
                   key={installation.installationId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-ground/60 px-2.5 py-1.5 text-[11px]"
+                  className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-2xs"
                 >
                   <span className="font-mono text-ink">{installation.accountLogin}</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="rounded-sm border border-rule px-1.5 py-0.5 text-[10px] text-ink-dim">
+                    <span className="rounded-sm border border-rule px-1.5 py-0.5 text-3xs text-ink-dim">
                       {installation.repositoriesCount} repos
                     </span>
                     <span
-                      className={`rounded-sm border px-1.5 py-0.5 text-[10px] ${
+                      className={`rounded-sm border px-1.5 py-0.5 text-3xs ${
                         installation.readOnly
                           ? "border-verd/30 bg-verd/10 text-verd"
-                          : "border-iron/30 bg-iron/10 text-iron"
+                          : "border-iron/30 bg-panel text-iron"
                       }`}
                     >
                       {installation.readOnly ? "read-only" : "write access"}
                     </span>
                     {installation.suspended && (
-                      <span className="rounded-sm border border-warn/30 bg-warn/10 px-1.5 py-0.5 text-[10px] text-warn">
+                      <span className="rounded-sm border border-warn/30 bg-panel px-1.5 py-0.5 text-3xs text-warn">
                         suspended
                       </span>
                     )}
@@ -243,7 +241,7 @@ export function GitHubAppConnection() {
               ))}
             </ul>
           ) : (
-            <p className="text-[11px] text-ink-faint">
+            <p className="text-2xs text-ink-faint">
               No installation yet. Install the read-only app to sync selected repositories.
             </p>
           )}
@@ -253,7 +251,7 @@ export function GitHubAppConnection() {
               href={session.user.htmlUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-ink-dim hover:text-ink"
+              className="inline-flex items-center gap-1 text-2xs text-ink-dim hover:text-ink"
             >
               View GitHub profile
               <ExternalLink className="w-3 h-3" />

@@ -361,6 +361,12 @@ developer understand a proposed change before implementation.
   - Shell rebuilt as a chart title block: route mark, wordmark with "Sectional · pre-change" subtitle, aerodrome selector with branch, edition tag, 2px ink rule; the work-area rail became a colour-keyed legend (no numbered tabs).
   - Intake rebuilt around an investigation route strip; disabled primary buttons and the empty investigation state corrected for the light palette; Mermaid switched to its light base theme.
   - `DESIGN.md` and `.impeccable/design.json` rewritten from the built system. Verification: typecheck, 16/16 frontend tests, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 plus Structure, History, Engineering Context, and Investigation views.
+- **Sectional Chart section-alignment pass (`feat/redesign-core-log`)**:
+  - Aligned every remaining work area to the Sectional Chart system: Structure (Components grid/topology, Symbols, Relationships, C4 export), History (Evolution, Commits, Lineage, Pull requests, Issues, Search & evidence), Context (Engineering context, ProjectContext), Investigation, and Add/index.
+  - Replaced legacy card grids with divided metric strips (C4 summary, investigation blast radius, Kamei metrics, health), removed non-overlay `shadow-lift` and `rounded-xl`/`lg` card shells, and kept panels square with 1px neatlines.
+  - Reserved magenta for the route and active navigation: kind, relationship-type, commit-hash, and evidence chips are neutral; PR state now maps merged→green, open→cobalt, closed→red, and issue state maps closed→green, open→warning.
+  - Fixed ProjectContext provenance overflow, added a proper Lineage empty state, and aligned the Mermaid C4 diagram (external-system cobalt fill, cream text on magenta nodes) with the chart palette.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; desktop views reviewed live at 1440 and intake at 390×844; Lighthouse accessibility 100 on Overview, Components, Symbols, C4, Commits, Pull requests, Search & evidence, Engineering context, ProjectContext, Investigation, and Add/index after contrast, meter-label, select-label, and heading-order fixes; `tests/test_c4_export.py` 20 passed, ruff clean.
 
 ## Remaining
 

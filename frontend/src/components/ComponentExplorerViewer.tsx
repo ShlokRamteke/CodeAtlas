@@ -286,7 +286,7 @@ export function ComponentExplorerViewer({
               placeholder="Search components, file paths, or symbols..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-lg bg-ground border border-rule text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre transition"
+              className="w-full pl-9 pr-4 py-2 rounded-sm bg-well border border-rule text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre transition"
             />
             {searchQuery && (
               <button
@@ -299,12 +299,12 @@ export function ComponentExplorerViewer({
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-ground p-1 rounded-lg border border-rule self-start md:self-auto">
+          <div className="flex items-center gap-1 bg-panel p-1 rounded-sm border border-rule self-start md:self-auto">
             <button
               onClick={() => setViewMode("grid")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition ${
                 viewMode === "grid"
-                  ? "bg-ochre text-ground"
+                  ? "bg-ochre/10 text-ochre font-semibold"
                   : "text-ink-dim hover:text-ink"
               }`}
             >
@@ -313,9 +313,9 @@ export function ComponentExplorerViewer({
             </button>
             <button
               onClick={() => setViewMode("topology")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition ${
                 viewMode === "topology"
-                  ? "bg-ochre text-ground"
+                  ? "bg-ochre/10 text-ochre font-semibold"
                   : "text-ink-dim hover:text-ink"
               }`}
             >
@@ -326,18 +326,18 @@ export function ComponentExplorerViewer({
         </div>
 
         {/* Filter Chips & Sorting */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-rule/60 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-rule-soft text-xs">
           {/* Role Filters */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-ink-faint text-[11px] font-medium mr-1">Role:</span>
+            <span className="text-ink-faint text-2xs font-medium mr-1">Role:</span>
             {["all", "service", "controller", "repository", "entity", "middleware", "utility"].map(
               (role) => (
                 <button
                   key={role}
                   onClick={() => setSelectedRole(role)}
-                  className={`px-2 py-0.5 rounded text-[11px] capitalize font-medium transition ${
+                  className={`px-2 py-0.5 rounded-sm text-2xs capitalize font-medium transition ${
                     selectedRole === role
-                      ? "bg-ochre/20 text-ochre border border-ochre/40"
+                      ? "bg-ochre/10 text-ochre border border-ochre/40"
                       : "bg-ground text-ink-dim border border-rule hover:text-ink"
                   }`}
                 >
@@ -350,11 +350,12 @@ export function ComponentExplorerViewer({
           {/* Test Coverage & Sorting Dropdowns */}
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <span className="text-ink-faint text-[11px]">Testing:</span>
+              <span className="text-ink-faint text-2xs">Testing:</span>
               <select
+                aria-label="Test coverage filter"
                 value={coverageFilter}
                 onChange={(e) => setCoverageFilter(e.target.value)}
-                className="bg-ground border border-rule text-ink-dim text-[11px] rounded px-2 py-1 focus:outline-none focus:border-ochre"
+                className="bg-well border border-rule text-ink-dim text-2xs rounded-sm px-2 py-1 focus:outline-none focus:border-ochre"
               >
                 <option value="all">All Coverage</option>
                 <option value="guarded">Guarded by Tests</option>
@@ -363,11 +364,12 @@ export function ComponentExplorerViewer({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-ink-faint text-[11px]">Sort:</span>
+              <span className="text-ink-faint text-2xs">Sort:</span>
               <select
+                aria-label="Sort components"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-ground border border-rule text-ink-dim text-[11px] rounded px-2 py-1 focus:outline-none focus:border-ochre"
+                className="bg-well border border-rule text-ink-dim text-2xs rounded-sm px-2 py-1 focus:outline-none focus:border-ochre"
               >
                 <option value="symbols">Symbols (High to Low)</option>
                 <option value="fanIn">Inbound Callers (Fan-in)</option>
@@ -381,7 +383,7 @@ export function ComponentExplorerViewer({
 
       {/* 3. Main View: Grid vs Topology */}
       {filteredComponents.length === 0 ? (
-        <div className="py-16 text-center bg-panel/30 border border-rule rounded-xl">
+        <div className="py-16 text-center border border-dashed border-rule">
           <FolderTree className="w-10 h-10 text-ink-faint mx-auto mb-3" />
           <p className="text-ink font-medium text-sm">No matching components found.</p>
           <p className="text-ink-faint text-xs mt-1">
@@ -400,7 +402,7 @@ export function ComponentExplorerViewer({
             return (
               <div
                 key={comp.path}
-                className="p-4 rounded-xl bg-ground/70 border border-rule/90 hover:border-rule transition flex flex-col justify-between space-y-3 group shadow-lift hover:shadow-lift"
+                className="p-4 bg-panel border border-rule hover:border-ink-faint transition flex flex-col justify-between space-y-3 group"
               >
                 <div>
                   {/* Card Header */}
@@ -410,7 +412,7 @@ export function ComponentExplorerViewer({
                         <FileCode className="w-4 h-4 text-ochre flex-shrink-0" />
                         <span className="truncate">{comp.name}</span>
                       </div>
-                      <div className="text-[11px] font-mono text-ink-dim truncate mt-0.5">
+                      <div className="text-2xs font-mono text-ink-dim truncate mt-0.5">
                         {comp.path}
                       </div>
                     </div>
@@ -418,7 +420,7 @@ export function ComponentExplorerViewer({
                     {/* Dominant Role Badge */}
                     {comp.dominantRole && (
                       <span
-                        className={`text-[10px] px-2 py-0.5 rounded border capitalize font-medium flex-shrink-0 ${roleStyle.bg} ${roleStyle.text} ${roleStyle.border}`}
+                        className={`text-3xs px-2 py-0.5 rounded-sm border capitalize font-medium flex-shrink-0 ${roleStyle.bg} ${roleStyle.text} ${roleStyle.border}`}
                       >
                         {comp.dominantRole}
                       </span>
@@ -426,31 +428,31 @@ export function ComponentExplorerViewer({
                   </div>
 
                   {/* Metrics Badges */}
-                  <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-rule/60 text-center">
-                    <div className="p-1.5 rounded bg-panel/80 border border-rule/50">
+                  <div className="grid grid-cols-3 divide-x divide-rule-soft mt-3 border-t border-rule-soft text-center">
+                    <div className="p-1.5">
                       <div className="text-xs font-bold text-ink">{comp.symbolCount}</div>
-                      <div className="text-[10px] text-ink-faint">Symbols</div>
+                      <div className="text-2xs text-ink-dim">Symbols</div>
                     </div>
-                    <div className="p-1.5 rounded bg-panel/80 border border-rule/50">
+                    <div className="p-1.5">
                       <div className="text-xs font-bold text-silt">{fanIn}</div>
-                      <div className="text-[10px] text-ink-faint">Callers (In)</div>
+                      <div className="text-2xs text-ink-dim">Callers (In)</div>
                     </div>
-                    <div className="p-1.5 rounded bg-panel/80 border border-rule/50">
+                    <div className="p-1.5">
                       <div className="text-xs font-bold text-silt">{fanOut}</div>
-                      <div className="text-[10px] text-ink-faint">Imports (Out)</div>
+                      <div className="text-2xs text-ink-dim">Imports (Out)</div>
                     </div>
                   </div>
 
                   {/* Test Protection Status */}
                   <div className="mt-3 text-xs flex items-center justify-between">
-                    <span className="text-ink-faint text-[11px]">Test Protection:</span>
+                    <span className="text-ink-faint text-2xs">Test Protection:</span>
                     {isGuarded ? (
-                      <span className="text-verd flex items-center gap-1 font-mono text-[11px]">
+                      <span className="text-verd flex items-center gap-1 font-mono text-2xs">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {comp.testedBy ? comp.testedBy.split("/").pop() : "Guarded"}
                       </span>
                     ) : (
-                      <span className="text-warn/90 flex items-center gap-1 text-[11px]">
+                      <span className="text-warn flex items-center gap-1 text-2xs">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         Verification Gap
                       </span>
@@ -460,17 +462,17 @@ export function ComponentExplorerViewer({
                   {/* Contained Files Preview */}
                   {comp.files && comp.files.length > 0 && (
                     <div className="mt-2.5 text-xs flex items-center gap-1 flex-wrap">
-                      <span className="text-ink-faint text-[10px]">Files:</span>
+                      <span className="text-ink-dim text-2xs">Files:</span>
                       {comp.files.slice(0, 2).map((f) => (
                         <span
                           key={f}
-                          className="px-1.5 py-0.2 rounded bg-panel text-ink-dim font-mono text-[10px] truncate max-w-[130px]"
+                          className="px-1.5 py-0.5 bg-well text-ink-dim font-mono text-3xs truncate max-w-[130px]"
                         >
                           {f.split("/").pop()}
                         </span>
                       ))}
                       {comp.files.length > 2 && (
-                        <span className="text-ink-faint text-[10px]">
+                        <span className="text-ink-dim text-2xs">
                           +{comp.files.length - 2} more
                         </span>
                       )}
@@ -479,11 +481,11 @@ export function ComponentExplorerViewer({
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="pt-3 border-t border-rule/80 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-rule flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setInspectingComponent(comp)}
-                      className="inline-flex items-center gap-1 text-ink-dim hover:text-ink font-medium hover:bg-panel-2/60 px-2 py-1 rounded transition"
+                      className="inline-flex items-center gap-1 text-ink-dim hover:text-ink font-medium hover:bg-panel-2/60 px-2 py-1 rounded-sm transition"
                       title="Inspect AST symbols and dependencies"
                     >
                       <Eye className="w-3.5 h-3.5 text-ochre" />
@@ -494,7 +496,7 @@ export function ComponentExplorerViewer({
                         if (onSelectComponentForTimeline) onSelectComponentForTimeline(comp.path);
                         onNavigateTab("git_history", comp.path);
                       }}
-                      className="inline-flex items-center gap-1 text-ink-dim hover:text-ink px-2 py-1 rounded transition"
+                      className="inline-flex items-center gap-1 text-ink-dim hover:text-ink px-2 py-1 rounded-sm transition"
                       title="View component historical timeline"
                     >
                       <History className="w-3.5 h-3.5" />
@@ -505,7 +507,7 @@ export function ComponentExplorerViewer({
                   {/* 1-Click Investigate Button */}
                   <button
                     onClick={() => onNavigateTab("investigation", comp.path)}
-                    className="inline-flex items-center gap-1 text-[11px] text-ochre hover:text-ochre font-medium bg-ochre/10 hover:bg-ochre/20 px-2 py-1 rounded border border-ochre/20 transition"
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-2xs text-ochre hover:text-ochre-bright font-medium bg-ochre/10 hover:bg-ochre/20 px-2 py-1 rounded-sm border border-ochre/20 transition"
                     title="Investigate proposed changes on this component"
                   >
                     <Target className="w-3.5 h-3.5" />
@@ -538,7 +540,7 @@ export function ComponentExplorerViewer({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-rule text-ink-dim font-medium">
+                <tr className="border-b border-rule text-ink-dim text-3xs uppercase tracking-label">
                   <th className="py-2.5 px-3">Component</th>
                   <th className="py-2.5 px-3">Role</th>
                   <th className="py-2.5 px-3 text-center">Symbols</th>
@@ -554,15 +556,15 @@ export function ComponentExplorerViewer({
                   const isGuarded = comp.testCoverageStatus === "guarded" || !!comp.testedBy;
 
                   return (
-                    <tr key={comp.path} className="hover:bg-panel/50 transition">
+                    <tr key={comp.path} className="hover:bg-panel-2 transition">
                       <td className="py-2.5 px-3">
                         <div className="font-semibold text-ink">{comp.name}</div>
-                        <div className="font-mono text-[10px] text-ink-faint">{comp.path}</div>
+                        <div className="font-mono text-2xs text-ink-dim">{comp.path}</div>
                       </td>
                       <td className="py-2.5 px-3">
                         {comp.dominantRole && (
                           <span
-                            className={`text-[10px] px-2 py-0.5 rounded border capitalize font-medium ${roleStyle.bg} ${roleStyle.text} ${roleStyle.border}`}
+                            className={`text-3xs px-2 py-0.5 rounded-sm border capitalize font-medium ${roleStyle.bg} ${roleStyle.text} ${roleStyle.border}`}
                           >
                             {comp.dominantRole}
                           </span>
@@ -577,14 +579,14 @@ export function ComponentExplorerViewer({
                             {comp.inboundCallers.map((c) => (
                               <span
                                 key={c}
-                                className="px-1.5 py-0.2 rounded bg-panel text-silt font-mono text-[10px] border border-silt/20"
+                                className="px-1.5 py-0.5 rounded-sm bg-panel text-silt font-mono text-3xs border border-silt/20"
                               >
                                 {c}
                               </span>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-ink-faint italic text-[11px]">No inbound callers</span>
+                          <span className="text-ink-faint italic text-2xs">No inbound callers</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
@@ -593,29 +595,29 @@ export function ComponentExplorerViewer({
                             {comp.dependencies.slice(0, 3).map((dep) => (
                               <span
                                 key={dep}
-                                className="px-1.5 py-0.2 rounded bg-panel text-silt font-mono text-[10px] border border-silt/20 truncate max-w-[120px]"
+                                className="px-1.5 py-0.5 rounded-sm bg-panel text-silt font-mono text-3xs border border-silt/20 truncate max-w-[120px]"
                               >
                                 {dep.split("/").pop()}
                               </span>
                             ))}
                             {comp.dependencies.length > 3 && (
-                              <span className="text-ink-faint text-[10px]">
+                              <span className="text-ink-dim text-2xs">
                                 +{comp.dependencies.length - 3}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-ink-faint italic text-[11px]">Leaf component</span>
+                          <span className="text-ink-faint italic text-2xs">Leaf component</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
                         {isGuarded ? (
-                          <span className="inline-flex items-center gap-1 text-verd font-medium text-[11px]">
+                          <span className="inline-flex items-center gap-1 text-verd font-medium text-2xs">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Guarded
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-warn/90 text-[11px]">
+                          <span className="inline-flex items-center gap-1 text-warn text-2xs">
                             <AlertTriangle className="w-3.5 h-3.5" />
                             Gap
                           </span>
@@ -625,14 +627,14 @@ export function ComponentExplorerViewer({
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setInspectingComponent(comp)}
-                            className="p-1 rounded bg-panel-2 hover:bg-rule text-ink-dim hover:text-ink transition"
+                            className="p-1 rounded-sm bg-panel-2 hover:bg-rule text-ink-dim hover:text-ink transition"
                             title="Inspect details"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => onNavigateTab("investigation", comp.path)}
-                            className="p-1 rounded bg-ochre/20 hover:bg-ochre/40 text-ochre border border-ochre/30 transition"
+                            className="p-1 rounded-sm bg-ochre/10 hover:bg-ochre/15 text-ochre border border-ochre/30 transition"
                             title="Investigate change"
                           >
                             <Target className="w-3.5 h-3.5" />
@@ -650,17 +652,17 @@ export function ComponentExplorerViewer({
 
       {/* 4. Interactive Component Detail Modal */}
       {inspectingComponent && (
-        <div className="fixed inset-0 z-50 bg-ground/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-ground border border-rule rounded-2xl w-full max-w-4xl max-h-[85vh] flex flex-col shadow-lift overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4">
+          <div className="bg-panel border border-rule w-full max-w-4xl max-h-[85vh] flex flex-col shadow-lift overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="p-5 border-b border-rule flex items-start justify-between bg-panel/60">
+            <div className="p-5 border-b border-rule flex items-start justify-between bg-panel">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <FileCode className="w-5 h-5 text-ochre" />
                   <h2 className="text-base font-bold text-ink">{inspectingComponent.name}</h2>
                   {inspectingComponent.dominantRole && (
                     <span
-                      className={`text-xs px-2 py-0.5 rounded border capitalize font-medium ${getRoleStyle(
+                      className={`text-xs px-2 py-0.5 rounded-sm border capitalize font-medium ${getRoleStyle(
                         inspectingComponent.dominantRole
                       ).bg} ${getRoleStyle(inspectingComponent.dominantRole).text} ${
                         getRoleStyle(inspectingComponent.dominantRole).border
@@ -670,12 +672,12 @@ export function ComponentExplorerViewer({
                     </span>
                   )}
                   {inspectingComponent.testCoverageStatus === "guarded" ? (
-                    <span className="text-xs px-2 py-0.5 rounded bg-verd/10 text-verd border border-verd/20 font-medium flex items-center gap-1">
+                    <span className="text-xs px-2 py-0.5 rounded-sm bg-verd/10 text-verd border border-verd/20 font-medium flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3" />
                       Guarded
                     </span>
                   ) : (
-                    <span className="text-xs px-2 py-0.5 rounded bg-warn/10 text-warn border border-warn/20 font-medium flex items-center gap-1">
+                    <span className="text-xs px-2 py-0.5 rounded-sm bg-panel text-warn border border-warn/20 font-medium flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
                       Untested
                     </span>
@@ -685,14 +687,14 @@ export function ComponentExplorerViewer({
               </div>
               <button
                 onClick={() => setInspectingComponent(null)}
-                className="p-1.5 rounded-lg bg-panel-2 text-ink-dim hover:text-ink hover:bg-rule transition"
+                className="p-1.5 rounded-sm bg-panel-2 text-ink-dim hover:text-ink hover:bg-rule transition"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Tabs Bar */}
-            <div className="px-5 pt-3 border-b border-rule/80 flex items-center gap-4 text-xs font-medium bg-ground">
+            <div className="px-5 pt-3 border-b border-rule flex items-center gap-4 text-xs font-medium bg-panel">
               <button
                 onClick={() => setDetailTab("symbols")}
                 className={`pb-2 border-b-2 flex items-center gap-1.5 transition ${
@@ -746,7 +748,7 @@ export function ComponentExplorerViewer({
                       placeholder="Filter symbols in this component..."
                       value={symbolSearch}
                       onChange={(e) => setSymbolSearch(e.target.value)}
-                      className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-panel border border-rule text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre"
+                      className="w-full pl-8 pr-3 py-1.5 rounded-sm bg-panel border border-rule text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre"
                     />
                   </div>
 
@@ -764,19 +766,19 @@ export function ComponentExplorerViewer({
                         return (
                           <div
                             key={sym.id}
-                            className="p-3 rounded-lg bg-panel/60 border border-rule hover:border-rule transition space-y-1.5"
+                            className="p-3 bg-well space-y-1.5"
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="font-mono text-xs font-semibold text-ink">
                                   {sym.name}
                                 </span>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-panel-2 text-ink-dim uppercase font-mono">
+                                <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim uppercase font-mono">
                                   {sym.kind}
                                 </span>
                                 {sym.architecturalRole && (
                                   <span
-                                    className={`text-[10px] px-1.5 py-0.2 rounded border capitalize ${symRoleStyle.bg} ${symRoleStyle.text} ${symRoleStyle.border}`}
+                                    className={`text-3xs px-1.5 py-0.5 rounded-sm border capitalize ${symRoleStyle.bg} ${symRoleStyle.text} ${symRoleStyle.border}`}
                                   >
                                     {sym.architecturalRole}
                                   </span>
@@ -801,13 +803,13 @@ export function ComponentExplorerViewer({
                             </div>
 
                             {sym.signature && (
-                              <div className="text-[11px] font-mono text-ink-dim bg-ground p-2 rounded border border-rule truncate">
+                              <div className="text-2xs font-mono text-ink-dim bg-panel-2 p-2 truncate">
                                 {sym.signature}
                               </div>
                             )}
 
                             {sym.filePath && (
-                              <div className="text-[10px] text-ink-faint font-mono">
+                              <div className="text-2xs text-ink-dim font-mono">
                                 file: {sym.filePath}
                               </div>
                             )}
@@ -820,7 +822,7 @@ export function ComponentExplorerViewer({
                 /* Tab 2: Callers & Dependencies */
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Inbound Callers */}
-                  <div className="p-4 rounded-xl bg-panel/50 border border-rule space-y-3">
+                  <div className="border-t border-rule pt-3 space-y-3">
                     <h4 className="text-xs font-bold text-silt uppercase tracking-wider flex items-center gap-1.5">
                       <ArrowRight className="w-3.5 h-3.5" />
                       Inbound Callers (Fan-in: {detailData?.inboundCallers.length || 0})
@@ -830,10 +832,10 @@ export function ComponentExplorerViewer({
                         {detailData.inboundCallers.map((caller) => (
                           <div
                             key={caller}
-                            className="p-2 rounded bg-ground border border-rule/80 text-xs font-mono text-silt flex items-center justify-between"
+                            className="py-1.5 border-b border-rule-soft last:border-b-0 text-xs font-mono text-ink-dim flex items-center justify-between"
                           >
                             <span>{caller}</span>
-                            <span className="text-[10px] text-ink-faint">imports this</span>
+                            <span className="text-2xs text-ink-dim">imports this</span>
                           </div>
                         ))}
                       </div>
@@ -845,7 +847,7 @@ export function ComponentExplorerViewer({
                   </div>
 
                   {/* Outbound Dependencies */}
-                  <div className="p-4 rounded-xl bg-panel/50 border border-rule space-y-3">
+                  <div className="border-t border-rule pt-3 space-y-3">
                     <h4 className="text-xs font-bold text-silt uppercase tracking-wider flex items-center gap-1.5">
                       <ArrowUpRight className="w-3.5 h-3.5" />
                       Outbound Dependencies (Fan-out: {detailData?.dependencies.length || 0})
@@ -855,10 +857,10 @@ export function ComponentExplorerViewer({
                         {detailData.dependencies.map((dep) => (
                           <div
                             key={dep}
-                            className="p-2 rounded bg-ground border border-rule/80 text-xs font-mono text-silt flex items-center justify-between"
+                            className="py-1.5 border-b border-rule-soft last:border-b-0 text-xs font-mono text-ink-dim flex items-center justify-between"
                           >
                             <span className="truncate">{dep}</span>
-                            <span className="text-[10px] text-ink-faint flex-shrink-0">imported</span>
+                            <span className="text-2xs text-ink-dim flex-shrink-0">imported</span>
                           </div>
                         ))}
                       </div>
@@ -875,7 +877,7 @@ export function ComponentExplorerViewer({
                   {detailData?.files.map((file) => (
                     <div
                       key={file}
-                      className="p-3 rounded-lg bg-panel/60 border border-rule flex items-center justify-between text-xs"
+                      className="py-2 border-b border-rule-soft last:border-b-0 flex items-center justify-between text-xs"
                     >
                       <div className="flex items-center gap-2">
                         <FileCode className="w-4 h-4 text-ochre" />
@@ -883,7 +885,7 @@ export function ComponentExplorerViewer({
                       </div>
                       <button
                         onClick={() => onNavigateTab("investigation", file)}
-                        className="text-[11px] text-ochre hover:text-ochre font-medium"
+                        className="text-2xs text-ochre hover:text-ochre font-medium"
                       >
                         Investigate file &rarr;
                       </button>
@@ -894,10 +896,10 @@ export function ComponentExplorerViewer({
             </div>
 
             {/* Modal Actions Footer */}
-            <div className="p-4 border-t border-rule bg-panel/60 flex items-center justify-between">
+            <div className="p-4 border-t border-rule bg-panel flex items-center justify-between">
               <div className="flex items-center gap-3 text-xs text-ink-dim">
                 {detailData?.originCommit && (
-                  <span className="font-mono text-[11px] flex items-center gap-1">
+                  <span className="font-mono text-2xs flex items-center gap-1">
                     <GitCommit className="w-3 h-3 text-ochre" />
                     origin: {detailData.originCommit.slice(0, 7)}
                   </span>
@@ -912,7 +914,7 @@ export function ComponentExplorerViewer({
                     if (onSelectComponentForTimeline) onSelectComponentForTimeline(target);
                     onNavigateTab("git_history", target);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-panel-2 hover:bg-rule text-ink-dim text-xs font-medium transition flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-sm bg-panel-2 hover:bg-rule text-ink-dim text-xs font-medium transition flex items-center gap-1.5"
                 >
                   <History className="w-3.5 h-3.5" />
                   View Timeline
@@ -924,7 +926,7 @@ export function ComponentExplorerViewer({
                     setInspectingComponent(null);
                     onNavigateTab("investigation", target);
                   }}
-                  className="px-4 py-1.5 rounded-lg bg-ochre hover:bg-ochre-bright-bright text-ground text-xs font-semibold transition flex items-center gap-1.5 shadow-lift"
+                  className="px-4 py-1.5 rounded-sm bg-ochre hover:bg-ochre-bright text-ground text-xs font-semibold transition flex items-center gap-1.5"
                 >
                   <Target className="w-3.5 h-3.5" />
                   Investigate Change on Component &rarr;

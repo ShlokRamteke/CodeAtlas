@@ -1370,7 +1370,7 @@ class C4ArchitectureModel:
 
         # Styles
         lines.append(
-            "    classDef externalSys fill:#334155,stroke:#64748b,stroke-width:1px,color:#f8fafc;"
+            "    classDef externalSys fill:#2F5E8C,stroke:#2F5E8C,stroke-width:1px,color:#F6F2E7;"
         )
 
         # Draw relationships

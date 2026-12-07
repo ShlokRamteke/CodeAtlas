@@ -211,7 +211,7 @@ export function CoreColumn({
           <div className="grid grid-cols-[62px_minmax(0,1fr)] gap-0">
             <div className="flex flex-col justify-between border-r border-rule-soft py-1 pr-2">
               <span className="log-label text-3xs">volume</span>
-              <span className="font-mono text-3xs text-ink-faint">
+              <span className="font-mono text-2xs text-ink-dim">
                 {bands.length} wp
               </span>
               <span className="log-label text-3xs">risk</span>

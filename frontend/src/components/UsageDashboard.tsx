@@ -79,7 +79,7 @@ export function UsageDashboard() {
               style={{ width: `${Math.min(summary.tokenBudgetUsedPercent, 100)}%` }}
             />
           </div>
-          <p className="mt-1 font-mono text-3xs tabular-nums text-ink-faint">
+          <p className="mt-1 font-mono text-2xs tabular-nums text-ink-dim">
             {summary.tokenBudgetUsedPercent.toFixed(1)}% of monthly token budget
           </p>
         </div>
@@ -106,7 +106,7 @@ export function UsageDashboard() {
               style={{ width: `${Math.min(summary.costBudgetUsedPercent, 100)}%` }}
             />
           </div>
-          <p className="mt-1 font-mono text-3xs tabular-nums text-ink-faint">
+          <p className="mt-1 font-mono text-2xs tabular-nums text-ink-dim">
             {summary.costBudgetUsedPercent.toFixed(1)}% of monthly cost budget
           </p>
         </div>

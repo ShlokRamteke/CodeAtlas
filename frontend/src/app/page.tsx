@@ -300,7 +300,7 @@ export default function Home() {
       {intakeOpen && (
         <div
           id="connect-panel"
-          className="border-b border-rule bg-panel/70"
+          className="border-b border-rule bg-panel"
         >
           <div className="mx-auto grid max-w-[1440px] gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <form onSubmit={handleConnectGitHub} className="space-y-2.5">

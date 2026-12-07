@@ -160,10 +160,10 @@ const toneDot: Record<Tone, string> = {
 
 const toneWash: Record<Tone, string> = {
   ochre: "border-ochre/35 bg-ochre/10 text-ochre",
-  iron: "border-iron/35 bg-iron/10 text-iron",
+  iron: "border-iron/35 bg-panel text-iron",
   verd: "border-verd/35 bg-verd/10 text-verd",
   silt: "border-silt/35 bg-silt/10 text-silt",
-  warn: "border-warn/35 bg-warn/10 text-warn",
+  warn: "border-warn/35 bg-panel text-warn",
   neutral: "border-rule bg-panel-2 text-ink-dim",
 };
 
@@ -376,17 +376,20 @@ export function Meter({
   tone = "ochre",
   className,
   height = "h-1",
+  label = "Metric",
 }: {
   value: number;
   tone?: Tone;
   className?: string;
   height?: string;
+  label?: string;
 }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div
       className={cn("w-full overflow-hidden bg-rule-soft", height, className)}
       role="meter"
+      aria-label={label}
       aria-valuenow={Math.round(pct)}
       aria-valuemin={0}
       aria-valuemax={100}

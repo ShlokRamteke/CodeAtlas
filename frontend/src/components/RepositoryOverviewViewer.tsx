@@ -371,11 +371,12 @@ export function RepositoryOverviewViewer({
                     value={score}
                     tone={dimensionTone(score)}
                     className="mt-1.5"
+                    label={`${metric.name} score`}
                   />
                   <p className="mt-1.5 text-2xs leading-relaxed text-ink-dim">
                     {metric.summary}
                   </p>
-                  <p className="mt-1 flex flex-wrap gap-x-2 font-mono text-3xs tabular-nums text-ink-faint">
+                  <p className="mt-1 flex flex-wrap gap-x-2 font-mono text-2xs tabular-nums text-ink-dim">
                     {metric.category === "testing" && metric.details && (
                       <>
                         <span>{metric.details.covered_source_files} tested</span>
@@ -457,7 +458,7 @@ export function RepositoryOverviewViewer({
                     <span className="font-mono text-xs font-semibold tabular-nums text-ink">
                       {c.ownership_percentage}%
                     </span>
-                    <p className="font-mono text-3xs tabular-nums text-ink-faint">
+                    <p className="font-mono text-2xs tabular-nums text-ink-dim">
                       {c.commit_count} commits
                     </p>
                   </div>
@@ -497,7 +498,7 @@ export function RepositoryOverviewViewer({
                       <span className="truncate text-xs capitalize text-ink-dim">
                         {role}
                       </span>
-                      <Meter value={(count / max) * 100} tone="silt" />
+                      <Meter value={(count / max) * 100} tone="silt" label={`${role} symbols`} />
                       <span className="text-right font-mono text-2xs tabular-nums text-ink">
                         {count}
                       </span>

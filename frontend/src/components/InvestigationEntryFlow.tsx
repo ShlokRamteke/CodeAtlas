@@ -423,7 +423,7 @@ export function InvestigationEntryFlow({
             onClick={() => setSelectorMode("autocomplete")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
               selectorMode === "autocomplete"
-                ? "bg-ochre text-ground"
+                ? "bg-ochre/10 text-ochre font-semibold"
                 : "text-ink-dim hover:bg-panel-2 hover:text-ink"
             }`}
           >
@@ -435,7 +435,7 @@ export function InvestigationEntryFlow({
             onClick={() => setSelectorMode("component")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
               selectorMode === "component"
-                ? "bg-ochre text-ground"
+                ? "bg-ochre/10 text-ochre font-semibold"
                 : "text-ink-dim hover:bg-panel-2 hover:text-ink"
             }`}
           >
@@ -447,7 +447,7 @@ export function InvestigationEntryFlow({
             onClick={() => setSelectorMode("pull_request")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
               selectorMode === "pull_request"
-                ? "bg-ochre text-ground"
+                ? "bg-ochre/10 text-ochre font-semibold"
                 : "text-ink-dim hover:bg-panel-2 hover:text-ink"
             }`}
           >
@@ -457,8 +457,8 @@ export function InvestigationEntryFlow({
               <span
                 className={`px-1 text-3xs font-mono tabular-nums ${
                   selectorMode === "pull_request"
-                    ? "bg-ground/20 text-ground"
-                    : "bg-ochre/20 text-ochre"
+                    ? "bg-ochre/10 text-ochre"
+                    : "bg-ochre/10 text-ochre"
                 }`}
               >
                 {openPRs.length}
@@ -499,7 +499,7 @@ export function InvestigationEntryFlow({
                       ? "Indexing repository AST files and symbols..."
                       : "Type file path (e.g. auth_controller.py) or symbol (e.g. AuthService)..."
                   }
-                  className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-ground border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink placeholder:text-ink-faint font-mono"
+                  className="w-full pl-9 pr-8 py-2 text-xs rounded-sm bg-well border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink placeholder:text-ink-faint font-mono"
                 />
                 {searchQuery && (
                   <button
@@ -521,7 +521,7 @@ export function InvestigationEntryFlow({
                   ref={dropdownRef}
                   id="target-autocomplete-list"
                   role="listbox"
-                  className="absolute z-30 left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl bg-ground border border-rule shadow-lift divide-y divide-rule/40"
+                  className="absolute z-30 left-0 right-0 mt-1.5 max-h-64 overflow-y-auto rounded-sm bg-well border border-rule shadow-lift divide-y divide-rule/40"
                 >
                   {searchResults.length === 0 ? (
                     <div className="p-4 text-center text-xs text-ink-faint italic">
@@ -551,23 +551,23 @@ export function InvestigationEntryFlow({
                             )}
                             <div className="truncate">
                               <span className="font-semibold text-ink">{item.title}</span>
-                              <span className="ml-2 text-[11px] text-ink-dim truncate">
+                              <span className="ml-2 text-2xs text-ink-dim truncate">
                                 {item.subtitle}
                               </span>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             {item.role && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-silt/10 text-silt border border-silt/20">
+                              <span className="px-1.5 py-0.5 rounded-sm text-3xs font-mono bg-silt/10 text-silt border border-silt/20">
                                 {item.role}
                               </span>
                             )}
                             {item.kind && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-panel-2 text-ink-dim">
+                              <span className="px-1.5 py-0.5 rounded-sm text-3xs font-mono bg-panel-2 text-ink-dim">
                                 {item.kind}
                               </span>
                             )}
-                            <span className="text-[10px] uppercase font-mono px-1 rounded bg-panel-2/80 text-ink-faint">
+                            <span className="text-2xs uppercase font-mono px-1 rounded-sm bg-panel-2 text-ink-dim">
                               {item.type}
                             </span>
                           </div>
@@ -588,7 +588,7 @@ export function InvestigationEntryFlow({
               Pick Architectural Component <span className="text-ink-faint">(1-Click Canonical Files)</span>
             </label>
             {!architecture || architecture.majorComponents.length === 0 ? (
-              <div className="p-4 rounded-xl bg-ground border border-rule text-xs text-ink-faint italic text-center">
+              <div className="p-4 bg-well border border-rule text-xs text-ink-faint italic text-center">
                 No components indexed for this repository.
               </div>
             ) : (
@@ -600,10 +600,10 @@ export function InvestigationEntryFlow({
                       key={comp.name}
                       type="button"
                       onClick={() => selectComponent(comp)}
-                      className={`p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                      className={`p-2.5 rounded-none border text-left transition-all flex flex-col justify-between gap-1.5 ${
                         isSelected
                           ? "bg-ochre/20 border-ochre/50 text-ink"
-                          : "bg-ground/60 border-rule text-ink-dim hover:bg-panel-2/40"
+                          : "bg-well border-rule text-ink-dim hover:bg-panel-2"
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
@@ -611,13 +611,13 @@ export function InvestigationEntryFlow({
                           {comp.name}
                         </span>
                         {comp.dominantRole && (
-                          <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-silt/10 text-silt">
+                          <span className="px-1.5 py-0.5 rounded-sm text-3xs font-mono bg-silt/10 text-silt">
                             {comp.dominantRole}
                           </span>
                         )}
 
                       </div>
-                      <div className="text-[11px] text-ink-dim flex items-center gap-3">
+                      <div className="text-2xs text-ink-dim flex items-center gap-3">
                         <span>{comp.fileCount ?? 0} files</span>
                         <span>&bull;</span>
                         <span>{comp.symbolCount ?? 0} symbols</span>
@@ -637,7 +637,7 @@ export function InvestigationEntryFlow({
               Pick Open In-Flight PR <span className="text-ink-faint">(Check Concurrent Collisions)</span>
             </label>
             {openPRs.length === 0 ? (
-              <div className="p-4 rounded-xl bg-ground border border-rule text-xs text-ink-faint italic text-center">
+              <div className="p-4 bg-well border border-rule text-xs text-ink-faint italic text-center">
                 No open pull requests recorded for this repository.
               </div>
             ) : (
@@ -650,10 +650,10 @@ export function InvestigationEntryFlow({
                       key={pr.id}
                       type="button"
                       onClick={() => selectPR(pr)}
-                      className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
+                      className={`w-full p-2.5 rounded-none border text-left transition-all flex items-center justify-between gap-3 ${
                         isSelected
                           ? "bg-ochre/20 border-ochre/50 text-ink"
-                          : "bg-ground/60 border-rule text-ink-dim hover:bg-panel-2/40"
+                          : "bg-well border-rule text-ink-dim hover:bg-panel-2"
                       }`}
                     >
                       <div className="min-w-0">
@@ -661,7 +661,7 @@ export function InvestigationEntryFlow({
                           <span className="font-mono text-ochre font-bold">#{pr.number}</span>
                           <span className="font-medium text-ink truncate">{pr.title}</span>
                         </div>
-                        <div className="text-[11px] text-ink-dim flex items-center gap-2 mt-0.5">
+                        <div className="text-2xs text-ink-dim flex items-center gap-2 mt-0.5">
                           <span>by @{pr.author}</span>
                           <span>&bull;</span>
                           <span className="font-mono text-ink-dim truncate max-w-[120px]">
@@ -673,7 +673,7 @@ export function InvestigationEntryFlow({
                       </div>
 
                       {isColliding && (
-                        <div className="flex items-center gap-1 px-2 py-1 rounded bg-warn/10 border border-warn/20 text-warn text-[10px] font-mono flex-shrink-0 animate-pulse">
+                        <div className="flex items-center gap-1 px-2 py-1 rounded-sm bg-panel border border-warn/20 text-warn text-3xs font-mono flex-shrink-0 animate-pulse">
                           <AlertTriangle className="w-3 h-3" />
                           <span>Collision Risk</span>
                         </div>
@@ -688,12 +688,12 @@ export function InvestigationEntryFlow({
 
         {/* Active Target Chips */}
         {(targetPath || targetSymbol || targetFiles.length > 0) && (
-          <div className="p-3 rounded-xl bg-ground/60 border border-rule/80 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-ink-dim uppercase tracking-wider font-semibold">
+          <div className="p-3 bg-well border border-rule flex flex-wrap items-center gap-2">
+            <span className="text-2xs text-ink-dim uppercase tracking-wider font-semibold">
               Active Targets:
             </span>
             {targetSymbol && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-ochre/15 border border-ochre/30 text-ochre text-xs font-mono">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-ochre/15 border border-ochre/30 text-ochre text-xs font-mono">
                 <Code2 className="w-3.5 h-3.5" />
                 <span>{targetSymbol}</span>
                 <button
@@ -706,7 +706,7 @@ export function InvestigationEntryFlow({
               </span>
             )}
             {targetPath && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-silt/15 border border-silt/30 text-silt text-xs font-mono">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-silt/15 border border-silt/30 text-silt text-xs font-mono">
                 <FileCode className="w-3.5 h-3.5" />
                 <span className="max-w-[200px] truncate">{targetPath}</span>
                 <button
@@ -722,7 +722,7 @@ export function InvestigationEntryFlow({
               </span>
             )}
             {targetFiles.length > 1 && (
-              <span className="px-2 py-0.5 rounded text-[11px] bg-panel-2 text-ink-dim font-mono">
+              <span className="px-2 py-0.5 rounded-sm text-2xs bg-panel-2 text-ink-dim font-mono">
                 +{targetFiles.length - 1} more files
               </span>
             )}
@@ -763,7 +763,7 @@ export function InvestigationEntryFlow({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="e.g. Refactor AuthService session token rotation in src/services/auth_service.py"
-              className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-ground border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink placeholder:text-ink-faint resize-none font-sans"
+              className="w-full px-3.5 py-2.5 text-xs rounded-sm bg-well border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink placeholder:text-ink-faint resize-none font-sans"
               required
             />
           </div>
@@ -777,7 +777,7 @@ export function InvestigationEntryFlow({
               <button
                 type="button"
                 onClick={() => setShowDiffInput(!showDiffInput)}
-                className="text-[11px] text-ochre hover:text-ochre font-mono"
+                className="text-2xs text-ochre hover:text-ochre-bright font-mono"
               >
                 {showDiffInput ? "Hide Diff" : "+ Add Git Diff"}
               </button>
@@ -788,7 +788,7 @@ export function InvestigationEntryFlow({
                 value={diff}
                 onChange={(e) => setDiff(e.target.value)}
                 placeholder="Paste unified git diff to calculate exact Kamei metrics (LA, LD, entropy)..."
-                className="w-full px-3 py-2 text-xs rounded-xl bg-ground border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink font-mono placeholder:text-ink-faint resize-y"
+                className="w-full px-3 py-2 text-xs rounded-sm bg-well border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink font-mono placeholder:text-ink-faint resize-y"
               />
             )}
           </div>
@@ -798,13 +798,13 @@ export function InvestigationEntryFlow({
             <div className="p-4 border border-ochre/30 bg-ochre/10 space-y-3.5">
               <div className="flex items-center justify-between border-b border-ochre/20 pb-2.5">
                 <div className="flex items-center gap-2">
-                  <div className="p-1 rounded bg-ochre/20 text-ochre">
+                  <div className="p-1 rounded-sm bg-ochre/10 text-ochre">
                     <Sparkles className="w-3.5 h-3.5" />
                   </div>
                   <span className="text-xs font-bold text-ink uppercase tracking-wider">
                     Pre-Flight Impact Preview
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-sm bg-verd/10 border border-verd/20 text-verd">
+                  <span className="text-3xs font-mono px-2 py-0.5 rounded-sm bg-verd/10 border border-verd/20 text-verd">
                     0 Tokens Used
                   </span>
                 </div>
@@ -813,7 +813,7 @@ export function InvestigationEntryFlow({
                   <button
                     type="button"
                     onClick={handleCopyImpactSummary}
-                    className="flex items-center gap-1 text-[11px] font-mono text-ink-dim hover:text-ochre"
+                    className="flex items-center gap-1 text-2xs font-mono text-ink-dim hover:text-ochre-bright"
                   >
                     {copiedSummary ? (
                       <>
@@ -838,71 +838,71 @@ export function InvestigationEntryFlow({
               ) : impactPreview ? (
                 <div className="space-y-3">
                   {/* 4-Tile High-Signal KPI Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 divide-x divide-y divide-rule-soft border border-rule bg-panel sm:grid-cols-4 sm:divide-y-0">
                     {/* Blast Radius */}
-                    <div className="p-2.5 rounded-lg bg-ground/80 border border-rule flex flex-col justify-between">
-                      <span className="text-[10px] text-ink-dim font-medium">Blast Radius</span>
+                    <div className="p-2.5 flex flex-col justify-between">
+                      <span className="text-3xs text-ink-dim font-medium">Blast Radius</span>
                       <div className="text-base font-bold text-ink mt-1">
                         {impactPreview.blastRadius.total_affected_count ?? 0}
-                        <span className="text-[11px] font-normal text-ink-dim ml-1">files</span>
+                        <span className="text-2xs font-normal text-ink-dim ml-1">files</span>
                       </div>
-                      <span className="text-[10px] text-ink-faint truncate mt-0.5">
+                      <span className="text-2xs text-ink-dim truncate mt-0.5">
                         {(impactPreview.blastRadius.upstream_callers || []).length} callers
                       </span>
                     </div>
 
                     {/* Guarding Tests */}
-                    <div className="p-2.5 rounded-lg bg-ground/80 border border-rule flex flex-col justify-between">
-                      <span className="text-[10px] text-ink-dim font-medium">Guarding Tests</span>
+                    <div className="p-2.5 flex flex-col justify-between">
+                      <span className="text-3xs text-ink-dim font-medium">Guarding Tests</span>
                       <div className="text-base font-bold text-ink mt-1">
                         {impactPreview.guardingTests.total_guarding_tests ?? 0}
-                        <span className="text-[11px] font-normal text-ink-dim ml-1">suites</span>
+                        <span className="text-2xs font-normal text-ink-dim ml-1">suites</span>
                       </div>
                       <div className="mt-0.5">
                         {(impactPreview.guardingTests.untested_changes || []).length === 0 ? (
-                          <span className="text-[10px] text-verd font-mono">Guarded</span>
+                          <span className="text-3xs text-verd font-mono">Guarded</span>
                         ) : (
-                          <span className="text-[10px] text-iron font-mono">Untested Gaps</span>
+                          <span className="text-3xs text-iron font-mono">Untested Gaps</span>
                         )}
                       </div>
                     </div>
 
                     {/* Change Risk */}
-                    <div className="p-2.5 rounded-lg bg-ground/80 border border-rule flex flex-col justify-between">
-                      <span className="text-[10px] text-ink-dim font-medium">Risk Tier</span>
+                    <div className="p-2.5 flex flex-col justify-between">
+                      <span className="text-3xs text-ink-dim font-medium">Risk Tier</span>
                       <div className="mt-1">
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded font-mono uppercase ${
+                          className={`text-xs font-bold px-2 py-0.5 rounded-sm font-mono uppercase ${
                             impactPreview.changeRisk.risk_level === "LOW"
-                              ? "bg-verd/20 text-verd border border-verd/30"
+                              ? "bg-verd/10 text-verd border border-verd/30"
                               : impactPreview.changeRisk.risk_level === "MODERATE"
-                              ? "bg-warn/20 text-warn border border-warn/30"
-                              : "bg-iron/20 text-iron border border-iron/30"
+                              ? "bg-panel text-warn border border-warn/30"
+                              : "bg-panel text-iron border border-iron/30"
                           }`}
                         >
                           {impactPreview.changeRisk.risk_level || "LOW"}
                         </span>
                       </div>
-                      <span className="text-[10px] text-ink-faint mt-0.5">
+                      <span className="text-2xs text-ink-dim mt-0.5">
                         Defect: {(impactPreview.changeRisk.defect_pressure ?? 0).toFixed(1)}
                       </span>
                     </div>
 
                     {/* In-Flight Collisions */}
-                    <div className="p-2.5 rounded-lg bg-ground/80 border border-rule flex flex-col justify-between">
-                      <span className="text-[10px] text-ink-dim font-medium">In-Flight PRs</span>
+                    <div className="p-2.5 flex flex-col justify-between">
+                      <span className="text-3xs text-ink-dim font-medium">In-Flight PRs</span>
                       <div className="mt-1">
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded font-mono ${
+                          className={`text-xs font-bold px-2 py-0.5 rounded-sm font-mono ${
                             (impactPreview.concurrentOverlaps.overlapping_pr_count ?? 0) === 0
                               ? "bg-verd/10 text-verd"
-                              : "bg-warn/20 text-warn border border-warn/30 animate-pulse"
+                              : "bg-panel text-warn border border-warn/30 animate-pulse"
                           }`}
                         >
                           {impactPreview.concurrentOverlaps.overlapping_pr_count ?? 0} Collisions
                         </span>
                       </div>
-                      <span className="text-[10px] text-ink-faint mt-0.5">
+                      <span className="text-2xs text-ink-dim mt-0.5">
                         {impactPreview.governingConstraintsCount} Invariants
                       </span>
                     </div>
@@ -910,7 +910,7 @@ export function InvestigationEntryFlow({
 
                   {/* Warning Banners if untested or collisions */}
                   {(impactPreview.guardingTests.untested_changes || []).length > 0 && (
-                    <div className="p-2.5 rounded-lg bg-iron/10 border border-iron/20 text-iron text-xs flex items-center gap-2">
+                    <div className="p-2.5 rounded-sm bg-panel border border-iron/20 text-iron text-xs flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 flex-shrink-0 text-iron" />
                       <span>
                         Untested change gap detected on:{" "}
@@ -924,7 +924,7 @@ export function InvestigationEntryFlow({
                   )}
 
                   {(impactPreview.concurrentOverlaps.overlapping_prs || []).length > 0 && (
-                    <div className="p-2.5 rounded-lg bg-warn/10 border border-warn/20 text-warn text-xs flex items-center gap-2">
+                    <div className="p-2.5 rounded-sm bg-panel border border-warn/20 text-warn text-xs flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 flex-shrink-0 text-warn" />
                       <span>
                         Concurrent PR overlap with:{" "}
@@ -943,7 +943,7 @@ export function InvestigationEntryFlow({
 
           {/* Error Message */}
           {errorMsg && (
-            <div className="p-3 rounded-lg bg-iron/10 border border-iron/20 text-iron text-xs flex items-center gap-2">
+            <div className="p-3 rounded-sm bg-panel border border-iron/20 text-iron text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{errorMsg}</span>
             </div>
