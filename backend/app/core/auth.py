@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import record_audit
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.session import SESSION_COOKIE_NAME, SignedPayloadError, unsign_payload
@@ -116,6 +117,17 @@ async def require_write_principal(
     return principal
 
 
+async def require_admin_principal(
+    principal: Principal = Depends(get_current_principal),
+) -> Principal:
+    if principal.role not in {TenantRole.OWNER, TenantRole.ADMIN}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action requires admin-level access.",
+        )
+    return principal
+
+
 def ensure_write_access(principal: Principal) -> None:
     if principal.role not in WRITE_ROLES:
         raise HTTPException(
@@ -149,16 +161,38 @@ async def authorize_tenant_path(
     Authorization happens before endpoint logic so no handler can accidentally read
     another tenant's repository by calling ``db.get(Repository, ...)`` directly.
     """
+    request.state.principal = principal
     repository_value = request.path_params.get("repository_id")
     if repository_value:
         repository_id = _uuid(repository_value)
         repository = await db.get(Repository, repository_id) if repository_id else None
         if repository is None or repository.tenant_id != principal.tenant_id:
+            await record_audit(
+                db,
+                action="repository.access",
+                resource_type="repository",
+                resource_id=str(repository_value),
+                tenant_id=principal.tenant_id,
+                user_id=principal.user_id,
+                status="denied",
+                metadata={"method": request.method, "path": request.url.path},
+                request=request,
+            )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Repository {repository_value} not found.",
             )
         request.state.repository = repository
+        await record_audit(
+            db,
+            action="repository.access",
+            resource_type="repository",
+            resource_id=str(repository.id),
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            metadata={"method": request.method, "path": request.url.path},
+            request=request,
+        )
 
     investigation_value = request.path_params.get("investigation_id")
     if investigation_value:
@@ -175,8 +209,29 @@ async def authorize_tenant_path(
             )
             investigation = result.scalar_one_or_none()
         if investigation is None:
+            await record_audit(
+                db,
+                action="investigation.access",
+                resource_type="investigation",
+                resource_id=str(investigation_value),
+                tenant_id=principal.tenant_id,
+                user_id=principal.user_id,
+                status="denied",
+                metadata={"method": request.method, "path": request.url.path},
+                request=request,
+            )
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Investigation {investigation_value} not found.",
             )
         request.state.investigation = investigation
+        await record_audit(
+            db,
+            action="investigation.access",
+            resource_type="investigation",
+            resource_id=str(investigation.id),
+            tenant_id=principal.tenant_id,
+            user_id=principal.user_id,
+            metadata={"method": request.method, "path": request.url.path},
+            request=request,
+        )

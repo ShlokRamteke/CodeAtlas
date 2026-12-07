@@ -4,11 +4,13 @@ import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import record_audit
 from app.core.auth import Principal, authorize_tenant_path, require_write_principal
+from app.core.cache import cached_repository_response, invalidate_repository_cache
 from app.core.db import get_db
 from app.history.git_indexer import GitHistoryIndexer
 from app.history.historical_linker import HistoricalLinker
@@ -354,8 +356,10 @@ async def get_component_history(
     "/{repository_id}/timeline",
     response_model=RepositoryTimelineResponse,
 )
+@cached_repository_response("repository-timeline")
 async def get_repository_timeline(
     repository_id: uuid.UUID,
+    request: Request,
     component_path: Optional[str] = Query(
         default=None, description="Optional component path to filter timeline"
     ),
@@ -432,6 +436,17 @@ async def ingest_repository_commits(
     indexer = GitHistoryIndexer()
     parsed_commits = indexer.parse_synthetic_payload(payload.commits)
     indexed_count = await indexer.index_commits(repository_id, parsed_commits, db)
+
+    await invalidate_repository_cache(repository_id)
+    await record_audit(
+        db,
+        action="history.ingest",
+        resource_type="repository",
+        resource_id=str(repository_id),
+        tenant_id=_principal.tenant_id,
+        user_id=_principal.user_id,
+        metadata={"kind": "commits", "indexed_count": indexed_count},
+    )
 
     return IngestCommitsResponse(
         repository_id=repository_id,
@@ -612,6 +627,17 @@ async def ingest_repository_pull_requests(
     parsed_prs = linker.parse_synthetic_prs(payload.pull_requests)
     indexed_count = await linker.index_pull_requests(repository_id, parsed_prs, db)
 
+    await invalidate_repository_cache(repository_id)
+    await record_audit(
+        db,
+        action="history.ingest",
+        resource_type="repository",
+        resource_id=str(repository_id),
+        tenant_id=_principal.tenant_id,
+        user_id=_principal.user_id,
+        metadata={"kind": "pull_requests", "indexed_count": indexed_count},
+    )
+
     return IngestPullRequestsResponse(
         repository_id=repository_id,
         indexed_count=indexed_count,
@@ -789,6 +815,17 @@ async def ingest_repository_issues(
     parsed_issues = linker.parse_synthetic_issues(payload.issues)
     indexed_count = await linker.index_issues(repository_id, parsed_issues, db)
 
+    await invalidate_repository_cache(repository_id)
+    await record_audit(
+        db,
+        action="history.ingest",
+        resource_type="repository",
+        resource_id=str(repository_id),
+        tenant_id=_principal.tenant_id,
+        user_id=_principal.user_id,
+        metadata={"kind": "issues", "indexed_count": indexed_count},
+    )
+
     return IngestIssuesResponse(
         repository_id=repository_id,
         indexed_count=indexed_count,
@@ -821,6 +858,20 @@ async def hydrate_missing_references(
         repository_id=repository_id,
         db=db,
         max_lookups=max_lookups,
+    )
+
+    await invalidate_repository_cache(repository_id)
+    await record_audit(
+        db,
+        action="history.hydrate",
+        resource_type="repository",
+        resource_id=str(repository_id),
+        tenant_id=_principal.tenant_id,
+        user_id=_principal.user_id,
+        metadata={
+            "hydrated_prs": result["hydrated_prs"],
+            "hydrated_issues": result["hydrated_issues"],
+        },
     )
 
     return HydrateReferencesResponse(

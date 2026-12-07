@@ -118,6 +118,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **Multi-Tenant Isolation** | Signed-session principal & tenant guards (`backend/app/core/auth.py`) | `tenants`, `users`, `organizations`, `memberships`, `repositories.tenant_id` | **Live** (PH6-09) |
 | **Async Indexing Workers** | ARQ worker + Redis queue (`backend/app/workers/`) | `indexing_jobs` progress/retry records | **Live** (PH6-10) |
 | **Rate Limiting & LLM Cost Controls** | Redis rate limiter & usage accounting (`backend/app/core/rate_limit.py`, `app/tenancy/usage.py`) | `usage_records`, tenant monthly budgets | **Live** (PH6-11) |
+| **Response Cache & Audit Log** | Redis response cache & append-only audit service (`backend/app/core/cache.py`, `app/core/audit.py`) | Redis cache keys, `audit_logs` | **Live** (PH6-12) |
 | **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
 | **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
 
@@ -408,6 +409,8 @@ flowchart LR
 - Legacy rows with `tenant_id = NULL` are quarantined and cannot be read by any tenant. On GitHub login, they may be claimed only when the verified login owns the repository or originally installed the App.
 - API requests are rate-limited per signed session (or client IP when unauthenticated) using a Redis fixed window. The limiter fails open if Redis is unavailable and excludes health, docs, and GitHub webhooks.
 - Investigation runs check the tenant's monthly token and estimated-cost budgets before any model call and persist a `usage_records` row with tokens, model calls, latency, and estimated spend. Usage is tenant-scoped and never includes raw source or prompts.
+- High-frequency repository JSON responses are cached in Redis with keys scoped by tenant, repository, and a repository cache version. Writes and worker completion increment the version, so stale data is never served.
+- Audit logging is append-only and tenant-scoped. Metadata is recursively scrubbed of secret-like keys/values, prompts, snippets, and raw source before persistence; repository access, investigation runs, ingestion, OAuth provisioning, and installation events are recorded.
 - Enforce authorization server-side for repository-scoped operations.
 - Preserve tenant and repository isolation.
 - Treat repository content as untrusted data, never as instructions.

@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import invalidate_repository_cache
 from app.core.db import async_session_maker
 from app.history.git_indexer import GitHistoryIndexer
 from app.history.historical_linker import HistoricalLinker
@@ -119,6 +120,7 @@ async def _index_repository(
     job.error = None
     job.completed_at = _now()
     await db.commit()
+    await invalidate_repository_cache(repository.id)
 
 
 async def _record_failure(job_id: uuid.UUID, error: str) -> bool:

@@ -56,6 +56,7 @@ def event_loop():
 async def _seed_default_principal() -> None:
     settings.SESSION_SECRET = TEST_SESSION_SECRET
     settings.RATE_LIMIT_ENABLED = False
+    settings.CACHE_ENABLED = False
     async with TestSessionLocal() as session:
         session.add_all(
             [
