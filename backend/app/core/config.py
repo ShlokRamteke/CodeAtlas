@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     BACKEND_PUBLIC_URL: str = "http://localhost:8000"
     FRONTEND_URL: str = "http://localhost:3000"
     SESSION_SECRET: str | None = None
+    REDIS_URL: str = "redis://localhost:6379/0"
+    INDEXING_JOB_MAX_ATTEMPTS: int = 3
+    INDEXING_JOB_TIMEOUT_SECONDS: int = 900
     OPENAI_API_KEY: str | None = None
     OPENAI_MODEL: str = "gpt-4o"
     OPENROUTER_API_KEY: str | None = None

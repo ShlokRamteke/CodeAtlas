@@ -48,6 +48,7 @@ import type {
   PreFlightImpactResponse,
   GitHubSessionResponse,
   GitHubInstallation,
+  IndexingJob,
 } from "@codeatlas/contracts";
 
 
@@ -167,9 +168,28 @@ export async function connectGitHubRepository(
   }
 }
 
-export async function reindexRepository(
-  repositoryId: string
-): Promise<{ repository: Repository; architecture: ArchitectureOverview } | null> {
+function mapIndexingJob(raw: any): IndexingJob {
+  return {
+    id: raw.id,
+    repositoryId: raw.repository_id ?? raw.repositoryId,
+    kind: raw.kind ?? "reindex",
+    status: raw.status,
+    stage: raw.stage,
+    progress: raw.progress ?? 0,
+    attempts: raw.attempts ?? 0,
+    maxAttempts: raw.max_attempts ?? raw.maxAttempts ?? 3,
+    error: raw.error ?? undefined,
+    createdAt: raw.created_at ?? raw.createdAt,
+    startedAt: raw.started_at ?? raw.startedAt ?? undefined,
+    completedAt: raw.completed_at ?? raw.completedAt ?? undefined,
+  };
+}
+
+function describeApiError(data: any, fallback: string): string {
+  return data?.detail || data?.message || fallback;
+}
+
+export async function reindexRepository(repositoryId: string): Promise<IndexingJob | null> {
   try {
     const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/reindex`, {
       method: "POST",
@@ -177,49 +197,52 @@ export async function reindexRepository(
     });
 
     if (!res.ok) {
-      let errDetail = "Failed to reindex repository";
+      let errDetail = "Failed to queue re-index";
       try {
         const err = await res.json();
-        errDetail = err.detail || err.message || errDetail;
+        errDetail = describeApiError(err, errDetail);
       } catch {
         const text = await res.text();
         if (text) errDetail = text;
       }
       throw new Error(errDetail);
     }
-    const data = await res.json();
-
-    return {
-      repository: mapRepository(data.repository),
-      architecture: {
-        repositoryId: data.architecture.repository_id,
-        fileCount: data.architecture.file_count,
-        symbolCount: data.architecture.symbol_count,
-        dependencyCount: data.architecture.dependency_count,
-        languages: data.architecture.languages,
-        majorComponents: data.architecture.major_components.map((c: any) => ({
-          name: c.name,
-          path: c.path,
-          symbolCount: c.symbol_count,
-          dependencies: c.dependencies,
-          testedBy: c.tested_by,
-        })),
-        relationships: data.architecture.relationships.map((r: any) => ({
-          sourceName: r.source_name,
-          sourcePath: r.source_path,
-          targetName: r.target_name,
-          targetPath: r.target_path,
-          type: r.type,
-        })),
-      },
-    };
+    return mapIndexingJob(await res.json());
   } catch (error: any) {
     console.error("reindexRepository error:", error);
     throw error;
   }
 }
 
+export async function fetchIndexingStatus(repositoryId: string): Promise<IndexingJob | null> {
+  try {
+    const res = await apiFetch(`${API_BASE}/api/v1/repositories/${repositoryId}/indexing-status`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    return mapIndexingJob(await res.json());
+  } catch {
+    return null;
+  }
+}
 
+export async function waitForIndexingJob(
+  repositoryId: string,
+  onUpdate?: (job: IndexingJob) => void,
+  timeoutMs = 10 * 60 * 1000
+): Promise<IndexingJob | null> {
+  const deadline = Date.now() + timeoutMs;
+  let job = await fetchIndexingStatus(repositoryId);
+  while (job && Date.now() < deadline) {
+    onUpdate?.(job);
+    if (job.status === "complete" || job.status === "failed") {
+      return job;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    job = await fetchIndexingStatus(repositoryId);
+  }
+  return job;
+}
 
 export async function ingestRepositoryFiles(
   repositoryId: string,

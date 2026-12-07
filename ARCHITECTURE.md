@@ -89,7 +89,8 @@ same underlying facts, evidence, provenance, and confidence.
 - GitHub GraphQL API v4 & REST API v3
 
 ### Async & Infrastructure
-- Inngest
+- Redis + ARQ for durable indexing jobs
+- Inngest remains an option for future event-driven workflows
 - Redis only when short-lived state or caching is justified
 - Podman / Docker Compose multi-container orchestrated stack
 
@@ -115,6 +116,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **Multi-Container Local Deployment** | Podman / Docker Compose (`compose.yaml` / `podman-compose.yml`) | PostgreSQL 16 + pgvector, FastAPI, Next.js, Adminer | **Live** (Phase 1) |
 | **GitHub App Integration** | `GitHubAppClient` & sync service (`backend/app/integrations/`) | `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` | **Live** (PH6-08) |
 | **Multi-Tenant Isolation** | Signed-session principal & tenant guards (`backend/app/core/auth.py`) | `tenants`, `users`, `organizations`, `memberships`, `repositories.tenant_id` | **Live** (PH6-09) |
+| **Async Indexing Workers** | ARQ worker + Redis queue (`backend/app/workers/`) | `indexing_jobs` progress/retry records | **Live** (PH6-10) |
 | **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
 | **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
 
@@ -155,6 +157,20 @@ flowchart LR
     ISSUES --> VECTOR
     DOCS --> VECTOR
 ```
+
+### Asynchronous Indexing
+
+Re-indexing and GitHub App sync no longer run inside the HTTP request:
+
+```text
+POST /{repository_id}/reindex
+  → indexing_jobs row (queued)
+  → ARQ / Redis
+  → worker: cloning → ast_parsing → history_indexing → complete
+  → GET /{repository_id}/indexing-status (polling)
+```
+
+The `indexing_jobs` table is the durable source of truth for progress, attempts, and errors. ARQ provides the retry loop; the worker refuses jobs whose repository does not belong to the job's tenant and refuses GitHub App installations that are not read-only.
 
 ## 6. Current System Context (Phase 2 Implemented)
 

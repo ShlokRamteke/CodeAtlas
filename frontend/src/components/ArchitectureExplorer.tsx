@@ -33,6 +33,7 @@ import {
   ingestRepositoryIssues,
   ingestRepositoryFiles,
   reindexRepository,
+  waitForIndexingJob,
 } from "@/lib/api";
 import {
   Boxes,
@@ -535,15 +536,24 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   async function handleReindex() {
     setReindexing(true);
     try {
-      const res = await reindexRepository(repository.id);
-      if (res) {
-        setArchitecture(res.architecture);
-        await loadData();
-        setSuccessMsg(`Successfully re-indexed ${res.repository.fullName}!`);
-        setTimeout(() => setSuccessMsg(null), 3000);
+      const job = await reindexRepository(repository.id);
+      if (!job) throw new Error("Failed to queue re-index.");
+      setSuccessMsg("Re-index queued. Watching progress...");
+
+      const finished = await waitForIndexingJob(repository.id, (latest) => {
+        setSuccessMsg(
+          `Re-indexing: ${latest.stage.replace(/_/g, " ")} (${latest.progress}%)`
+        );
+      });
+      if (!finished || finished.status !== "complete") {
+        throw new Error(finished?.error || "Re-index did not complete.");
       }
+      await loadData();
+      setSuccessMsg(`Successfully re-indexed ${repository.fullName}!`);
+      setTimeout(() => setSuccessMsg(null), 3000);
     } catch (e: any) {
       console.error("Reindex error:", e);
+      setSuccessMsg(e.message || "Re-index failed.");
     } finally {
       setReindexing(false);
     }

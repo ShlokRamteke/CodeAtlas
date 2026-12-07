@@ -27,6 +27,7 @@ from app.models.commit_file_change import ChangeType, CommitFileChange
 from app.models.dependency import CodeDependency
 from app.models.design_constraint import DesignConstraint
 from app.models.engineering_doc import EngineeringDocument
+from app.models.indexing_job import IndexingJob, IndexingJobStatus
 from app.models.issue import Issue
 from app.models.pull_request import PullRequest
 from app.models.repository import Repository
@@ -44,6 +45,7 @@ from app.schemas.c4 import (
     C4RelationshipSchema,
     C4SystemSchema,
 )
+from app.schemas.indexing import IndexingJobRead
 from app.schemas.investigation import ConcurrentOverlapReportSchema
 from app.schemas.repository import (
     ArchitectureOverviewResponse,
@@ -64,6 +66,7 @@ from app.schemas.repository import (
     RepositoryRead,
     SymbolRead,
 )
+from app.workers.queue import create_indexing_job
 
 router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
@@ -215,116 +218,72 @@ async def connect_and_ingest_github_repo(
         ) from e
 
 
-@router.post("/{repository_id}/reindex", response_model=ConnectGitHubResponse)
+@router.post(
+    "/{repository_id}/reindex",
+    response_model=IndexingJobRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 async def reindex_repository(
     repository_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     _principal: Principal = Depends(require_write_principal),
-) -> ConnectGitHubResponse:
-    """
-    Re-indexes an existing repository:
-    Fetches fresh files, AST symbols, commit history, pull requests, and issues via GitHub GraphQL/REST.
-    """
-    repo = await db.get(Repository, repository_id)
-    if not repo:
+) -> IndexingJob:
+    """Queue a durable re-index job for this repository."""
+    repository = await db.get(Repository, repository_id)
+    if not repository:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Repository {repository_id} not found.",
         )
 
-    fetcher = GitHubRepoFetcher()
-    owner = repo.owner
-    name = repo.name
-    token = os.getenv("GITHUB_TOKEN")
+    active = (
+        await db.execute(
+            select(IndexingJob)
+            .where(
+                IndexingJob.repository_id == repository_id,
+                IndexingJob.status.in_([IndexingJobStatus.QUEUED, IndexingJobStatus.RUNNING]),
+            )
+            .order_by(IndexingJob.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if active is not None:
+        return active
 
     try:
-        # 1. Fetch & ingest source files
-        files, default_branch = await fetcher.fetch_public_repo_files(
-            owner=owner,
-            repo=name,
-            github_token=token,
+        return await create_indexing_job(
+            db,
+            repository_id=repository.id,
+            tenant_id=repository.tenant_id,
+            kind="reindex",
         )
-
-        engine = IngestionEngine(db)
-        arch = await engine.ingest_files(repo.id, files)
-
-        # 2. Ingest Commits, PRs, and Issues (GraphQL / REST)
-        try:
-            from app.history.git_indexer import GitHistoryIndexer
-            from app.history.historical_linker import HistoricalLinker
-
-            linker = HistoricalLinker()
-            indexer = GitHistoryIndexer()
-
-            bundle = await fetcher.fetch_repo_bundle_graphql(
-                owner=owner,
-                repo=name,
-                github_token=token,
-            )
-
-            if bundle:
-                commits, prs, issues = bundle
-                if prs:
-                    await linker.index_pull_requests(repo.id, prs, db)
-                if issues:
-                    await linker.index_issues(repo.id, issues, db)
-                if commits:
-                    await indexer.index_commits(repo.id, commits, db)
-            else:
-                prs = await fetcher.fetch_public_repo_pull_requests(
-                    owner=owner,
-                    repo=name,
-                    github_token=token,
-                )
-                if prs:
-                    await linker.index_pull_requests(repo.id, prs, db)
-
-                issues = await fetcher.fetch_public_repo_issues(
-                    owner=owner,
-                    repo=name,
-                    github_token=token,
-                )
-                if issues:
-                    await linker.index_issues(repo.id, issues, db)
-
-                commits = await fetcher.fetch_public_repo_commits(
-                    owner=owner,
-                    repo=name,
-                    github_token=token,
-                )
-                if commits:
-                    await indexer.index_commits(repo.id, commits, db)
-        except Exception:
-            pass
-
-        await db.refresh(repo)
-
-        return ConnectGitHubResponse(
-            repository=RepositoryRead.model_validate(repo),
-            architecture=ArchitectureOverviewResponse(
-                repository_id=repo.id,
-                file_count=arch.file_count,
-                symbol_count=arch.symbol_count,
-                dependency_count=arch.dependency_count,
-                languages=arch.languages,
-                major_components=[_to_component_overview(c) for c in arch.major_components],
-                relationships=[
-                    ComponentRelationshipSchema(
-                        source_name=r.source_name,
-                        source_path=r.source_path,
-                        target_name=r.target_name,
-                        target_path=r.target_path,
-                        type=r.type,
-                    )
-                    for r in arch.relationships
-                ],
-            ),
-        )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - queue availability is a service dependency
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Reindex failed: {str(exc)}",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Unable to queue indexing job: {exc}",
         ) from exc
+
+
+@router.get("/{repository_id}/indexing-status", response_model=IndexingJobRead)
+async def get_indexing_status(
+    repository_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> IndexingJob:
+    """Return the latest indexing job for this repository."""
+    job = (
+        await db.execute(
+            select(IndexingJob)
+            .where(IndexingJob.repository_id == repository_id)
+            .order_by(IndexingJob.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No indexing job found for this repository.",
+        )
+    return job
 
 
 @router.get("", response_model=List[RepositoryRead])

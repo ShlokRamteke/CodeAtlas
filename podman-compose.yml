@@ -31,6 +31,20 @@ services:
     networks:
       - codeatlas-network
 
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: codeatlas-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - codeatlas-network
+
   backend:
     build:
       context: ./backend
@@ -59,6 +73,9 @@ services:
       BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:8000}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       SESSION_SECRET: ${SESSION_SECRET:-}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      INDEXING_JOB_MAX_ATTEMPTS: ${INDEXING_JOB_MAX_ATTEMPTS:-3}
+      INDEXING_JOB_TIMEOUT_SECONDS: ${INDEXING_JOB_TIMEOUT_SECONDS:-900}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-3.5-sonnet}
       OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
@@ -81,6 +98,34 @@ services:
       - ./backend/alembic:/app/alembic:Z
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - codeatlas-network
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codeatlas-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-codeatlas}"
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      INDEXING_JOB_MAX_ATTEMPTS: ${INDEXING_JOB_MAX_ATTEMPTS:-3}
+      INDEXING_JOB_TIMEOUT_SECONDS: ${INDEXING_JOB_TIMEOUT_SECONDS:-900}
+      SKIP_MIGRATIONS: "1"
+    command: ["arq", "app.workers.settings.WorkerSettings"]
+    volumes:
+      - ./backend/app:/app/app:Z
+      - ./backend/alembic:/app/alembic:Z
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - codeatlas-network

@@ -5,7 +5,7 @@ import logging
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +29,6 @@ from app.integrations.sync import (
     delete_installation,
     remove_installation_repository,
     sync_installation_repositories,
-    sync_repository_task,
     update_pull_request_from_webhook,
     upsert_installation,
     upsert_installation_repository,
@@ -48,6 +47,7 @@ from app.schemas.github_app import (
     GitHubWebhookResponse,
 )
 from app.tenancy.service import provision_personal_workspace, upsert_organization
+from app.workers.queue import create_indexing_job
 
 logger = logging.getLogger(__name__)
 
@@ -344,7 +344,6 @@ async def start_github_install(
 @router.get("/install/callback")
 async def github_install_callback(
     request: Request,
-    background_tasks: BackgroundTasks,
     installation_id: Optional[int] = None,
     setup_action: Optional[str] = None,
     state: Optional[str] = None,
@@ -423,11 +422,7 @@ async def github_install_callback(
 
     for link in links:
         if link.repository_id:
-            background_tasks.add_task(
-                sync_repository_task,
-                link.repository_id,
-                installation.installation_id,
-            )
+            await _queue_sync(db, installation, link)
 
     action = "installed" if setup_action != "update" else "updated"
     return _redirect_to_frontend({"github": action})
@@ -460,22 +455,31 @@ async def list_github_installations(
     ]
 
 
-def _queue_sync(
-    background_tasks: BackgroundTasks,
+async def _queue_sync(
+    db: AsyncSession,
     installation: GitHubInstallation,
     link: GitHubInstallationRepository,
 ) -> None:
-    if installation.read_only and installation.tenant_id is not None and link.repository_id:
-        background_tasks.add_task(
-            sync_repository_task,
+    if not installation.read_only or installation.tenant_id is None or not link.repository_id:
+        return
+    try:
+        await create_indexing_job(
+            db,
+            repository_id=link.repository_id,
+            tenant_id=installation.tenant_id,
+            kind="sync",
+            installation_id=installation.installation_id,
+        )
+    except Exception as exc:  # noqa: BLE001 - queue outage must not fail the webhook
+        logger.warning(
+            "Unable to queue sync for repository %s: %s",
             link.repository_id,
-            installation.installation_id,
+            exc,
         )
 
 
 async def _handle_webhook_event(
     db: AsyncSession,
-    background_tasks: BackgroundTasks,
     event: str,
     payload: Dict[str, Any],
 ) -> None:
@@ -501,7 +505,7 @@ async def _handle_webhook_event(
                 client = GitHubAppClient()
                 links = await sync_installation_repositories(db, installation, client=client)
             for link in links:
-                _queue_sync(background_tasks, installation, link)
+                await _queue_sync(db, installation, link)
         return
 
     if event == "installation_repositories":
@@ -524,7 +528,7 @@ async def _handle_webhook_event(
                     exc,
                 )
                 continue
-            _queue_sync(background_tasks, installation, link)
+            await _queue_sync(db, installation, link)
         for repo_payload in payload.get("repositories_removed") or []:
             if isinstance(repo_payload, dict) and repo_payload.get("full_name"):
                 await remove_installation_repository(db, str(repo_payload["full_name"]))
@@ -556,7 +560,7 @@ async def _handle_webhook_event(
             return
 
         if event == "push":
-            _queue_sync(background_tasks, installation, link)
+            await _queue_sync(db, installation, link)
         elif link.repository_id:
             repository = await db.get(Repository, link.repository_id)
             if repository is not None and repository.tenant_id == installation.tenant_id:
@@ -571,7 +575,6 @@ async def _handle_webhook_event(
 )
 async def github_webhook(
     request: Request,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ) -> GitHubWebhookResponse:
     if not settings.GITHUB_APP_WEBHOOK_SECRET:
@@ -625,7 +628,7 @@ async def github_webhook(
     await db.flush()
 
     try:
-        await _handle_webhook_event(db, background_tasks, event, payload)
+        await _handle_webhook_event(db, event, payload)
     except Exception as exc:  # noqa: BLE001 - persist failure and let GitHub retry
         logger.exception("GitHub webhook processing failed for %s", event)
         delivery.status = "failed"

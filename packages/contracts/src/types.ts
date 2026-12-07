@@ -1274,3 +1274,22 @@ export interface GitHubSessionResponse {
 export interface GitHubManifestResponse {
   manifest: Record<string, unknown>;
 }
+
+// ---------------------------------------------------------------------------
+// Async indexing jobs (PH6-10)
+// ---------------------------------------------------------------------------
+
+export interface IndexingJob {
+  id: string;
+  repositoryId: string;
+  kind: string;
+  status: "queued" | "running" | "complete" | "failed";
+  stage: "queued" | "cloning" | "ast_parsing" | "history_indexing" | "complete" | "failed";
+  progress: number;
+  attempts: number;
+  maxAttempts: number;
+  error?: string;
+  createdAt: string;
+  startedAt?: string;
+  completedAt?: string;
+}

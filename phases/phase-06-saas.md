@@ -129,9 +129,9 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] Tenant data isolation integration tests ensuring zero cross-tenant data leakage.
 
 #### PH6-10: Asynchronous Indexing Workers (Inngest / Background Jobs)
-- [ ] Offload repository ingestion, AST parsing, Git history walks, and System One classification to async background workers.
-- [ ] Inngest or Redis-backed task queue with job progress reporting and retry policies.
-- [ ] WebSocket / Server-Sent Events (SSE) or polling endpoint for real-time indexing status (`queued`, `cloning`, `ast_parsing`, `history_indexing`, `complete`, `failed`).
+- [x] Offload repository ingestion, AST parsing, Git history walks, and System One classification to async background workers.
+- [x] Inngest or Redis-backed task queue with job progress reporting and retry policies.
+- [x] WebSocket / Server-Sent Events (SSE) or polling endpoint for real-time indexing status (`queued`, `cloning`, `ast_parsing`, `history_indexing`, `complete`, `failed`).
 
 #### PH6-11: Rate Limiting, Token Tracking & Cost Controls
 - [ ] Per-tenant token budget enforcement and monthly spend tracking for LLM investigation calls.
@@ -157,7 +157,7 @@ To avoid cognitive overload, feature bloat, and visual noise, the CodeAtlas UI s
 - [x] **PH6-07**: Unknowns, missing evidence, and confidence metrics are clearly presented with high-contrast alert badges and clear remediation guidance.
 - [x] **PH6-08**: Users can authenticate via GitHub OAuth and install the read-only GitHub App.
 - [x] **PH6-09**: Tenant data is strictly isolated with server-side authorization enforcement.
-- [ ] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.
+- [x] **PH6-10**: Repositories are indexed asynchronously with real-time progress reporting.
 - [ ] **PH6-11**: Token usage, model costs, and rate limits are enforced per tenant.
 - [ ] **PH6-12**: High-frequency queries are cached, and security audit logs record all repository operations.
 - [ ] All unit, integration, and security tests pass.

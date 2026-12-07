@@ -126,6 +126,14 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     app.dependency_overrides.clear()
 
 
+@pytest.fixture
+def worker_session_factory(monkeypatch):
+    from app.workers import indexing
+
+    monkeypatch.setattr(indexing, "async_session_maker", TestSessionLocal)
+    return TestSessionLocal
+
+
 @pytest_asyncio.fixture
 async def unauth_client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     async def override_get_db():
