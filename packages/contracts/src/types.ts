@@ -1293,3 +1293,32 @@ export interface IndexingJob {
   startedAt?: string;
   completedAt?: string;
 }
+
+// ---------------------------------------------------------------------------
+// LLM usage and cost controls (PH6-11)
+// ---------------------------------------------------------------------------
+
+export interface ModelUsage {
+  provider: string;
+  model: string;
+  totalTokens: number;
+  modelCalls: number;
+  costUsd: number;
+}
+
+export interface UsageSummary {
+  tenantId: string;
+  periodStart: string;
+  periodEnd: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  modelCalls: number;
+  costUsd: number;
+  investigationCount: number;
+  monthlyTokenBudget: number;
+  monthlyCostBudgetUsd: number;
+  tokenBudgetUsedPercent: number;
+  costBudgetUsedPercent: number;
+  byModel: ModelUsage[];
+}

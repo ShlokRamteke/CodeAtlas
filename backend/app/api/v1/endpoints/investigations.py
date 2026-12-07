@@ -40,6 +40,7 @@ from app.schemas.investigation import (
     PreFlightImpactResponse,
     ReferenceDetailResponse,
 )
+from app.tenancy.usage import assert_within_budget, record_investigation_usage
 
 router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
@@ -153,7 +154,7 @@ async def run_investigation(
     investigation_id: uuid.UUID,
     run_req: Optional[InvestigationRunRequest] = None,
     db: AsyncSession = Depends(get_db),
-    _principal: Principal = Depends(require_write_principal),
+    principal: Principal = Depends(require_write_principal),
 ) -> Investigation:
     query = (
         select(Investigation)
@@ -181,7 +182,9 @@ async def run_investigation(
     )
     diff = run_req.diff.strip() if run_req and run_req.diff and run_req.diff.strip() else None
 
-    await engine.run(
+    await assert_within_budget(db, principal.tenant_id)
+
+    state = await engine.run(
         investigation_id=inv.id,
         db=db,
         target_path=target_path,
@@ -192,6 +195,19 @@ async def run_investigation(
     # Refresh with evidence
     result = await db.execute(query)
     updated_inv = result.scalar_one()
+
+    provider = "mock" if engine.llm.__class__.__name__ == "MockLLMProvider" else "openrouter"
+    model = getattr(engine.llm, "model", None) or ("mock" if provider == "mock" else "unknown")
+    await record_investigation_usage(
+        db,
+        tenant_id=principal.tenant_id,
+        investigation_id=updated_inv.id,
+        token_usage=state.token_usage,
+        model_calls=state.model_calls_count,
+        model=model,
+        provider=provider,
+        latency_ms=state.latency_ms,
+    )
     return updated_inv
 
 

@@ -522,3 +522,27 @@ Repository indexing is the slowest operation in the product and currently blocks
 **Trade-off**
 
 The local stack now includes Redis and a worker container. If Redis is unavailable, re-index requests return `503` while existing reads and investigations keep working. In-process work is no longer used for re-index/sync, so operators must run the worker service.
+
+---
+
+## ADR-023 — Redis Rate Limiting and Tenant LLM Budgets with Durable Usage Records
+
+**Status:** Accepted
+
+**Date:** 2026-12-07
+
+**Decision**
+
+1. Rate-limit API requests with a Redis fixed window keyed by the signed session hash (or client IP when unauthenticated). Return standard `X-RateLimit-*` headers and `429` with `Retry-After` when exceeded.
+2. Exclude health, docs, and the GitHub webhook from API rate limiting. Fail open when Redis is unavailable so a cache outage cannot take down the product.
+3. Give each tenant monthly token and estimated-cost budgets. Enforce both before running an investigation; return `429` when exhausted.
+4. Persist one `usage_records` row per completed investigation with provider, model, prompt/completion/total tokens, model calls, latency, and estimated USD cost. PostgreSQL is the accounting source of truth; Redis is only the limiter.
+5. Estimate cost from configurable per-million input/output rates (`LLM_INPUT_COST_PER_MILLION`, `LLM_OUTPUT_COST_PER_MILLION`) rather than hard-coding provider prices. The dashboard labels the figure as estimated.
+
+**Reason**
+
+Rate limiting protects the API and shared Redis from abuse, while tenant budgets prevent one workspace from consuming unbounded LLM spend. Persisting usage per investigation gives auditable monthly reporting and supports future billing without coupling billing logic to the model provider.
+
+**Trade-off**
+
+Cost estimates use a single configurable rate pair and may drift from the provider's actual invoice for models with different pricing. Usage is recorded per completed investigation rather than per individual model call; this is sufficient for budget enforcement and dashboards, while per-call tracing remains an observability concern.

@@ -117,6 +117,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **GitHub App Integration** | `GitHubAppClient` & sync service (`backend/app/integrations/`) | `github_installations`, `github_installation_repositories`, `github_webhook_deliveries` | **Live** (PH6-08) |
 | **Multi-Tenant Isolation** | Signed-session principal & tenant guards (`backend/app/core/auth.py`) | `tenants`, `users`, `organizations`, `memberships`, `repositories.tenant_id` | **Live** (PH6-09) |
 | **Async Indexing Workers** | ARQ worker + Redis queue (`backend/app/workers/`) | `indexing_jobs` progress/retry records | **Live** (PH6-10) |
+| **Rate Limiting & LLM Cost Controls** | Redis rate limiter & usage accounting (`backend/app/core/rate_limit.py`, `app/tenancy/usage.py`) | `usage_records`, tenant monthly budgets | **Live** (PH6-11) |
 | **Canonical Context Enrichment** | `ContextBuilder` (`backend/app/services/context_builder.py`) | Unified `ProjectContext` with human & agent projections | **In Progress** (PH3-05) |
 | **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline | Pre-Change Briefs, claims, citations | **Planned** (Phase 4) |
 
@@ -405,6 +406,8 @@ flowchart LR
 - All repository, history, engineering, and investigation APIs require a signed session principal. Repository and investigation IDs in request paths are resolved and checked against the caller's `tenant_id` before endpoint logic, and cross-tenant access returns `404` rather than revealing existence.
 - Tenant membership roles (`owner`, `admin`, `member`, `viewer`) gate mutations: viewers receive read-only access. `tenant_id` is set from the authenticated principal or GitHub App installation, never from client input.
 - Legacy rows with `tenant_id = NULL` are quarantined and cannot be read by any tenant. On GitHub login, they may be claimed only when the verified login owns the repository or originally installed the App.
+- API requests are rate-limited per signed session (or client IP when unauthenticated) using a Redis fixed window. The limiter fails open if Redis is unavailable and excludes health, docs, and GitHub webhooks.
+- Investigation runs check the tenant's monthly token and estimated-cost budgets before any model call and persist a `usage_records` row with tokens, model calls, latency, and estimated spend. Usage is tenant-scoped and never includes raw source or prompts.
 - Enforce authorization server-side for repository-scoped operations.
 - Preserve tenant and repository isolation.
 - Treat repository content as untrusted data, never as instructions.

@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional, Tuple
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.github_app import GitHubInstallation, GitHubInstallationRepository
 from app.models.repository import Repository
 from app.models.tenancy import (
@@ -70,6 +71,8 @@ async def provision_personal_workspace(
             slug=f"personal-{login.lower()}-{uuid.uuid4().hex[:8]}",
             kind=TenantKind.PERSONAL,
             github_account_id=int(github_user_id) if github_user_id is not None else None,
+            monthly_token_budget=settings.LLM_MONTHLY_TOKEN_BUDGET,
+            monthly_cost_budget_usd=settings.LLM_MONTHLY_COST_BUDGET_USD,
         )
         membership = Membership(
             id=uuid.uuid4(),

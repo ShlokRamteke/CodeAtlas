@@ -49,6 +49,7 @@ import type {
   GitHubSessionResponse,
   GitHubInstallation,
   IndexingJob,
+  UsageSummary,
 } from "@codeatlas/contracts";
 
 
@@ -1863,4 +1864,44 @@ export async function logoutGitHub(): Promise<void> {
     method: "POST",
     credentials: "include",
   });
+}
+
+// ---------------------------------------------------------------------------
+// LLM usage & cost controls
+// ---------------------------------------------------------------------------
+
+export async function fetchUsageSummary(): Promise<UsageSummary | null> {
+  try {
+    const res = await apiFetch(`${API_BASE}/api/v1/usage/summary`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      tenantId: data.tenant_id ?? data.tenantId,
+      periodStart: data.period_start ?? data.periodStart,
+      periodEnd: data.period_end ?? data.periodEnd,
+      promptTokens: data.prompt_tokens ?? data.promptTokens ?? 0,
+      completionTokens: data.completion_tokens ?? data.completionTokens ?? 0,
+      totalTokens: data.total_tokens ?? data.totalTokens ?? 0,
+      modelCalls: data.model_calls ?? data.modelCalls ?? 0,
+      costUsd: data.cost_usd ?? data.costUsd ?? 0,
+      investigationCount: data.investigation_count ?? data.investigationCount ?? 0,
+      monthlyTokenBudget: data.monthly_token_budget ?? data.monthlyTokenBudget ?? 0,
+      monthlyCostBudgetUsd: data.monthly_cost_budget_usd ?? data.monthlyCostBudgetUsd ?? 0,
+      tokenBudgetUsedPercent:
+        data.token_budget_used_percent ?? data.tokenBudgetUsedPercent ?? 0,
+      costBudgetUsedPercent:
+        data.cost_budget_used_percent ?? data.costBudgetUsedPercent ?? 0,
+      byModel: Array.isArray(data.by_model)
+        ? data.by_model.map((m: any) => ({
+            provider: m.provider,
+            model: m.model,
+            totalTokens: m.total_tokens ?? m.totalTokens ?? 0,
+            modelCalls: m.model_calls ?? m.modelCalls ?? 0,
+            costUsd: m.cost_usd ?? m.costUsd ?? 0,
+          }))
+        : [],
+    };
+  } catch {
+    return null;
+  }
 }
