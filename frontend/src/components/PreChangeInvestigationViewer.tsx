@@ -111,7 +111,7 @@ export function PreChangeInvestigationViewer({
   const [investigations, setInvestigations] = useState<InvestigationResponse[]>([]);
   const [selectedInv, setSelectedInv] = useState<InvestigationResponse | null>(null);
   const [loadingList, setLoadingList] = useState(false);
-  const [showAllHistory, setShowAllHistory] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"plan" | "brief">("plan");
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -324,6 +324,7 @@ export function PreChangeInvestigationViewer({
 
       setInvestigations((prev) => [executed, ...prev]);
       setSelectedInv(executed);
+      setMobilePane("brief");
       // Refresh from the server so the history can never lag behind a completed run.
       const refreshed = await fetchRepositoryInvestigations(repository.id);
       if (refreshed.length > 0) {
@@ -773,11 +774,85 @@ export function PreChangeInvestigationViewer({
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
+      {/* One compact bar: recent investigations + mobile plan/brief switch */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            htmlFor="recent-investigations"
+            className="text-xs text-ink-dim"
+          >
+            Recent investigations
+          </label>
+          <select
+            id="recent-investigations"
+            value={selectedInv?.id ?? ""}
+            onChange={(e) => {
+              const found = investigations.find((inv) => inv.id === e.target.value);
+              if (found) {
+                setSelectedInv(found);
+                setMobilePane("brief");
+              }
+            }}
+            disabled={loadingList || investigations.length === 0}
+            className="min-w-[200px] max-w-[340px] border border-rule bg-well px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ochre/50 disabled:text-ink-faint"
+          >
+            <option value="">
+              {loadingList
+                ? "Loading…"
+                : investigations.length === 0
+                  ? "None yet"
+                  : "Choose one…"}
+            </option>
+            {investigations.map((inv) => (
+              <option key={inv.id} value={inv.id}>
+                {inv.query.length > 64
+                  ? `${inv.query.slice(0, 64)}…`
+                  : inv.query}{" "}
+                — {inv.status}
+              </option>
+            ))}
+          </select>
+          {investigations.length > 0 && (
+            <span className="text-2xs text-ink-faint">
+              {investigations.length} recorded
+            </span>
+          )}
+        </div>
+
+        {selectedInv && (
+          <div
+            role="tablist"
+            aria-label="Plan or brief"
+            className="flex border border-rule lg:hidden"
+          >
+            {(["plan", "brief"] as const).map((pane) => (
+              <button
+                key={pane}
+                type="button"
+                role="tab"
+                aria-selected={mobilePane === pane}
+                onClick={() => setMobilePane(pane)}
+                className={`min-h-[40px] px-3 py-2 text-xs capitalize transition-colors ${
+                  mobilePane === pane
+                    ? "bg-ochre/10 font-semibold text-ochre"
+                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                }`}
+              >
+                {pane}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Main Grid: Input Form + Brief Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Form & History (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
+        <div
+          className={`lg:col-span-5 ${
+            mobilePane === "brief" && selectedInv ? "hidden lg:block" : ""
+          }`}
+        >
           <InvestigationEntryFlow
             repository={repository}
             initialTargetPath={initialTargetPath}
@@ -785,78 +860,14 @@ export function PreChangeInvestigationViewer({
             running={running}
             errorMsg={errorMsg}
           />
-
-          {/* Past Investigations List */}
-          <div className="p-5 rounded-none bg-panel border border-rule space-y-3">
-            <h3 className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
-              Investigation History ({investigations.length})
-            </h3>
-            {loadingList ? (
-              <p className="text-xs text-ink-faint italic py-2">Loading investigations...</p>
-            ) : investigations.length === 0 ? (
-              <p className="text-xs text-ink-faint italic py-2">
-                No investigations recorded for this repository yet.
-              </p>
-            ) : (
-              <div className="space-y-2" role="list">
-                {(showAllHistory ? investigations : investigations.slice(0, 3)).map((inv) => (
-                  <button
-                    key={inv.id}
-                    type="button"
-                    onClick={() => setSelectedInv(inv)}
-                    aria-current={selectedInv?.id === inv.id ? "true" : undefined}
-                    className={`w-full text-left p-3 rounded-sm border transition-all text-xs flex flex-col gap-1.5 focus:outline-none focus:ring-2 focus:ring-ochre ${
-                      selectedInv?.id === inv.id
-                        ? "bg-ochre/10 border-ochre/40 text-ink"
-                        : "bg-well border-rule text-ink-dim hover:bg-panel-2/40"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold truncate max-w-[240px] text-ink">
-                        {inv.query}
-                      </span>
-                      <span
-                        className={`text-3xs px-1.5 py-0.5 rounded-sm font-mono uppercase shrink-0 ${
-                          inv.status === "completed"
-                            ? "bg-verd/10 text-verd border border-verd/20"
-                            : "bg-panel text-warn"
-                        }`}
-                      >
-                        {inv.status}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 text-2xs text-ink-dim">
-                      <span>{new Date(inv.createdAt).toLocaleTimeString()}</span>
-                      {inv.tokenUsage &&
-                        (isFallbackInvestigation(inv) ? (
-                          <span className="px-1.5 py-0.5 rounded-sm bg-panel border border-warn/20 text-warn font-mono">
-                            0 tokens (fallback)
-                          </span>
-                        ) : (
-                          <span>{inv.tokenUsage.totalTokens} tokens</span>
-                        ))}
-                      {inv.latencyMs && <span>{inv.latencyMs}ms</span>}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-            {investigations.length > 3 && (
-              <button
-                type="button"
-                onClick={() => setShowAllHistory((v) => !v)}
-                className="mt-2 text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
-              >
-                {showAllHistory
-                  ? "Show fewer investigations"
-                  : `Show all ${investigations.length} investigations`}
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Right Column: Pre-Change Brief Results (7 cols) */}
-        <div className="lg:col-span-7">
+        <div
+          className={`lg:col-span-7 ${
+            mobilePane === "plan" || !selectedInv ? "hidden lg:block" : ""
+          }`}
+        >
           {selectedInv && synthesizedBrief ? (
             <div className="space-y-6">
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}

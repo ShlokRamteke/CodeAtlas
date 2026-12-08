@@ -159,7 +159,7 @@ A fixed 232px legend rail of five colour-keyed work areas, a 64px chart title-bl
 
 Density is the default: tables at 11–12px with 10px row padding, ledger cells at 12px/10px. The rhythm is 4/8/12/20/32. Stats read as a divided strip, not four cards. Below 1024px the legend rail becomes a single horizontally scrollable row; below 640px the route profile's margin column compresses and the chart scrolls horizontally only when more than four waypoints exist. Touch targets on controls stay at least 28px high.
 
-**One scroll per page.** Long lists — components, open pull requests, investigation history, autocomplete results — show a short slice with a “Show all …” link or narrow by typing. They never get their own vertical scrollbar nested inside the page. Vertical scrolling belongs to the document; a modal body is the only other exception.
+**One scroll per page.** Long lists — components, open pull requests, autocomplete results — show a short slice with a “Show all …” link or narrow by typing. They never get their own vertical scrollbar nested inside the page. History is a selector in the page bar, not a second card. On mobile, a Plan / Brief switch shows one pane at a time. Vertical scrolling belongs to the document; a modal body is the only other exception.
 
 ## Elevation & Depth
 
