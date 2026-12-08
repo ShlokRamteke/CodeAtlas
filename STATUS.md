@@ -399,6 +399,10 @@ developer understand a proposed change before implementation.
   - Added a 3-column **Contents** rail beside the 9-column brief on wide screens (Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics). It is sticky, tracks the section in view with an underlined active state, and smooth-scrolls to anchors with a 96px scroll margin.
   - The left column is no longer empty space while reading; the Latest run strip and New investigation action stay above. Mobile keeps the Plan/Brief switch and hides the rail.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the reading layout at 1440×900.
+- **Investigation page — mission rail and one reading surface (`feat/redesign-core-log`)**:
+  - Merged the Mission summary and Contents into one 3-column rail panel: target, status, risk, affected files, guarding tests, open PRs, confidence, plus the section index. The 9-column brief sits beside it.
+  - Removed the separate Latest run strip; New investigation moved to the top bar beside the Recent investigations selector. No redundant horizontal bar between the page header and the document.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900.
 
 ## Remaining
 

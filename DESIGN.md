@@ -196,9 +196,9 @@ A flight plan, not a wizard. The target type is a tablist of sentence-case text 
 ### Brief document
 The investigation brief is one paper panel, not a card stack. Header, key metrics, projection switcher, signals, blueprint, evidence, and claims are sections divided by 1px rules; the signals grid is one bordered region rather than two floating cards. Nested wells remain only where the content needs one — code, diffs, and alert fields. Repeated identical section cards down the page are refused.
 
-When a brief exists, it owns the full width and the plan collapses to a **Latest run** strip with a New investigation action; the plan returns only when the person asks to start another run. Prose inside the document is capped at 75ch even when the panel is full width.
+When a brief exists, it takes 9 columns and the 3-column rail carries a **Mission** summary — target, status, risk, affected files, guarding tests, open PRs, confidence — above the **Contents** index, in one panel. The plan form returns only from **New investigation**; the top bar keeps the Recent investigations selector. Prose inside the document is capped at 75ch.
 
-On wide screens the reading layout is a 3-column **Contents** rail plus the 9-column brief: Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics. The rail is sticky, highlights the section in view with an underlined active state, and smooth-scrolls to it; on mobile the rail is hidden and the Plan/Brief switch takes over.
+On wide screens the Contents rail tracks the section in view with an underlined active state and smooth-scrolls to it; on mobile the rail is hidden and the Plan/Brief switch takes over.
 
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.

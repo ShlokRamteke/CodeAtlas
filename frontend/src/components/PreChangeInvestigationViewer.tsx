@@ -853,78 +853,120 @@ export function PreChangeInvestigationViewer({
           )}
         </div>
 
-        {selectedInv && (
-          <div
-            role="tablist"
-            aria-label="Plan or brief"
-            className="flex border border-rule lg:hidden"
-          >
+        <div className="flex items-center gap-3">
+          {selectedInv && !editingPlan && (
             <button
               type="button"
-              role="tab"
-              aria-selected={showPlan}
-              onClick={() => setEditingPlan(true)}
-              className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
-                showPlan
-                  ? "bg-ochre/10 font-semibold text-ochre"
-                  : "text-ink-dim hover:bg-panel-2 hover:text-ink"
-              }`}
+              onClick={() => {
+                setSelectedInv(null);
+                setEditingPlan(true);
+              }}
+              className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
             >
-              Plan
+              New investigation
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!showPlan}
-              onClick={() => setEditingPlan(false)}
-              className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
-                !showPlan
-                  ? "bg-ochre/10 font-semibold text-ochre"
-                  : "text-ink-dim hover:bg-panel-2 hover:text-ink"
-              }`}
+          )}
+          {selectedInv && (
+            <div
+              role="tablist"
+              aria-label="Plan or brief"
+              className="flex border border-rule lg:hidden"
             >
-              Brief
-            </button>
-          </div>
-        )}
-      </div>
-
-      {selectedInv && !editingPlan && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border border-rule bg-panel px-4 py-3">
-          <div className="min-w-0 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="log-label">Latest run</span>
-            <span
-              className="max-w-[640px] truncate text-xs text-ink"
-              title={selectedInv.query}
-            >
-              {selectedInv.query}
-            </span>
-            <span className="text-2xs text-ink-faint">
-              {selectedInv.status}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedInv(null);
-              setEditingPlan(true);
-            }}
-            className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
-          >
-            New investigation
-          </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showPlan}
+                onClick={() => setEditingPlan(true)}
+                className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
+                  showPlan
+                    ? "bg-ochre/10 font-semibold text-ochre"
+                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                }`}
+              >
+                Plan
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!showPlan}
+                onClick={() => setEditingPlan(false)}
+                className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
+                  !showPlan
+                    ? "bg-ochre/10 font-semibold text-ochre"
+                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                }`}
+              >
+                Brief
+              </button>
+            </div>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Main Grid: Input Form + Brief Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {selectedInv && !editingPlan && (
           <aside className="hidden lg:col-span-3 lg:block">
-            <nav
-              aria-label="Brief contents"
-              className="sticky top-[84px] border border-rule bg-panel p-3"
-            >
-              <p className="log-label mb-2">Contents</p>
+            <div className="sticky top-[84px] border border-rule bg-panel">
+              <section className="p-3">
+                <p className="log-label">Mission</p>
+                <p
+                  className="mt-1 text-xs font-medium leading-snug text-ink"
+                  title={selectedInv.query}
+                >
+                  {selectedInv.query}
+                </p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-2xs">
+                  <div>
+                    <dt className="text-ink-faint">Status</dt>
+                    <dd className="font-mono text-ink">
+                      {selectedInv.status}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-faint">Risk</dt>
+                    <dd className="font-mono text-ink">
+                      {synthesizedBrief?.riskLevel ?? "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-faint">Affected</dt>
+                    <dd className="font-mono tabular-nums text-ink">
+                      {synthesizedBrief?.totalAffectedCount ?? 0}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-faint">Tests</dt>
+                    <dd className="font-mono tabular-nums text-ink">
+                      {synthesizedBrief?.totalGuardingTests ?? 0}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-faint">Open PRs</dt>
+                    <dd className="font-mono tabular-nums text-ink">
+                      {synthesizedBrief?.overlappingPrs?.length ?? 0}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-faint">Confidence</dt>
+                    <dd className="font-mono tabular-nums text-ink">
+                      {Math.round(confidenceSummary.modelConfidence * 100)}%
+                    </dd>
+                  </div>
+                </dl>
+                <p
+                  className="mt-2 truncate border-t border-rule-soft pt-2 font-mono text-3xs text-ink-faint"
+                  title={(synthesizedBrief?.targetFiles ?? []).join("\n")}
+                >
+                  Target: {synthesizedBrief?.targetFiles?.[0] ?? "—"}
+                </p>
+              </section>
+
+              <nav
+                aria-label="Brief contents"
+                className="border-t border-rule p-3"
+              >
+                <p className="log-label mb-2">Contents</p>
               <ul className="space-y-0.5">
                 {BRIEF_SECTIONS.map((section) => {
                   const active = activeBriefSection === section.id;
@@ -946,6 +988,7 @@ export function PreChangeInvestigationViewer({
                 })}
               </ul>
             </nav>
+            </div>
           </aside>
         )}
         <div className={`lg:col-span-5 ${showPlan ? "" : "hidden"}`}>
