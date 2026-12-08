@@ -209,6 +209,11 @@
     background: transparent;
   }
 
+  /* Keep prose readable when the document runs full width. */
+  .brief-doc p {
+    max-width: 75ch;
+  }
+
   .chart-ticket {
     @apply border border-ink bg-ink text-panel;
   }

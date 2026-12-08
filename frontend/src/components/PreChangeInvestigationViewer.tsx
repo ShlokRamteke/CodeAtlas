@@ -111,7 +111,7 @@ export function PreChangeInvestigationViewer({
   const [investigations, setInvestigations] = useState<InvestigationResponse[]>([]);
   const [selectedInv, setSelectedInv] = useState<InvestigationResponse | null>(null);
   const [loadingList, setLoadingList] = useState(false);
-  const [mobilePane, setMobilePane] = useState<"plan" | "brief">("plan");
+  const [editingPlan, setEditingPlan] = useState(false);
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -324,7 +324,7 @@ export function PreChangeInvestigationViewer({
 
       setInvestigations((prev) => [executed, ...prev]);
       setSelectedInv(executed);
-      setMobilePane("brief");
+      setEditingPlan(false);
       // Refresh from the server so the history can never lag behind a completed run.
       const refreshed = await fetchRepositoryInvestigations(repository.id);
       if (refreshed.length > 0) {
@@ -772,6 +772,7 @@ export function PreChangeInvestigationViewer({
 
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
+  const showPlan = !selectedInv || editingPlan;
 
   return (
     <div className="space-y-5">
@@ -791,7 +792,7 @@ export function PreChangeInvestigationViewer({
               const found = investigations.find((inv) => inv.id === e.target.value);
               if (found) {
                 setSelectedInv(found);
-                setMobilePane("brief");
+                setEditingPlan(false);
               }
             }}
             disabled={loadingList || investigations.length === 0}
@@ -826,33 +827,66 @@ export function PreChangeInvestigationViewer({
             aria-label="Plan or brief"
             className="flex border border-rule lg:hidden"
           >
-            {(["plan", "brief"] as const).map((pane) => (
-              <button
-                key={pane}
-                type="button"
-                role="tab"
-                aria-selected={mobilePane === pane}
-                onClick={() => setMobilePane(pane)}
-                className={`min-h-[40px] px-3 py-2 text-xs capitalize transition-colors ${
-                  mobilePane === pane
-                    ? "bg-ochre/10 font-semibold text-ochre"
-                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
-                }`}
-              >
-                {pane}
-              </button>
-            ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={showPlan}
+              onClick={() => setEditingPlan(true)}
+              className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
+                showPlan
+                  ? "bg-ochre/10 font-semibold text-ochre"
+                  : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+              }`}
+            >
+              Plan
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!showPlan}
+              onClick={() => setEditingPlan(false)}
+              className={`min-h-[40px] px-3 py-2 text-xs transition-colors ${
+                !showPlan
+                  ? "bg-ochre/10 font-semibold text-ochre"
+                  : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+              }`}
+            >
+              Brief
+            </button>
           </div>
         )}
       </div>
 
+      {selectedInv && !editingPlan && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-rule bg-panel px-4 py-3">
+          <div className="min-w-0 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="log-label">Latest run</span>
+            <span
+              className="max-w-[640px] truncate text-xs text-ink"
+              title={selectedInv.query}
+            >
+              {selectedInv.query}
+            </span>
+            <span className="text-2xs text-ink-faint">
+              {selectedInv.status}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedInv(null);
+              setEditingPlan(true);
+            }}
+            className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
+          >
+            New investigation
+          </button>
+        </div>
+      )}
+
       {/* Main Grid: Input Form + Brief Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div
-          className={`lg:col-span-5 ${
-            mobilePane === "brief" && selectedInv ? "hidden lg:block" : ""
-          }`}
-        >
+        <div className={`lg:col-span-5 ${showPlan ? "" : "hidden"}`}>
           <InvestigationEntryFlow
             repository={repository}
             initialTargetPath={initialTargetPath}
@@ -864,8 +898,10 @@ export function PreChangeInvestigationViewer({
 
         {/* Right Column: Pre-Change Brief Results (7 cols) */}
         <div
-          className={`lg:col-span-7 ${
-            mobilePane === "plan" || !selectedInv ? "hidden lg:block" : ""
+          className={`${
+            selectedInv && !showPlan ? "" : "hidden lg:block"
+          } ${
+            selectedInv && !editingPlan ? "lg:col-span-12" : "lg:col-span-7"
           }`}
         >
           {selectedInv && synthesizedBrief ? (

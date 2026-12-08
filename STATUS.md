@@ -391,6 +391,10 @@ developer understand a proposed change before implementation.
   - Merged the unknowns and confidence cards into one bordered signal region; nested wells remain only for code, diffs, and alert fields.
   - Kept the desktop two-pane layout and the mobile Plan/Brief switch; the right pane now balances the single plan card on the left.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed first viewport and mid-document scroll states.
+- **Investigation layout — brief owns the width (`feat/redesign-core-log`)**:
+  - When a run is selected, the brief now spans the full content width and the plan collapses into a **Latest run** strip with a New investigation action; the empty 5-column plan gutter is gone.
+  - Starting or selecting a run on mobile shows the brief; Plan/Brief still switches panes on small screens. Prose inside the full-width document is capped at 75ch.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the full-width brief and the reopened plan at 1440×900.
 
 ## Remaining
 
