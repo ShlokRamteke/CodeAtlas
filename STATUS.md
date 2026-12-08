@@ -379,6 +379,11 @@ developer understand a proposed change before implementation.
   - Impact preview is now a reserved 2×2 strip (blast radius, guarding tests, change risk, open PRs) with explicit loading, empty, and error states plus retry; autocomplete results render inline instead of covering the form; repository load failures show a retry; history refreshes after a run.
   - Copy and accessibility: plain labels and sentence case, no provider name in the run state, neutral required marker, 44px controls, tablist and combobox ARIA, sr-only h1, and contrast fixes inside the brief.
   - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 against the indexed repository.
+- **Investigation page — nested-scroll removal (`feat/redesign-core-log`)**:
+  - Removed the four independent vertical scrollers on the page (autocomplete results, component picker, PR picker, investigation history). Autocomplete now shows up to eight results; components show four with "Show all 8 components"; pull requests show three with a show-all link; history shows three with "Show all investigations".
+  - Removed the nested scroll inside the reference-inspector modal body so the modal owns its own scroll. The document is now the only page-level scroll.
+  - Recorded the rule in `DESIGN.md`: one scroll per page; long lists use a short slice plus a show-all link, or narrow by typing.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed in the component picker and history states.
 
 ## Remaining
 

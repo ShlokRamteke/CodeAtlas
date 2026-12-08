@@ -111,6 +111,7 @@ export function PreChangeInvestigationViewer({
   const [investigations, setInvestigations] = useState<InvestigationResponse[]>([]);
   const [selectedInv, setSelectedInv] = useState<InvestigationResponse | null>(null);
   const [loadingList, setLoadingList] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -797,8 +798,8 @@ export function PreChangeInvestigationViewer({
                 No investigations recorded for this repository yet.
               </p>
             ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1" role="list">
-                {investigations.map((inv) => (
+              <div className="space-y-2" role="list">
+                {(showAllHistory ? investigations : investigations.slice(0, 3)).map((inv) => (
                   <button
                     key={inv.id}
                     type="button"
@@ -839,6 +840,17 @@ export function PreChangeInvestigationViewer({
                   </button>
                 ))}
               </div>
+            )}
+            {investigations.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setShowAllHistory((v) => !v)}
+                className="mt-2 text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
+              >
+                {showAllHistory
+                  ? "Show fewer investigations"
+                  : `Show all ${investigations.length} investigations`}
+              </button>
             )}
           </div>
         </div>
@@ -3126,7 +3138,7 @@ export function PreChangeInvestigationViewer({
               <div className="text-2xs font-semibold text-ink-dim uppercase tracking-wider">
                 Recovered Original Payload:
               </div>
-              <pre className="p-3.5 rounded-sm bg-well border border-rule text-ink font-mono text-xs max-h-80 overflow-y-auto whitespace-pre-wrap">
+              <pre className="p-3.5 rounded-sm bg-well border border-rule text-ink font-mono text-xs whitespace-pre-wrap">
                 {JSON.stringify(inspectRef.originalPayload, null, 2)}
               </pre>
             </div>

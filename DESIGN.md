@@ -159,6 +159,8 @@ A fixed 232px legend rail of five colour-keyed work areas, a 64px chart title-bl
 
 Density is the default: tables at 11–12px with 10px row padding, ledger cells at 12px/10px. The rhythm is 4/8/12/20/32. Stats read as a divided strip, not four cards. Below 1024px the legend rail becomes a single horizontally scrollable row; below 640px the route profile's margin column compresses and the chart scrolls horizontally only when more than four waypoints exist. Touch targets on controls stay at least 28px high.
 
+**One scroll per page.** Long lists — components, open pull requests, investigation history, autocomplete results — show a short slice with a “Show all …” link or narrow by typing. They never get their own vertical scrollbar nested inside the page. Vertical scrolling belongs to the document; a modal body is the only other exception.
+
 ## Elevation & Depth
 
 Paper flat by default. Depth is tonal: Ground → Well → Panel → Panel Raised, separated by 1px rules. Shadows exist only for overlays and the sticky shell, with a real offset and soft blur (`0 10px 24px -18px`); a zero-offset glow is refused. The Route profile is the one place depth is drawn physically: volume rises above the route line, restricted airspace falls below it, and the station rings sit on the line.

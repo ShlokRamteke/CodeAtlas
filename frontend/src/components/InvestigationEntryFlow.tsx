@@ -115,6 +115,8 @@ export function InvestigationEntryFlow({
   const [queryTouched, setQueryTouched] = useState(false);
   const [undoQuery, setUndoQuery] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [showAllComponents, setShowAllComponents] = useState(false);
+  const [showAllPRs, setShowAllPRs] = useState(false);
   const hasTarget = Boolean(targetPath || targetSymbol || targetFiles.length > 0);
 
   // Initial target path propagation
@@ -212,8 +214,13 @@ export function InvestigationEntryFlow({
       results.push(...matchedFiles, ...matchedSymbols);
     }
 
-    return results.slice(0, 30);
+    return results.slice(0, 8);
   }, [searchQuery, files, symbols]);
+
+  const visibleComponents = showAllComponents
+    ? architecture?.majorComponents ?? []
+    : (architecture?.majorComponents ?? []).slice(0, 4);
+  const visiblePRs = showAllPRs ? openPRs : openPRs.slice(0, 3);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -619,7 +626,7 @@ export function InvestigationEntryFlow({
                   ref={dropdownRef}
                   id="target-autocomplete-list"
                   role="listbox"
-                  className="mt-1.5 max-h-56 overflow-y-auto border border-rule bg-well divide-y divide-rule/40"
+                  className="mt-1.5 border border-rule bg-well divide-y divide-rule/40"
                 >
                   {searchResults.length === 0 ? (
                     <div className="p-4 text-center text-xs text-ink-faint">
@@ -692,8 +699,9 @@ export function InvestigationEntryFlow({
                 No components indexed for this repository.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-                {architecture.majorComponents.map((comp) => {
+              <>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {visibleComponents.map((comp) => {
                   const isSelected = targetPath === comp.path || targetFiles.includes(comp.path);
                   return (
                     <button
@@ -726,6 +734,18 @@ export function InvestigationEntryFlow({
                   );
                 })}
               </div>
+              {(architecture?.majorComponents.length ?? 0) > 4 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllComponents((v) => !v)}
+                  className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
+                >
+                  {showAllComponents
+                    ? "Show fewer components"
+                    : `Show all ${architecture?.majorComponents.length} components`}
+                </button>
+              )}
+              </>
             )}
           </div>
         )}
@@ -741,8 +761,8 @@ export function InvestigationEntryFlow({
                 No open pull requests recorded for this repository.
               </div>
             ) : (
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {openPRs.map((pr) => {
+              <div className="space-y-2">
+                {visiblePRs.map((pr) => {
                   const isColliding = checkPRCollision(pr);
                   const isSelected = query.includes(`PR #${pr.number}`);
                   return (
@@ -782,6 +802,17 @@ export function InvestigationEntryFlow({
                   );
                 })}
               </div>
+            )}
+            {openPRs.length > 3 && (
+              <button
+                type="button"
+                onClick={() => setShowAllPRs((v) => !v)}
+                className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
+              >
+                {showAllPRs
+                  ? "Show fewer pull requests"
+                  : `Show all ${openPRs.length} open pull requests`}
+              </button>
             )}
           </div>
         )}
