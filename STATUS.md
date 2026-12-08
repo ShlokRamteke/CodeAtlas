@@ -408,6 +408,10 @@ developer understand a proposed change before implementation.
   - Removed run telemetry (tokens, latency), run ID, token-budget presets, the Visual/Markdown/JSON projection switcher, concrete code-change specifications, the file-blame breakdown, and the statistical telemetry drawers from the reading view. A single Export action stays in the header.
   - Removed Statistics from the Contents rail (six sections down to five) and stopped printing internal `claim-*` IDs inside risk alerts; the Claims section carries them.
   - The page now ends after the selected section: status, summary, target, blast radius, risk, tests, and signals. Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed in the in-app browser.
+- **Blast radius block redesign (`feat/redesign-core-log`)**:
+  - Replaced the nested `bg-well` card and seven-chip “Affected subsystems” row with a ruled subsection: title with `0 callers · 9 dependencies`, affected subsystems as one wrapped line, upstream callers as an arrow list, and outbound dependencies as a single-column arrow list.
+  - Full dependency paths now wrap instead of truncating; the “Inspect affected code” row uses sentence case.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed live in the in-app browser.
 
 ## Remaining
 

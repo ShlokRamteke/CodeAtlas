@@ -1703,82 +1703,112 @@ export function PreChangeInvestigationViewer({
                     {(synthesizedBrief.upstreamCallers.length > 0 ||
                       synthesizedBrief.downstreamDeps.length > 0 ||
                       synthesizedBrief.affectedComponents.length > 0) && (
-                      <div className="p-4 rounded-sm bg-well border border-rule space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-ochre flex items-center gap-1.5">
-                            <Network className="w-3.5 h-3.5 text-ochre" />
-                            Blast Radius &amp; Dependency Reachability
+                      <div className="border-t border-rule pt-3 space-y-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                            <Network className="h-3.5 w-3.5 text-ink-faint" />
+                            Blast radius &amp; dependency reachability
                           </span>
-                          {synthesizedBrief.affectedComponents.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="text-2xs text-ink-dim uppercase font-semibold mr-1">
-                                Affected Subsystems:
-                              </span>
-                              {synthesizedBrief.affectedComponents.map((comp, ci) => (
-                                <span
-                                  key={ci}
-                                  className="px-2 py-0.5 rounded-sm bg-ochre/10 border border-ochre/20 text-ochre font-mono text-3xs"
-                                >
-                                  {comp}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                          <span className="font-mono text-2xs tabular-nums text-ink-faint">
+                            {synthesizedBrief.upstreamCallers.length} callers ·{" "}
+                            {synthesizedBrief.downstreamDeps.length} dependencies
+                          </span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                          <div className="space-y-1.5">
-                            <div className="text-2xs font-semibold text-ink-dim">
-                              Inbound Upstream Callers ({synthesizedBrief.upstreamCallers.length})
+                        {synthesizedBrief.affectedComponents.length > 0 && (
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-2xs">
+                            <span className="text-ink-faint">
+                              Affected subsystems
+                            </span>
+                            <span className="font-mono text-ink-dim break-words">
+                              {synthesizedBrief.affectedComponents.join(" · ")}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                          <div>
+                            <div className="text-2xs text-ink-faint">
+                              Upstream callers
                             </div>
                             {synthesizedBrief.upstreamCallers.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5">
-                                {synthesizedBrief.upstreamCallers.slice(0, 8).map((node, ni) => {
-                                  const path = typeof node === "string" ? node : node.path;
-                                  const depth = typeof node === "object" ? node.depth : 1;
-                                  return (
-                                    <span
-                                      key={ni}
-                                      className="px-2 py-0.5 rounded-sm bg-panel border border-rule text-ink font-mono text-2xs inline-flex items-center gap-1"
-                                    >
-                                      <span>{path}</span>
-                                      {depth && (
-                                        <span className="text-3xs text-warn">
-                                          d{depth}
+                              <div className="mt-1 flex flex-col gap-1">
+                                {synthesizedBrief.upstreamCallers
+                                  .slice(0, 8)
+                                  .map((node, ni) => {
+                                    const path =
+                                      typeof node === "string" ? node : node.path;
+                                    const depth =
+                                      typeof node === "object" ? node.depth : 1;
+                                    return (
+                                      <span
+                                        key={ni}
+                                        className="flex min-w-0 items-start gap-1.5 font-mono text-2xs text-ink-dim"
+                                      >
+                                        <span className="shrink-0 text-ink-faint">
+                                          ←
                                         </span>
-                                      )}
-                                    </span>
-                                  );
-                                })}
+                                        <span className="min-w-0 break-words" title={path}>
+                                          {path}
+                                        </span>
+                                        {depth && (
+                                          <span className="shrink-0 text-3xs text-warn">
+                                            d{depth}
+                                          </span>
+                                        )}
+                                      </span>
+                                    );
+                                  })}
                               </div>
                             ) : (
-                              <p className="text-2xs text-ink-faint italic">
-                                No direct upstream callers detected.
+                              <p className="mt-1 text-xs text-ink-faint">
+                                None detected.
                               </p>
                             )}
                           </div>
 
-                          <div className="space-y-1.5">
-                            <div className="text-2xs font-semibold text-ink-dim">
-                              Outbound Dependencies ({synthesizedBrief.downstreamDeps.length})
+                          <div>
+                            <div className="text-2xs text-ink-faint">
+                              Outbound dependencies
                             </div>
                             {synthesizedBrief.downstreamDeps.length > 0 ? (
-                              <div className="flex flex-wrap gap-1.5">
-                                {synthesizedBrief.downstreamDeps.slice(0, 8).map((node, ni) => {
-                                  const path = typeof node === "string" ? node : node.path;
-                                  return (
-                                    <span
-                                      key={ni}
-                                      className="px-2 py-0.5 rounded-sm bg-panel border border-rule text-ink-dim font-mono text-2xs"
-                                    >
-                                      {path}
-                                    </span>
-                                  );
-                                })}
-                              </div>
+                              <>
+                                <div className="mt-1 grid grid-cols-1 gap-y-1">
+                                  {synthesizedBrief.downstreamDeps
+                                    .slice(0, 10)
+                                    .map((node, ni) => {
+                                      const path =
+                                        typeof node === "string"
+                                          ? node
+                                          : node.path;
+                                      return (
+                                        <span
+                                          key={ni}
+                                          className="flex min-w-0 items-start gap-1.5 font-mono text-2xs text-ink-dim"
+                                        >
+                                          <span className="shrink-0 text-ink-faint">
+                                            →
+                                          </span>
+                                          <span
+                                            className="min-w-0 break-words"
+                                            title={path}
+                                          >
+                                            {path}
+                                          </span>
+                                        </span>
+                                      );
+                                    })}
+                                </div>
+                                {synthesizedBrief.downstreamDeps.length > 10 && (
+                                  <p className="mt-1 text-2xs text-ink-faint">
+                                    +{synthesizedBrief.downstreamDeps.length - 10}{" "}
+                                    more
+                                  </p>
+                                )}
+                              </>
                             ) : (
-                              <p className="text-2xs text-ink-faint italic">
-                                No downstream internal dependencies.
+                              <p className="mt-1 text-xs text-ink-faint">
+                                None detected.
                               </p>
                             )}
                           </div>
@@ -1787,8 +1817,8 @@ export function PreChangeInvestigationViewer({
                         {/* Cross-tab navigation shortcuts for affected code */}
                         {onNavigateTab && (
                           <div className="pt-3 border-t border-rule flex flex-wrap items-center gap-1.5">
-                            <span className="text-2xs text-ink-dim uppercase font-semibold mr-1">
-                              Inspect affected code in:
+                            <span className="mr-1 text-2xs text-ink-faint">
+                              Inspect affected code
                             </span>
                             <button
                               type="button"
