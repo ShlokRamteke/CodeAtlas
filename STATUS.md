@@ -404,6 +404,10 @@ developer understand a proposed change before implementation.
   - Removed the separate Latest run strip; New investigation moved to the top bar beside the Recent investigations selector. No redundant horizontal bar between the page header and the document.
   - The Contents rail now switches sections instead of scrolling: only Signals, Blueprint, Tests, Ownership, Claims, or Statistics renders at a time, so the brief no longer becomes a three-screen document. Active section is underlined; the brief scrolls back to its top on switch.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900.
+- **Investigation brief — only what is needed (`feat/redesign-core-log`)**:
+  - Removed run telemetry (tokens, latency), run ID, token-budget presets, the Visual/Markdown/JSON projection switcher, concrete code-change specifications, the file-blame breakdown, and the statistical telemetry drawers from the reading view. A single Export action stays in the header.
+  - Removed Statistics from the Contents rail (six sections down to five) and stopped printing internal `claim-*` IDs inside risk alerts; the Claims section carries them.
+  - The page now ends after the selected section: status, summary, target, blast radius, risk, tests, and signals. Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed in the in-app browser.
 
 ## Remaining
 

@@ -7,8 +7,6 @@ import {
   Route,
   CheckCircle2,
   AlertCircle,
-  Clock,
-  Coins,
   FileCode,
   GitCommit,
   BookOpen,
@@ -108,7 +106,6 @@ const BRIEF_SECTIONS = [
   { id: "brief-tests", label: "Guarding tests" },
   { id: "brief-ownership", label: "Ownership" },
   { id: "brief-claims", label: "Claims" },
-  { id: "brief-telemetry", label: "Statistics" },
 ] as const;
 
 export function PreChangeInvestigationViewer({
@@ -1031,18 +1028,12 @@ export function PreChangeInvestigationViewer({
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {selectedInv.status}
                     </span>
-                    <span className="text-xs text-ink-dim">
-                      ID:{" "}
-                      <span className="font-mono text-ink-dim">
-                        {selectedInv.id.slice(0, 8)}
-                      </span>
-                    </span>
                   </div>
 
-                  {/* Telemetry Chips */}
-                  <div className="flex items-center gap-2 font-mono text-xs">
+                  {/* Decision-relevant status only: fallback warning + export */}
+                  <div className="flex flex-wrap items-center gap-2">
                     {selectedInv.tokenUsage &&
-                      (isFallbackInvestigation(selectedInv) ? (
+                      isFallbackInvestigation(selectedInv) && (
                         <div
                           className="flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-panel border border-warn/30 text-warn font-sans"
                           title={
@@ -1052,27 +1043,19 @@ export function PreChangeInvestigationViewer({
                           role="status"
                         >
                           <AlertCircle className="w-3.5 h-3.5 text-warn shrink-0" />
-                          <span className="font-semibold text-xs">Deterministic Fallback</span>
-                          <span className="font-mono text-2xs text-warn">
-                            (0 tokens)
+                          <span className="font-semibold text-xs">
+                            Deterministic fallback
                           </span>
                         </div>
-                      ) : (
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-sm bg-silt/10 border border-silt/20 text-silt">
-                          <Coins className="w-3.5 h-3.5 text-silt" />
-                          <span>
-                            {selectedInv.tokenUsage.totalTokens} tokens (
-                            {selectedInv.tokenUsage.promptTokens} in /{" "}
-                            {selectedInv.tokenUsage.completionTokens} out)
-                          </span>
-                        </div>
-                      ))}
-                    {selectedInv.latencyMs && (
-                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-sm bg-panel-2 border border-rule text-ink-dim">
-                        <Clock className="w-3.5 h-3.5 text-ink-dim" />
-                        <span>{(selectedInv.latencyMs / 1000).toFixed(1)}s</span>
-                      </div>
-                    )}
+                      )}
+                    <button
+                      type="button"
+                      onClick={handleDownloadProjection}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-ground hover:bg-panel-2 text-ink-dim text-xs transition-colors border border-rule font-medium focus:outline-none focus:ring-2 focus:ring-ochre"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1284,8 +1267,8 @@ export function PreChangeInvestigationViewer({
                 </div>
               </div>
 
-              {/* 2. Accessible 3-Way Projection Switcher & Token Budget Controls */}
-              <div className="p-4 rounded-none bg-panel border border-rule space-y-3">
+              {/* Projection/export controls live in the header; keep hidden here. */}
+              <div className="hidden p-4 rounded-none bg-panel border border-rule space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   {/* Accessible Tablist */}
                   <div
@@ -1538,14 +1521,20 @@ export function PreChangeInvestigationViewer({
                                 )}
                                 {alert.items && alert.items.length > 0 && (
                                   <ul className="space-y-0.5 pt-0.5">
-                                    {alert.items.map((item, itemIdx) => (
-                                      <li
-                                        key={itemIdx}
-                                        className="text-3xs font-mono text-warn/80 break-words"
-                                      >
-                                        {item}
-                                      </li>
-                                    ))}
+                                    {alert.items
+                                      .filter(
+                                        (item) =>
+                                          !String(item).startsWith("claim-")
+                                      )
+                                      .slice(0, 3)
+                                      .map((item, itemIdx) => (
+                                        <li
+                                          key={itemIdx}
+                                          className="text-2xs font-mono text-warn break-words"
+                                        >
+                                          {item}
+                                        </li>
+                                      ))}
                                   </ul>
                                 )}
                               </li>
@@ -1850,7 +1839,7 @@ export function PreChangeInvestigationViewer({
 
                     {/* Planned Code Modifications Cards */}
                     {synthesizedBrief.codeChanges.length > 0 && (
-                      <div className="space-y-3">
+                      <div className="hidden space-y-3">
                         <div className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
                           Concrete Code Change Specifications
                         </div>
@@ -2558,7 +2547,7 @@ export function PreChangeInvestigationViewer({
                               onClick={() =>
                                 setShowFileOwnershipDrawer(!showFileOwnershipDrawer)
                               }
-                              className="w-full flex items-center justify-between text-xs font-semibold text-ink-dim hover:text-ink py-1.5 transition-colors focus:outline-none"
+                              className="hidden w-full flex items-center justify-between text-xs font-semibold text-ink-dim hover:text-ink py-1.5 transition-colors focus:outline-none"
                             >
                               <span>
                                 File Authorship Blame Breakdown ({fileOwnerships.length} file
@@ -2772,7 +2761,7 @@ export function PreChangeInvestigationViewer({
                   {/* SECONDARY VIEW: EXPANDABLE PROGRESSIVE DISCLOSURE DRAWERS             */}
                   {/* ===================================================================== */}
                   <div
-                    className="space-y-3 pt-2"
+                    className="hidden space-y-3 pt-2"
                     role="region"
                     aria-label="Secondary Statistical Telemetry and Deep Analysis Drawers"
                   >

@@ -200,6 +200,8 @@ When a brief exists, it takes 9 columns and the 3-column rail carries a **Missio
 
 On wide screens the Contents rail **switches** one section at a time — Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics — instead of stacking the whole report into one endless page. Only the selected section renders; the active item is underlined and the brief scrolls back to its top. On mobile the rail is hidden and the Plan/Brief switch takes over.
 
+The reading view shows only decision-relevant evidence: status, title, summary, target, blast radius, risk, guarding tests, and signals. Run telemetry, token budgets, the projection switcher, code-change specifications, blame breakdown, and statistical drawers are hidden; a single Export action remains. Internal claim IDs are never printed — the claim section carries them.
+
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
 - **Legend rail:** 232px, five work areas — Overview, Structure, History, Decisions, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
