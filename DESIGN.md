@@ -198,7 +198,7 @@ The investigation brief is one paper panel, not a card stack. Header, key metric
 
 When a brief exists, it takes 9 columns and the 3-column rail carries a **Mission** summary — target, status, risk, affected files, guarding tests, open PRs, confidence — above the **Contents** index, in one panel. The plan form returns only from **New investigation**; the top bar keeps the Recent investigations selector. Prose inside the document is capped at 75ch.
 
-On wide screens the Contents rail tracks the section in view with an underlined active state and smooth-scrolls to it; on mobile the rail is hidden and the Plan/Brief switch takes over.
+On wide screens the Contents rail **switches** one section at a time — Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics — instead of stacking the whole report into one endless page. Only the selected section renders; the active item is underlined and the brief scrolls back to its top. On mobile the rail is hidden and the Plan/Brief switch takes over.
 
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.

@@ -124,6 +124,7 @@ export function PreChangeInvestigationViewer({
   const [activeBriefSection, setActiveBriefSection] = useState<string | null>(
     BRIEF_SECTIONS[0].id
   );
+  const briefRef = useRef<HTMLDivElement>(null);
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -782,25 +783,26 @@ export function PreChangeInvestigationViewer({
       ? "bg-panel text-iron border-iron/30"
       : "bg-panel-2 text-ink-dim border-rule";
 
-  // Highlight the section currently in view in the contents rail.
+  // Show one brief section at a time; the Contents rail switches it.
   useEffect(() => {
-    if (!selectedInv) return;
-    const ids = BRIEF_SECTIONS.map((section) => section.id);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActiveBriefSection(visible[0].target.id);
-      },
-      { rootMargin: "-96px 0px -55% 0px", threshold: 0 }
-    );
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
+    if (!selectedInv || editingPlan || activeTab !== "visual") return;
+    const root = briefRef.current;
+    if (!root) return;
+    BRIEF_SECTIONS.forEach(({ id }) => {
+      const heading = root.querySelector<HTMLElement>(`#${id}`);
+      if (!heading) return;
+      let node: HTMLElement = heading;
+      while (
+        node.parentElement &&
+        node.parentElement !== root &&
+        node.parentElement.id !== "panel-visual" &&
+        !node.parentElement.classList.contains("brief-doc")
+      ) {
+        node = node.parentElement;
+      }
+      node.style.display = id === activeBriefSection ? "" : "none";
     });
-    return () => observer.disconnect();
-  }, [selectedInv?.id, activeTab]);
+  }, [selectedInv?.id, editingPlan, activeBriefSection, activeTab, projection]);
 
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
@@ -972,17 +974,24 @@ export function PreChangeInvestigationViewer({
                   const active = activeBriefSection === section.id;
                   return (
                     <li key={section.id}>
-                      <a
-                        href={`#${section.id}`}
-                        aria-current={active ? "location" : undefined}
-                        className={`block px-1 py-1.5 text-xs transition-colors ${
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveBriefSection(section.id);
+                          briefRef.current?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          });
+                        }}
+                        aria-current={active ? "true" : undefined}
+                        className={`block w-full px-1 py-1.5 text-left text-xs transition-colors ${
                           active
                             ? "font-semibold text-ochre underline decoration-ochre decoration-2 underline-offset-4"
                             : "text-ink-dim hover:text-ink"
                         }`}
                       >
                         {section.label}
-                      </a>
+                      </button>
                     </li>
                   );
                 })}
@@ -1010,7 +1019,10 @@ export function PreChangeInvestigationViewer({
           }`}
         >
           {selectedInv && synthesizedBrief ? (
-            <div className="brief-doc space-y-0 border border-rule bg-panel p-5 sm:p-6">
+            <div
+              ref={briefRef}
+              className="brief-doc scroll-mt-24 space-y-0 border border-rule bg-panel p-5 sm:p-6"
+            >
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}
               <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">

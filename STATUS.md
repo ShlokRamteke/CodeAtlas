@@ -402,6 +402,7 @@ developer understand a proposed change before implementation.
 - **Investigation page — mission rail and one reading surface (`feat/redesign-core-log`)**:
   - Merged the Mission summary and Contents into one 3-column rail panel: target, status, risk, affected files, guarding tests, open PRs, confidence, plus the section index. The 9-column brief sits beside it.
   - Removed the separate Latest run strip; New investigation moved to the top bar beside the Recent investigations selector. No redundant horizontal bar between the page header and the document.
+  - The Contents rail now switches sections instead of scrolling: only Signals, Blueprint, Tests, Ownership, Claims, or Statistics renders at a time, so the brief no longer becomes a three-screen document. Active section is underlined; the brief scrolls back to its top on switch.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900.
 
 ## Remaining
