@@ -102,6 +102,15 @@ function isFallbackInvestigation(inv: InvestigationResponse | null): boolean {
   return false;
 }
 
+const BRIEF_SECTIONS = [
+  { id: "brief-signals", label: "Signals" },
+  { id: "brief-blueprint", label: "Blueprint & blast radius" },
+  { id: "brief-tests", label: "Guarding tests" },
+  { id: "brief-ownership", label: "Ownership" },
+  { id: "brief-claims", label: "Claims" },
+  { id: "brief-telemetry", label: "Statistics" },
+] as const;
+
 export function PreChangeInvestigationViewer({
   repository,
   initialTargetPath,
@@ -112,6 +121,9 @@ export function PreChangeInvestigationViewer({
   const [selectedInv, setSelectedInv] = useState<InvestigationResponse | null>(null);
   const [loadingList, setLoadingList] = useState(false);
   const [editingPlan, setEditingPlan] = useState(false);
+  const [activeBriefSection, setActiveBriefSection] = useState<string | null>(
+    BRIEF_SECTIONS[0].id
+  );
 
   const [running, setRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -770,6 +782,26 @@ export function PreChangeInvestigationViewer({
       ? "bg-panel text-iron border-iron/30"
       : "bg-panel-2 text-ink-dim border-rule";
 
+  // Highlight the section currently in view in the contents rail.
+  useEffect(() => {
+    if (!selectedInv) return;
+    const ids = BRIEF_SECTIONS.map((section) => section.id);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]) setActiveBriefSection(visible[0].target.id);
+      },
+      { rootMargin: "-96px 0px -55% 0px", threshold: 0 }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [selectedInv?.id, activeTab]);
+
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
   const showPlan = !selectedInv || editingPlan;
@@ -886,6 +918,36 @@ export function PreChangeInvestigationViewer({
 
       {/* Main Grid: Input Form + Brief Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {selectedInv && !editingPlan && (
+          <aside className="hidden lg:col-span-3 lg:block">
+            <nav
+              aria-label="Brief contents"
+              className="sticky top-[84px] border border-rule bg-panel p-3"
+            >
+              <p className="log-label mb-2">Contents</p>
+              <ul className="space-y-0.5">
+                {BRIEF_SECTIONS.map((section) => {
+                  const active = activeBriefSection === section.id;
+                  return (
+                    <li key={section.id}>
+                      <a
+                        href={`#${section.id}`}
+                        aria-current={active ? "location" : undefined}
+                        className={`block px-1 py-1.5 text-xs transition-colors ${
+                          active
+                            ? "font-semibold text-ochre underline decoration-ochre decoration-2 underline-offset-4"
+                            : "text-ink-dim hover:text-ink"
+                        }`}
+                      >
+                        {section.label}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          </aside>
+        )}
         <div className={`lg:col-span-5 ${showPlan ? "" : "hidden"}`}>
           <InvestigationEntryFlow
             repository={repository}
@@ -901,7 +963,7 @@ export function PreChangeInvestigationViewer({
           className={`${
             selectedInv && !showPlan ? "" : "hidden lg:block"
           } ${
-            selectedInv && !editingPlan ? "lg:col-span-12" : "lg:col-span-7"
+            selectedInv && !editingPlan ? "lg:col-span-9" : "lg:col-span-7"
           }`}
         >
           {selectedInv && synthesizedBrief ? (
@@ -1363,7 +1425,10 @@ export function PreChangeInvestigationViewer({
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
                               <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
-                              <h4 className="text-sm font-bold text-ink">
+                              <h4
+                                id="brief-signals"
+                                className="text-sm font-bold text-ink"
+                              >
                                 Unknowns &amp; Risk Alerts
                                 <span className="ml-2 text-3xs font-mono px-1.5 py-0.5 rounded-sm bg-panel border border-warn/30 text-warn align-middle">
                                   {riskAlertCount}
@@ -1533,7 +1598,10 @@ export function PreChangeInvestigationViewer({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Code2 className="w-4 h-4 text-silt" />
-                        <h4 className="text-sm font-bold text-ink">
+                        <h4
+                          id="brief-blueprint"
+                          className="text-sm font-bold text-ink"
+                        >
                           Actionable Pre-Change Blueprint &amp; Blast Radius
                         </h4>
                       </div>
@@ -1817,7 +1885,10 @@ export function PreChangeInvestigationViewer({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <ListChecks className="w-4 h-4 text-silt" />
-                        <h4 className="text-sm font-bold text-ink">
+                        <h4
+                          id="brief-tests"
+                          className="text-sm font-bold text-ink"
+                        >
                           Guarding Tests &amp; Verification Priority
                         </h4>
                       </div>
@@ -2271,7 +2342,10 @@ export function PreChangeInvestigationViewer({
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-silt" />
-                            <h4 className="text-sm font-bold text-ink">
+                            <h4
+                              id="brief-ownership"
+                              className="text-sm font-bold text-ink"
+                            >
                               Code Ownership &amp; Domain Reviewers
                             </h4>
                           </div>
@@ -2529,7 +2603,10 @@ export function PreChangeInvestigationViewer({
                   {/* PRIMARY SECTION E: Synthesized Claims */}
                   <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-ink flex items-center gap-2">
+                      <h4
+                        id="brief-claims"
+                        className="text-sm font-bold text-ink flex items-center gap-2"
+                      >
                         <Sparkles className="w-4 h-4 text-ochre" />
                         Synthesized Findings &amp; Grounded Claims (
                         {selectedInv.claims?.length || 0})
@@ -2644,7 +2721,10 @@ export function PreChangeInvestigationViewer({
                     role="region"
                     aria-label="Secondary Statistical Telemetry and Deep Analysis Drawers"
                   >
-                    <div className="text-xs font-semibold uppercase tracking-wider text-ink-dim px-1">
+                    <div
+                      id="brief-telemetry"
+                      className="text-xs font-semibold uppercase tracking-wider text-ink-dim px-1"
+                    >
                       On-Demand Statistical Telemetry &amp; Deep Inspection
                     </div>
 

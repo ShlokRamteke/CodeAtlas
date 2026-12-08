@@ -395,6 +395,10 @@ developer understand a proposed change before implementation.
   - When a run is selected, the brief now spans the full content width and the plan collapses into a **Latest run** strip with a New investigation action; the empty 5-column plan gutter is gone.
   - Starting or selecting a run on mobile shows the brief; Plan/Brief still switches panes on small screens. Prose inside the full-width document is capped at 75ch.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the full-width brief and the reopened plan at 1440×900.
+- **Investigation reading layout — sticky contents rail (`feat/redesign-core-log`)**:
+  - Added a 3-column **Contents** rail beside the 9-column brief on wide screens (Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics). It is sticky, tracks the section in view with an underlined active state, and smooth-scrolls to anchors with a 96px scroll margin.
+  - The left column is no longer empty space while reading; the Latest run strip and New investigation action stay above. Mobile keeps the Plan/Brief switch and hides the rail.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the reading layout at 1440×900.
 
 ## Remaining
 

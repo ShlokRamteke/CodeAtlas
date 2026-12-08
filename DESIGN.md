@@ -198,6 +198,8 @@ The investigation brief is one paper panel, not a card stack. Header, key metric
 
 When a brief exists, it owns the full width and the plan collapses to a **Latest run** strip with a New investigation action; the plan returns only when the person asks to start another run. Prose inside the document is capped at 75ch even when the panel is full width.
 
+On wide screens the reading layout is a 3-column **Contents** rail plus the 9-column brief: Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics. The rail is sticky, highlights the section in view with an underlined active state, and smooth-scrolls to it; on mobile the rail is hidden and the Plan/Brief switch takes over.
+
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
 - **Legend rail:** 232px, five work areas — Overview, Structure, History, Decisions, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
