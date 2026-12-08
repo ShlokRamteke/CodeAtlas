@@ -1244,7 +1244,7 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "visual"}
                       aria-controls="panel-visual"
                       onClick={() => setActiveTab("visual")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "visual"
                           ? "bg-ochre/10 text-ochre font-semibold"
                           : "text-ink-dim hover:text-ink"
@@ -1259,7 +1259,7 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "markdown"}
                       aria-controls="panel-markdown"
                       onClick={() => setActiveTab("markdown")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "markdown"
                           ? "bg-ochre/10 text-ochre font-semibold"
                           : "text-ink-dim hover:text-ink"
@@ -1274,7 +1274,7 @@ export function PreChangeInvestigationViewer({
                       aria-selected={activeTab === "json"}
                       aria-controls="panel-json"
                       onClick={() => setActiveTab("json")}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
                         activeTab === "json"
                           ? "bg-ochre/10 text-ochre font-semibold"
                           : "text-ink-dim hover:text-ink"
@@ -1307,7 +1307,7 @@ export function PreChangeInvestigationViewer({
                         type="button"
                         aria-pressed={tokenBudget === b.val}
                         onClick={() => setTokenBudget(b.val)}
-                        className={`px-2 py-1 text-2xs rounded-sm font-mono transition-all focus:outline-none focus:ring-2 focus:ring-ochre ${
+                        className={`px-2 py-1 text-2xs rounded-sm font-mono transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
                           tokenBudget === b.val
                             ? "bg-ochre/10 text-ochre border border-ochre/40 font-semibold"
                             : "bg-ground text-ink-dim border border-rule hover:bg-panel-2/40"
@@ -1552,7 +1552,7 @@ export function PreChangeInvestigationViewer({
                             className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
                           >
                             <div
-                              className="h-full rounded-sm bg-silt transition-all"
+                              className="h-full rounded-sm bg-silt"
                               style={{ width: `${modelConfidencePct}%` }}
                             />
                           </div>
@@ -1574,7 +1574,7 @@ export function PreChangeInvestigationViewer({
                             className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
                           >
                             <div
-                              className="h-full rounded-sm bg-ochre transition-all"
+                              className="h-full rounded-sm bg-ochre"
                               style={{ width: `${citationCoveragePct}%` }}
                             />
                           </div>
@@ -3156,7 +3156,7 @@ export function PreChangeInvestigationViewer({
 
                   {loadingProjection ? (
                     <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
-                      Distilling Markdown projection under token budget...
+                      Distilling Markdown projection under token budget…
                     </div>
                   ) : markdownRenderMode === "rendered" && projection?.contentText ? (
                     <div className="p-5 bg-well border border-rule">
@@ -3195,7 +3195,7 @@ export function PreChangeInvestigationViewer({
 
                   {loadingProjection ? (
                     <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
-                      Distilling dense JSON under token budget...
+                      Distilling dense JSON under token budget…
                     </div>
                   ) : (
                     <pre className="p-4 rounded-sm bg-well border border-rule text-silt font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
@@ -3353,7 +3353,7 @@ export function PreChangeInvestigationViewer({
               )}
             </div>
 
-            <div className="rounded-sm bg-well border border-rule overflow-hidden max-h-[60vh] overflow-y-auto">
+            <div className="rounded-sm bg-well border border-rule overflow-hidden max-h-[60vh] overflow-y-auto overscroll-contain">
               <pre className="p-3 font-mono text-xs leading-6">
                 {sourceEvidence.snippet.split("\n").map((line, idx) => (
                   <div key={idx} className="flex">

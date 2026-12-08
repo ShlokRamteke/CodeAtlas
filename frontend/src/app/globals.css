@@ -121,6 +121,19 @@
     caret-color: hsl(var(--ochre));
   }
 
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--rule)) transparent;

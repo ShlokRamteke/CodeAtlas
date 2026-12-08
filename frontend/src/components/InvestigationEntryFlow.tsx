@@ -578,6 +578,8 @@ export function InvestigationEntryFlow({
               <div className="relative flex items-center">
                 <Search className="w-4 h-4 text-ink-faint absolute left-3 pointer-events-none" />
                 <input
+                  autoComplete="off"
+                  spellCheck={false}
                   ref={inputRef}
                   id="target-search"
                   type="text"
@@ -601,7 +603,7 @@ export function InvestigationEntryFlow({
                   onKeyDown={handleKeyDown}
                   placeholder={
                     loadingData
-                      ? "Loading files and symbols..."
+                      ? "Loading files and symbols…"
                       : "Search by file path, symbol, or role"
                   }
                   className="w-full pl-9 pr-8 py-2 text-xs rounded-sm bg-well border border-rule focus:outline-none focus:ring-2 focus:ring-ochre/50 text-ink placeholder:text-ink-faint font-mono"
@@ -999,7 +1001,7 @@ export function InvestigationEntryFlow({
                       {copiedSummary ? (
                         <>
                           <Check className="w-3 h-3 text-verd" />
-                          <span className="text-verd">Copied</span>
+                          <span className="text-verd" role="status" aria-live="polite">Copied</span>
                         </>
                       ) : (
                         <>
