@@ -323,6 +323,14 @@ export function PreChangeInvestigationViewer({
 
       setInvestigations((prev) => [executed, ...prev]);
       setSelectedInv(executed);
+      // Refresh from the server so the history can never lag behind a completed run.
+      const refreshed = await fetchRepositoryInvestigations(repository.id);
+      if (refreshed.length > 0) {
+        setInvestigations(refreshed);
+        setSelectedInv(
+          refreshed.find((item) => item.id === executed.id) ?? refreshed[0]
+        );
+      }
     } catch (err: any) {
       setErrorMsg(err.message || "Investigation failed to execute");
     } finally {
@@ -765,17 +773,6 @@ export function PreChangeInvestigationViewer({
 
   return (
     <div className="space-y-8">
-      {/* Section header */}
-      <div className="flex flex-col gap-1 border-b border-rule pb-3">
-        <h2 className="text-lg font-semibold tracking-tight text-ink">
-          Pre-change investigation brief
-        </h2>
-        <p className="max-w-3xl text-sm leading-relaxed text-ink-dim">
-          Select target files, components, or open PRs. Review actionable blast radius, risk tier,
-          governing invariants, and guarding tests first — with deep statistical math available on demand.
-        </p>
-      </div>
-
       {/* Main Grid: Input Form + Brief Viewer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Form & History (5 cols) */}
@@ -880,7 +877,7 @@ export function PreChangeInvestigationViewer({
                         >
                           <AlertCircle className="w-3.5 h-3.5 text-warn shrink-0" />
                           <span className="font-semibold text-xs">Deterministic Fallback</span>
-                          <span className="font-mono text-2xs text-warn/80">
+                          <span className="font-mono text-2xs text-warn">
                             (0 tokens)
                           </span>
                         </div>
@@ -960,7 +957,7 @@ export function PreChangeInvestigationViewer({
                             0 Model Tokens
                           </span>
                         </div>
-                        <p className="text-warn/80 leading-relaxed font-sans">
+                        <p className="text-warn leading-relaxed font-sans">
                           {selectedInv.tokenUsage?.fallbackReason ||
                             "The upstream AI reasoning provider timed out or was unreachable. This pre-change brief was synthesized using 100% deterministic repository intelligence (Tree-sitter AST, Kamei change risk, reach-ranked guarding tests, and governing invariants)."}
                         </p>
@@ -1307,7 +1304,7 @@ export function PreChangeInvestigationViewer({
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
                               <ShieldAlert className="w-4 h-4 text-warn shrink-0" />
-                              <h4 className="text-sm font-bold text-warn">
+                              <h4 className="text-sm font-bold text-ink">
                                 Unknowns &amp; Risk Alerts
                                 <span className="ml-2 text-3xs font-mono px-1.5 py-0.5 rounded-sm bg-panel border border-warn/30 text-warn align-middle">
                                   {riskAlertCount}
@@ -1324,7 +1321,7 @@ export function PreChangeInvestigationViewer({
                             </button>
                           </div>
 
-                          <p className="text-2xs text-warn/70 leading-relaxed">
+                          <p className="text-2xs text-warn leading-relaxed">
                             Signals below are derived from persisted investigation evidence and
                             indexed metadata. They mark where this brief is incomplete, not
                             confirmed defects.
@@ -1356,7 +1353,7 @@ export function PreChangeInvestigationViewer({
                                   {alert.description}
                                 </p>
                                 {alert.remediation && (
-                                  <p className="text-3xs text-verd/90 leading-relaxed">
+                                  <p className="text-2xs text-verd leading-relaxed">
                                     {alert.remediation}
                                   </p>
                                 )}
@@ -3070,15 +3067,21 @@ export function PreChangeInvestigationViewer({
               )}
             </div>
           ) : (
-            <div className="p-12 border border-dashed border-rule text-center space-y-3">
+            <div className="border border-rule p-10 text-center space-y-3">
               <Route className="w-8 h-8 text-ochre/60 mx-auto" />
-              <h3 className="text-sm font-semibold text-ink-dim">
-                No Investigation Selected
+              <h3 className="text-sm font-semibold text-ink">
+                No investigation selected
               </h3>
               <p className="text-xs text-ink-faint max-w-sm mx-auto">
-                Select an investigation from the history on the left, or input a new proposed
-                change to trigger the investigation engine.
+                Choose a target on the left, describe the change, then run it.
+                The brief will show:
               </p>
+              <ul className="mx-auto flex max-w-sm flex-wrap justify-center gap-x-4 gap-y-1 text-2xs text-ink-dim">
+                <li>Blast radius</li>
+                <li>Guarding tests</li>
+                <li>Change risk</li>
+                <li>Evidence</li>
+              </ul>
             </div>
           )}
         </div>

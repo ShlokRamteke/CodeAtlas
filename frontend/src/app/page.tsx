@@ -352,6 +352,7 @@ export default function Home() {
 
       {/* ---------------------------------------------------------------- main */}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6">
+        <h1 className="sr-only">CodeAtlas repository investigation</h1>
         {selectedRepo ? (
           <>
             {successMsg && !intakeOpen && (

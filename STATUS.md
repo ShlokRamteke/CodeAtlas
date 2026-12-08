@@ -373,6 +373,12 @@ developer understand a proposed change before implementation.
   - Renamed area Context → Decisions and facet Evolution → Timeline, ProjectContext → Agent context, Search & evidence → Search; added a one-line purpose under each area title so users know what the area is for.
   - Quietened the Engineering Context section index (Summary, ADRs, Constraints, Documents, Search) into a text index with a magenta underline instead of pill tabs; fixed singular/plural on the component count.
   - Verification: `npm run typecheck` clean; Structure, History, Decisions, and Investigation reviewed at 1440 and 390; detector clear.
+- **Investigation entry redesign — "flight plan" pass (`feat/redesign-core-log`)**:
+  - Removed the duplicate page intro and card header; the area purpose line is the only explanation. Target type is a tablist of sentence-case tabs, and Run investigation lives in the card title row, disabled until a target and intent exist.
+  - Target selection no longer overwrites hand-written intent. Auto-prefills offer Undo, examples appear only after a target resolves (as one select), and a run requires a resolved target.
+  - Impact preview is now a reserved 2×2 strip (blast radius, guarding tests, change risk, open PRs) with explicit loading, empty, and error states plus retry; autocomplete results render inline instead of covering the form; repository load failures show a retry; history refreshes after a run.
+  - Copy and accessibility: plain labels and sentence case, no provider name in the run state, neutral required marker, 44px controls, tablist and combobox ARIA, sr-only h1, and contrast fixes inside the brief.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 against the indexed repository.
 
 ## Remaining
 

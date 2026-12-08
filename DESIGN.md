@@ -188,6 +188,9 @@ Rectilinear. Panels are square; controls and badges 3px; lamps are the only circ
 - **Focus:** 1px magenta border plus the global 2px magenta focus ring at 2px offset.
 - **Placeholder:** Faint Ink at ≥4.5:1; disabled resolves to Panel with Faint Ink.
 
+### Investigation entry
+A flight plan, not a wizard. The target type is a tablist of sentence-case text tabs; the target combobox comes first and lists results inline, never over the form. Run investigation sits in the card's title row and stays disabled until both a resolved target and an intent exist. Examples appear only after a target resolves and always keep an Undo. The impact preview is a reserved 2×2 strip — blast radius, guarding tests, change risk, open PRs — with explicit loading, empty, and error states. Magenta marks only the run action.
+
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
 - **Legend rail:** 232px, five work areas — Overview, Structure, History, Decisions, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.
