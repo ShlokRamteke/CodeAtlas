@@ -869,7 +869,7 @@ export function PreChangeInvestigationViewer({
           }`}
         >
           {selectedInv && synthesizedBrief ? (
-            <div className="space-y-6">
+            <div className="brief-doc space-y-0 border border-rule bg-panel p-5 sm:p-6">
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}
               <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1314,15 +1314,15 @@ export function PreChangeInvestigationViewer({
               {/* TAB 1: VISUAL ANALYSIS (PROGRESSIVE DISCLOSURE LAYOUT)                */}
               {/* ===================================================================== */}
               {activeTab === "visual" && (
-                <div id="panel-visual" role="tabpanel" className="space-y-6">
+                <div id="panel-visual" role="tabpanel" className="brief-doc space-y-0">
                   {/* PRIMARY SECTION 0: Unknowns, Risk Alerts & Confidence Meter */}
-                  <div className="grid gap-4 lg:grid-cols-3">
+                  <div className="grid divide-y divide-rule border border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0">
                     {!riskAlertsDismissed &&
                       (riskAlerts.length > 0 || knownUnknowns.length > 0) && (
                         <div
                           role="region"
                           aria-label="Unknowns and risk alerts"
-                          className="lg:col-span-2 rounded-none border border-warn/40 bg-warn/20 p-5 space-y-3"
+                          className="lg:col-span-2 bg-warn/10 p-5 space-y-3"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
@@ -1414,7 +1414,7 @@ export function PreChangeInvestigationViewer({
                       )}
 
                     <div
-                      className={`rounded-none border border-rule bg-panel p-5 space-y-3 ${
+                      className={`p-5 space-y-3 ${
                         riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
                           ? "lg:col-span-3"
                           : ""

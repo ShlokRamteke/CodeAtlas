@@ -188,6 +188,27 @@
     );
   }
 
+  /* The brief reads as one document, not a stack of cards. */
+  .brief-doc > div {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+
+  .brief-doc > div + div {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid hsl(var(--rule));
+  }
+
+  /* Section-level cards inside the brief dissolve into the document. */
+  .brief-doc div.border.border-rule.bg-panel {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
   .chart-ticket {
     @apply border border-ink bg-ink text-panel;
   }

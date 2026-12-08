@@ -193,6 +193,9 @@ Rectilinear. Panels are square; controls and badges 3px; lamps are the only circ
 ### Investigation entry
 A flight plan, not a wizard. The target type is a tablist of sentence-case text tabs; the target combobox comes first and lists results inline, never over the form. Run investigation sits in the card's title row and stays disabled until both a resolved target and an intent exist. Examples appear only after a target resolves and always keep an Undo. The impact preview is a reserved 2×2 strip — blast radius, guarding tests, change risk, open PRs — with explicit loading, empty, and error states. Magenta marks only the run action.
 
+### Brief document
+The investigation brief is one paper panel, not a card stack. Header, key metrics, projection switcher, signals, blueprint, evidence, and claims are sections divided by 1px rules; the signals grid is one bordered region rather than two floating cards. Nested wells remain only where the content needs one — code, diffs, and alert fields. Repeated identical section cards down the page are refused.
+
 ### Navigation
 - **Masthead:** a 64px chart title block — route mark, wordmark with a "Sectional · pre-change" subtitle, aerodrome selector with branch, API/DB lamps, edition tag, re-index, connect. Sticky with the ground at 95% and a 2px ink rule.
 - **Legend rail:** 232px, five work areas — Overview, Structure, History, Decisions, Investigation — each item 24px high with a 16px colour key line, a 14px icon, and a 13px label. A separated Utility action (Add / index code) sits below the five. Active: magenta text on an 8% magenta tint, no side stripe.

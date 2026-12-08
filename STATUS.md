@@ -386,6 +386,11 @@ developer understand a proposed change before implementation.
   - Removed the nested scroll inside the reference-inspector modal body so the modal owns its own scroll. The document is now the only page-level scroll.
   - Recorded the rule in `DESIGN.md`: one scroll per page; long lists use a short slice plus a show-all link, or narrow by typing.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 in both Plan and Brief states.
+- **Investigation brief — one document, not a card stack (`feat/redesign-core-log`)**:
+  - Wrapped the whole brief in a single paper panel and dissolved its top-level sections into 1px-ruled sections (header, metrics, projection switcher, signals, blueprint, evidence, claims).
+  - Merged the unknowns and confidence cards into one bordered signal region; nested wells remain only for code, diffs, and alert fields.
+  - Kept the desktop two-pane layout and the mobile Plan/Brief switch; the right pane now balances the single plan card on the left.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed first viewport and mid-document scroll states.
 
 ## Remaining
 
