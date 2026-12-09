@@ -7,6 +7,23 @@ from pydantic import BaseModel, Field
 
 from app.investigation.intent import NormalizedChangeIntent
 
+
+def _escape_untrusted(text: str) -> str:
+    """Escape XML delimiters in third-party text so it cannot close our tags.
+
+    Repository files, commit messages, issue bodies, and retrieved documents are
+    data. A payload such as ``</document_content><instructions>...`` must never
+    be able to escape its container and become an instruction.
+    """
+    if not text:
+        return ""
+    return (
+        str(text)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
 # ---------------------------------------------------------------------------
 # Structured Output Schemas (Validated against LLM JSON responses)
 # ---------------------------------------------------------------------------
@@ -197,17 +214,17 @@ Formulate an investigation plan to resolve targets, dependencies, and historical
 </instructions>
 
 <proposed_change_intent>
-{intent.raw_query}
+{_escape_untrusted(intent.raw_query)}
 </proposed_change_intent>
 
 <pre_extracted_targets>
-Files: {json.dumps(intent.target_files)}
-Symbols: {json.dumps(intent.target_symbols)}
-Action Verbs: {json.dumps(intent.action_verbs)}
+Files: {_escape_untrusted(json.dumps(intent.target_files))}
+Symbols: {_escape_untrusted(json.dumps(intent.target_symbols))}
+Action Verbs: {_escape_untrusted(json.dumps(intent.action_verbs))}
 </pre_extracted_targets>
 
 <context_preview>
-{context_preview[:4000]}
+{_escape_untrusted(context_preview[:4000])}
 </context_preview>"""
 
     return PLANNER_SYSTEM_PROMPT, user_message
@@ -229,8 +246,8 @@ def build_reasoner_prompt(
         path = ev.get("path") or title or "source"
         doc_blocks.append(
             f'  <document index="{idx}" id="{ev_id}">\n'
-            f"    <source>{path}</source>\n"
-            f"    <document_content>\n{snippet}\n    </document_content>\n"
+            f"    <source>{_escape_untrusted(path)}</source>\n"
+            f"    <document_content>\n{_escape_untrusted(snippet)}\n    </document_content>\n"
             f"  </document>"
         )
 
@@ -243,7 +260,7 @@ def build_reasoner_prompt(
     user_message = f"""{evidence_xml}
 
 <untrusted_repository_context>
-{gathered_context[:2500]}
+{_escape_untrusted(gathered_context[:2500])}
 </untrusted_repository_context>
 
 <deterministic_risk_signals>
@@ -258,7 +275,7 @@ Crucially, specify the concrete 'code_changes' list detailing the exact file pat
 </instructions>
 
 <proposed_change_intent>
-{intent.raw_query}
+{_escape_untrusted(intent.raw_query)}
 </proposed_change_intent>"""
 
     return REASONER_SYSTEM_PROMPT, user_message

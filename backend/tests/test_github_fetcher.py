@@ -25,6 +25,18 @@ def test_parse_github_url_and_slug() -> None:
 
 
 @pytest.mark.asyncio
+async def test_fetch_public_repo_files_rejects_private_without_installation():
+    fetcher = GitHubRepoFetcher()
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = {"private": True, "default_branch": "main"}
+
+    with patch("httpx.AsyncClient.get", return_value=mock_resp):
+        with pytest.raises(ValueError, match="GitHub App"):
+            await fetcher.fetch_public_repo_files("octocat", "private-repo")
+
+
+@pytest.mark.asyncio
 async def test_fetch_public_repo_pull_requests_mocked():
     fetcher = GitHubRepoFetcher()
 
