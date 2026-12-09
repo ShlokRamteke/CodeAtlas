@@ -2,26 +2,237 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: 224 71% 4%;
-  --foreground: 213 31% 91%;
-  --card: 222 47% 8%;
-  --card-foreground: 213 31% 91%;
-  --border: 216 34% 17%;
-  --muted: 223 47% 11%;
-  --muted-foreground: 215.4 16.3% 56.9%;
-  --primary: 210 100% 50%;
-  --primary-foreground: 222.2 47.4% 1.2%;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --accent: 142 71% 45%;
-  --accent-foreground: 222.2 47.4% 1.2%;
-  --radius: 0.5rem;
+/* Archivo, self-hosted: one variable file per subset serves every weight. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Narrow cut supplies the drafting-label voice. */
+@font-face {
+  font-family: "Archivo Narrow";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/archivo-narrow-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo Narrow";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("/fonts/archivo-narrow-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-body {
-  color: hsl(var(--foreground));
-  background: hsl(var(--background));
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  min-height: 100vh;
+:root {
+  /* Chart paper, chart ink, airspace magenta, water cobalt, terrain green. */
+  --ground: 44 34% 91%;
+  --well: 43 30% 86%;
+  --panel: 48 43% 96%;
+  --panel-2: 43 31% 88%;
+  --ink: 90 5% 11%;
+  --ink-dim: 40 8% 28%;
+  --ink-faint: 40 9% 39%;
+  --rule: 42 25% 72%;
+  --rule-soft: 42 25% 81%;
+  --ochre: 338 57% 42%;
+  --ochre-bright: 338 56% 50%;
+  --iron: 5 59% 44%;
+  --verd: 152 39% 30%;
+  --silt: 208 50% 37%;
+  --warn: 38 82% 32%;
+  --radius: 3px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    color: hsl(var(--ink));
+    background-color: hsl(var(--ground));
+    font-family: "Archivo", -apple-system, BlinkMacSystemFont, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-feature-settings: "cv05" 1, "ss01" 1;
+    min-height: 100vh;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Chart graticule: the ground is a measured sheet, not a flat fill. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image:
+      repeating-linear-gradient(
+        to right,
+        hsl(var(--rule) / 0.35) 0 1px,
+        transparent 1px 96px
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        hsl(var(--rule) / 0.3) 0 1px,
+        transparent 1px 96px
+      );
+    background-position: -1px -1px;
+  }
+
+  ::selection {
+    background: hsl(var(--ochre) / 0.22);
+    color: hsl(var(--ink));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ochre));
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: hsl(var(--ochre));
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--rule)) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--rule));
+    border: 2px solid hsl(var(--ground));
+    border-radius: 6px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--ink-faint) / 0.7);
+  }
+}
+
+@layer components {
+  /* Chart annotation: the small tracked label used on the sheet. */
+  .log-label {
+    @apply text-2xs font-semibold uppercase tracking-label text-ink-dim;
+    font-family: "Archivo Narrow", "Archivo", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, sans-serif;
+  }
+
+  th {
+    font-family: "Archivo Narrow", "Archivo", -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* A measured rule, as on a chart neatline. */
+  .log-rule {
+    @apply border-0 border-t border-rule;
+  }
+
+  .log-panel {
+    @apply border border-rule bg-panel;
+  }
+
+  .log-well {
+    @apply border border-rule-soft bg-well;
+  }
+
+  .log-tick {
+    background-image: linear-gradient(
+      to right,
+      hsl(var(--ink-faint)) 0,
+      hsl(var(--ink-faint)) 1px,
+      transparent 1px
+    );
+    background-size: 8px 100%;
+    background-repeat: repeat-x;
+  }
+
+  /* Restricted-airspace hatch: defect share, drawn as a chart fill. */
+  .chart-hatch {
+    background-image: repeating-linear-gradient(
+      45deg,
+      hsl(var(--iron) / 0.5) 0 1px,
+      transparent 1px 4px
+    );
+  }
+
+  /* The brief reads as one document, not a stack of cards. */
+  .brief-doc > div {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0;
+  }
+
+  .brief-doc > div + div {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid hsl(var(--rule));
+  }
+
+  /* Section-level cards inside the brief dissolve into the document. */
+  .brief-doc div.border.border-rule.bg-panel {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* Keep prose readable when the document runs full width. */
+  .brief-doc p {
+    max-width: 75ch;
+  }
+
+  .brief-doc [id] {
+    scroll-margin-top: 96px;
+  }
+
+  .chart-ticket {
+    @apply border border-ink bg-ink text-panel;
+  }
 }

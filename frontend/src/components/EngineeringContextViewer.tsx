@@ -145,162 +145,146 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
   const getStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case "accepted":
-        return "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+        return "bg-verd/10 text-verd border-verd/30";
       case "proposed":
-        return "bg-amber-500/20 text-amber-300 border-amber-500/30";
+        return "bg-panel text-warn border-warn/30";
       case "superseded":
       case "deprecated":
-        return "bg-rose-500/20 text-rose-300 border-rose-500/30";
+        return "bg-panel text-iron border-iron/30";
       case "draft":
-        return "bg-sky-500/20 text-sky-300 border-sky-500/30";
+        return "bg-silt/20 text-silt border-silt/30";
       default:
-        return "bg-slate-700/50 text-slate-300 border-slate-600/30";
+        return "bg-rule/50 text-ink-dim border-rule/30";
     }
   };
 
   const getLevelBadge = (level: string) => {
     switch (level.toLowerCase()) {
       case "must_not":
-        return "bg-rose-500/20 text-rose-300 border-rose-500/40 font-bold";
+        return "bg-panel text-iron border-iron/40 font-bold";
       case "must":
-        return "bg-amber-500/20 text-amber-300 border-amber-500/40 font-semibold";
+        return "bg-panel text-warn border-warn/40 font-semibold";
       case "should":
-        return "bg-blue-500/20 text-blue-300 border-blue-500/40";
+        return "bg-silt/20 text-silt border-silt/40";
       default:
-        return "bg-slate-700/50 text-slate-300 border-slate-600/30";
+        return "bg-rule/50 text-ink-dim border-rule/30";
     }
   };
 
   const getCategoryIcon = (category: string) => {
     switch (category.toLowerCase()) {
       case "security":
-        return <ShieldAlert className="w-3.5 h-3.5 text-rose-400" />;
+        return <ShieldAlert className="w-3.5 h-3.5 text-iron" />;
       case "performance":
-        return <Clock className="w-3.5 h-3.5 text-amber-400" />;
+        return <Clock className="w-3.5 h-3.5 text-warn" />;
       case "architecture":
-        return <Layers className="w-3.5 h-3.5 text-indigo-400" />;
+        return <Layers className="w-3.5 h-3.5 text-ochre" />;
       case "testing":
-        return <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />;
+        return <ShieldCheck className="w-3.5 h-3.5 text-verd" />;
       case "data_integrity":
-        return <Scale className="w-3.5 h-3.5 text-purple-400" />;
+        return <Scale className="w-3.5 h-3.5 text-silt" />;
       default:
-        return <Tag className="w-3.5 h-3.5 text-slate-400" />;
+        return <Tag className="w-3.5 h-3.5 text-ink-dim" />;
     }
   };
 
   return (
     <div className="space-y-6">
-      {/* Sub Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSubTab("overview")}
-            className={`px-3 py-1.5 text-xs rounded-md transition ${
-              subTab === "overview"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Overview
-          </button>
-          <button
-            onClick={() => setSubTab("adrs")}
-            className={`px-3 py-1.5 text-xs rounded-md transition ${
-              subTab === "adrs"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Decisions (ADRs) ({overview?.totalAdrs ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("constraints")}
-            className={`px-3 py-1.5 text-xs rounded-md transition ${
-              subTab === "constraints"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Design Constraints ({overview?.totalConstraints ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("docs")}
-            className={`px-3 py-1.5 text-xs rounded-md transition ${
-              subTab === "docs"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Document Catalog ({overview?.totalDocs ?? 0})
-          </button>
-          <button
-            onClick={() => setSubTab("search")}
-            className={`px-3 py-1.5 text-xs rounded-md transition flex items-center gap-1.5 ${
-              subTab === "search"
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Search className="w-3 h-3" />
-            Context Search
-          </button>
-        </div>
+      {/* Section index: one row, quieter than the work-area rail */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-rule pb-2">
+        {[
+          { id: "overview", label: "Summary", icon: null },
+          { id: "adrs", label: `ADRs (${overview?.totalAdrs ?? 0})`, icon: null },
+          {
+            id: "constraints",
+            label: `Constraints (${overview?.totalConstraints ?? 0})`,
+            icon: null,
+          },
+          { id: "docs", label: `Documents (${overview?.totalDocs ?? 0})`, icon: null },
+          { id: "search", label: "Search", icon: Search },
+        ].map((item) => {
+          const Icon = item.icon;
+          const selected = subTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSubTab(item.id as typeof subTab)}
+              aria-current={selected ? "page" : undefined}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs transition-colors ${
+                selected
+                  ? "font-semibold text-ink underline decoration-ochre decoration-2 underline-offset-[7px]"
+                  : "text-ink-dim hover:text-ink"
+              }`}
+            >
+              {Icon && <Icon className="h-3 w-3" />}
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* OVERVIEW SUB-TAB */}
       {subTab === "overview" && (
         <div className="space-y-6">
-          {/* Key Metric Tiles */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Indexed Docs</span>
-                <BookOpen className="w-4 h-4 text-emerald-400" />
+          {/* Key metric ledger */}
+          <div className="border border-rule bg-panel">
+            <div className="grid grid-cols-2 divide-x divide-y divide-rule-soft sm:grid-cols-4 sm:divide-y-0">
+              <div className="px-3 py-2.5">
+                <span className="log-label">Indexed docs</span>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="font-mono text-lg font-semibold leading-none tabular-nums text-ink">
+                    {overview?.totalDocs ?? 0}
+                  </span>
+                  <span className="text-2xs text-ink-faint">
+                    architecture, READMEs, guides
+                  </span>
+                </div>
               </div>
-              <p className="text-2xl font-bold text-slate-100 mt-2">
-                {overview?.totalDocs ?? 0}
-              </p>
-              <div className="text-[11px] text-slate-400 mt-1">
-                Architecture, READMEs, & guides
+              <div className="px-3 py-2.5">
+                <span className="log-label">ADRs (decisions)</span>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span className="font-mono text-lg font-semibold leading-none tabular-nums text-silt">
+                    {overview?.totalAdrs ?? 0}
+                  </span>
+                  <span className="text-2xs text-ink-faint">
+                    documented decisions
+                  </span>
+                </div>
               </div>
-            </div>
-
-            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">ADRs (Decisions)</span>
-                <Scale className="w-4 h-4 text-purple-400" />
+              <div className="px-3 py-2.5">
+                <span className="log-label">Design constraints</span>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span
+                    className={`font-mono text-lg font-semibold leading-none tabular-nums ${
+                      (overview?.totalConstraints ?? 0) > 0
+                        ? "text-warn"
+                        : "text-ink-dim"
+                    }`}
+                  >
+                    {overview?.totalConstraints ?? 0}
+                  </span>
+                  <span className="text-2xs text-ink-faint">
+                    RFC 2119 invariants
+                  </span>
+                </div>
               </div>
-              <p className="text-2xl font-bold text-purple-300 mt-2">
-                {overview?.totalAdrs ?? 0}
-              </p>
-              <div className="text-[11px] text-slate-400 mt-1">
-                Documented architectural decisions
-              </div>
-            </div>
-
-            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Design Constraints</span>
-                <ShieldAlert className="w-4 h-4 text-amber-400" />
-              </div>
-              <p className="text-2xl font-bold text-amber-300 mt-2">
-                {overview?.totalConstraints ?? 0}
-              </p>
-              <div className="text-[11px] text-slate-400 mt-1">
-                RFC 2119 invariants & rules
-              </div>
-            </div>
-
-            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Security Invariants</span>
-                <ShieldCheck className="w-4 h-4 text-rose-400" />
-              </div>
-              <p className="text-2xl font-bold text-rose-300 mt-2">
-                {overview?.constraintsByCategory?.security ?? 0}
-              </p>
-              <div className="text-[11px] text-slate-400 mt-1">
-                Sanitization & secret policies
+              <div className="px-3 py-2.5">
+                <span className="log-label">Security invariants</span>
+                <div className="mt-1 flex items-baseline gap-1.5">
+                  <span
+                    className={`font-mono text-lg font-semibold leading-none tabular-nums ${
+                      (overview?.constraintsByCategory?.security ?? 0) > 0
+                        ? "text-iron"
+                        : "text-ink-dim"
+                    }`}
+                  >
+                    {overview?.constraintsByCategory?.security ?? 0}
+                  </span>
+                  <span className="text-2xs text-ink-faint">
+                    sanitization &amp; secrets
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -308,23 +292,23 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
           {/* Categories Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Category Distribution */}
-            <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-emerald-400" />
+            <div className="border border-rule bg-panel p-4">
+              <h3 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-verd" />
                 Constraints by Domain
               </h3>
               <div className="space-y-3">
                 {overview && Object.entries(overview.constraintsByCategory).length > 0 ? (
                   Object.entries(overview.constraintsByCategory).map(([cat, count]) => (
                     <div key={cat} className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 text-slate-300 capitalize">
+                      <span className="flex items-center gap-2 text-ink-dim capitalize">
                         {getCategoryIcon(cat)}
                         {cat.replace("_", " ")}
                       </span>
                       <div className="flex items-center gap-3">
-                        <div className="w-32 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div className="w-32 bg-panel-2 rounded-sm h-1.5 overflow-hidden">
                           <div
-                            className="bg-emerald-500 h-full rounded-full"
+                            className="bg-verd h-full rounded-sm"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -333,33 +317,33 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                             }}
                           />
                         </div>
-                        <span className="text-slate-400 font-mono w-6 text-right">{count}</span>
+                        <span className="text-ink-dim font-mono w-6 text-right">{count}</span>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-400 italic">No constraints indexed yet.</p>
+                  <p className="text-xs text-ink-dim italic">No constraints indexed yet.</p>
                 )}
               </div>
             </div>
 
             {/* Document Types Distribution */}
-            <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-5">
-              <h3 className="text-sm font-semibold text-slate-200 mb-4 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-purple-400" />
+            <div className="border border-rule bg-panel p-4">
+              <h3 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-silt" />
                 Documentation Breakdown
               </h3>
               <div className="space-y-3">
                 {overview && Object.entries(overview.docsByType).length > 0 ? (
                   Object.entries(overview.docsByType).map(([docType, count]) => (
                     <div key={docType} className="flex items-center justify-between text-xs">
-                      <span className="text-slate-300 uppercase tracking-wider text-[11px] font-mono">
+                      <span className="text-ink-dim uppercase tracking-wider text-2xs font-mono">
                         {docType.replace("_", " ")}
                       </span>
                       <div className="flex items-center gap-3">
-                        <div className="w-32 bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                        <div className="w-32 bg-panel-2 rounded-sm h-1.5 overflow-hidden">
                           <div
-                            className="bg-purple-500 h-full rounded-full"
+                            className="bg-silt h-full rounded-sm"
                             style={{
                               width: `${Math.min(
                                 100,
@@ -368,55 +352,55 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                             }}
                           />
                         </div>
-                        <span className="text-slate-400 font-mono w-6 text-right">{count}</span>
+                        <span className="text-ink-dim font-mono w-6 text-right">{count}</span>
                       </div>
                     </div>
                   ))
                 ) : (
-                  <p className="text-xs text-slate-400 italic">No documents indexed yet.</p>
+                  <p className="text-xs text-ink-dim italic">No documents indexed yet.</p>
                 )}
               </div>
             </div>
           </div>
 
           {/* Top Constraints Preview */}
-          <div className="bg-slate-900/40 border border-slate-800 rounded-xl p-5">
+          <div className="border border-rule bg-panel p-4">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-warn" />
                 Critical Architectural Invariants
               </h3>
               <button
                 onClick={() => setSubTab("constraints")}
-                className="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                className="text-xs text-ochre hover:text-ochre-bright flex items-center gap-1"
               >
                 View all ({overview?.totalConstraints}) <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-y divide-rule-soft">
               {overview?.topConstraints?.slice(0, 6).map((c) => (
                 <div
                   key={c.id}
-                  className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 space-y-1.5"
+                  className="bg-panel p-3 space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded border uppercase ${getLevelBadge(
+                      className={`text-3xs px-2 py-0.5 rounded-sm border uppercase ${getLevelBadge(
                         c.level
                       )}`}
                     >
                       {c.level.replace("_", " ")}
                     </span>
-                    <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
+                    <span className="text-3xs text-ink-dim flex items-center gap-1 font-mono">
                       {getCategoryIcon(c.category)}
                       {c.category}
                     </span>
                   </div>
-                  <p className="text-xs font-medium text-slate-200 line-clamp-1">{c.title}</p>
-                  <p className="text-[11px] text-slate-400 line-clamp-2 italic">
+                  <p className="text-xs font-medium text-ink line-clamp-1">{c.title}</p>
+                  <p className="text-2xs text-ink-dim line-clamp-2 italic">
                     "{c.statement}"
                   </p>
-                  <div className="text-[10px] text-slate-400 font-mono pt-1">
+                  <div className="text-3xs text-ink-dim font-mono pt-1">
                     {c.sourcePath}:{c.lineStart}
                   </div>
                 </div>
@@ -431,24 +415,24 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 flex items-center gap-1">
+              <span className="text-xs text-ink-dim flex items-center gap-1">
                 <Filter className="w-3.5 h-3.5" /> Status:
               </span>
               {["all", "accepted", "proposed", "superseded", "deprecated"].map((st) => (
                 <button
                   key={st}
                   onClick={() => setAdrStatusFilter(st)}
-                  className={`px-2.5 py-1 text-xs rounded capitalize transition ${
+                  className={`px-2.5 py-1 text-xs rounded-sm capitalize transition ${
                     adrStatusFilter === st
-                      ? "bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
+                      : "text-ink-dim hover:text-ink"
                   }`}
                 >
                   {st}
                 </button>
               ))}
             </div>
-            <span className="text-xs text-slate-400">{adrs.length} decisions recorded</span>
+            <span className="text-xs text-ink-dim">{adrs.length} decisions recorded</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -459,12 +443,12 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                   setSelectedDocId(adr.id);
                   setSubTab("docs");
                 }}
-                className="bg-slate-900/50 hover:bg-slate-900/80 border border-slate-800 hover:border-purple-500/40 rounded-xl p-4 cursor-pointer transition space-y-3"
+                className="bg-panel hover:bg-well border border-rule hover:border-silt/40 rounded-none p-4 cursor-pointer transition space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-slate-100 flex-1">{adr.title}</h4>
+                  <h4 className="text-sm font-semibold text-ink flex-1">{adr.title}</h4>
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded border uppercase whitespace-nowrap ${getStatusBadge(
+                    className={`text-3xs px-2 py-0.5 rounded-sm border uppercase whitespace-nowrap ${getStatusBadge(
                       adr.status
                     )}`}
                   >
@@ -472,13 +456,13 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                   </span>
                 </div>
                 {adr.summary && (
-                  <p className="text-xs text-slate-400 line-clamp-2">{adr.summary}</p>
+                  <p className="text-xs text-ink-dim line-clamp-2">{adr.summary}</p>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 pt-1 border-t border-slate-800/60 font-mono">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-dim pt-1 border-t border-rule-soft font-mono">
                   <span>{adr.path}</span>
                   {adr.deciders && (
-                    <span className="flex items-center gap-1 text-slate-400">
-                      <User className="w-3 h-3 text-purple-400" />
+                    <span className="flex items-center gap-1 text-ink-dim">
+                      <User className="w-3 h-3 text-silt" />
                       {adr.deciders}
                     </span>
                   )}
@@ -486,7 +470,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
               </div>
             ))}
             {adrs.length === 0 && (
-              <div className="col-span-2 text-center py-12 text-slate-400 text-xs">
+              <div className="col-span-2 text-center py-12 text-ink-dim text-xs">
                 No Architecture Decision Records matched the selected filter.
               </div>
             )}
@@ -498,9 +482,9 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
       {subTab === "constraints" && (
         <div className="space-y-4">
           {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/40 p-3 rounded-lg border border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-panel p-3 rounded-sm border border-rule">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400">Domain:</span>
+              <span className="text-xs text-ink-dim">Domain:</span>
               {[
                 "all",
                 "security",
@@ -512,10 +496,10 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                 <button
                   key={cat}
                   onClick={() => setConstraintCatFilter(cat)}
-                  className={`px-2.5 py-1 text-xs rounded capitalize transition ${
+                  className={`px-2.5 py-1 text-xs rounded-sm capitalize transition ${
                     constraintCatFilter === cat
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-ochre/10 text-ochre border border-ochre/30 font-semibold"
+                      : "text-ink-dim hover:text-ink"
                   }`}
                 >
                   {cat.replace("_", " ")}
@@ -524,15 +508,15 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">Level:</span>
+              <span className="text-xs text-ink-dim">Level:</span>
               {["all", "must", "must_not", "should"].map((lvl) => (
                 <button
                   key={lvl}
                   onClick={() => setConstraintLevelFilter(lvl)}
-                  className={`px-2 py-0.5 text-xs rounded uppercase font-mono transition ${
+                  className={`px-2 py-0.5 text-xs rounded-sm uppercase font-mono transition ${
                     constraintLevelFilter === lvl
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold"
-                      : "text-slate-400 hover:text-slate-200"
+                      ? "bg-ochre/10 text-ochre border border-ochre/30 font-bold"
+                      : "text-ink-dim hover:text-ink"
                   }`}
                 >
                   {lvl.replace("_", " ")}
@@ -546,35 +530,35 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             {constraints.map((c) => (
               <div
                 key={c.id}
-                className="bg-slate-900/50 border border-slate-800 rounded-lg p-4 space-y-2 hover:border-slate-700 transition"
+                className="bg-panel border border-rule rounded-sm p-4 space-y-2 hover:border-rule transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded border uppercase ${getLevelBadge(
+                      className={`text-3xs px-2 py-0.5 rounded-sm border uppercase ${getLevelBadge(
                         c.level
                       )}`}
                     >
                       {c.level.replace("_", " ")}
                     </span>
-                    <span className="text-xs font-semibold text-slate-200">{c.title}</span>
+                    <span className="text-xs font-semibold text-ink">{c.title}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 flex items-center gap-1.5 capitalize font-mono">
+                    <span className="text-2xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim flex items-center gap-1.5 capitalize font-mono">
                       {getCategoryIcon(c.category)}
                       {c.category.replace("_", " ")}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-3xs text-ink-dim font-mono">
                       conf: {Math.round(c.confidence * 100)}%
                     </span>
                   </div>
                 </div>
 
-                <div className="text-xs text-slate-300 bg-slate-950/60 p-2.5 rounded border border-slate-800/60">
+                <div className="text-xs text-ink-dim bg-well p-2.5 rounded-sm border border-rule-soft">
                   {c.statement}
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
+                <div className="flex items-center justify-between text-2xs text-ink-dim font-mono pt-1">
                   <span>
                     Source: {c.sourcePath}
                     {c.lineStart ? ` (lines ${c.lineStart}-${c.lineEnd || c.lineStart})` : ""}
@@ -586,7 +570,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                         setSubTab("docs");
                       }
                     }}
-                    className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
+                    className="text-ochre hover:text-ochre-bright flex items-center gap-1"
                   >
                     View Document <ExternalLink className="w-3 h-3" />
                   </button>
@@ -594,7 +578,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
               </div>
             ))}
             {constraints.length === 0 && (
-              <div className="text-center py-12 text-slate-400 text-xs">
+              <div className="text-center py-12 text-ink-dim text-xs">
                 No design constraints matched the selected filters.
               </div>
             )}
@@ -607,12 +591,13 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Doc List Column */}
           <div className="lg:col-span-1 space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-              <span className="text-xs font-semibold text-slate-300">Repository Documents</span>
+            <div className="flex items-center justify-between pb-2 border-b border-rule">
+              <span className="text-xs font-semibold text-ink-dim">Repository Documents</span>
               <select
+                aria-label="Document type filter"
                 value={docTypeFilter}
                 onChange={(e) => setDocTypeFilter(e.target.value)}
-                className="bg-slate-900 border border-slate-800 text-xs rounded px-2 py-1 text-slate-300"
+                className="bg-panel border border-rule text-xs rounded-sm px-2 py-1 text-ink-dim"
               >
                 <option value="all">All Types</option>
                 <option value="readme">README</option>
@@ -629,23 +614,23 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                 <div
                   key={d.id}
                   onClick={() => setSelectedDocId(d.id)}
-                  className={`p-3 rounded-lg border cursor-pointer transition ${
+                  className={`p-3 rounded-sm border cursor-pointer transition ${
                     selectedDocId === d.id
-                      ? "bg-emerald-500/10 border-emerald-500/40 text-slate-100"
-                      : "bg-slate-900/40 border-slate-800 hover:border-slate-700 text-slate-300"
+                      ? "bg-ochre/10 border-ochre/40 text-ink"
+                      : "bg-panel border-rule hover:border-rule text-ink-dim"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
                     <span className="text-xs font-semibold truncate flex-1">{d.title}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 uppercase font-mono">
+                    <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim uppercase font-mono">
                       {d.docType}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-400 font-mono truncate">{d.path}</div>
+                  <div className="text-2xs text-ink-dim font-mono truncate">{d.path}</div>
                 </div>
               ))}
               {docs.length === 0 && (
-                <div className="text-center py-8 text-slate-400 text-xs">
+                <div className="text-center py-8 text-ink-dim text-xs">
                   No documents found.
                 </div>
               )}
@@ -653,29 +638,29 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
           </div>
 
           {/* Doc Detail Column */}
-          <div className="lg:col-span-2 bg-slate-900/50 border border-slate-800 rounded-xl p-5">
+          <div className="lg:col-span-2 bg-panel border border-rule rounded-none p-5">
             {docDetailLoading ? (
-              <div className="text-center py-20 text-slate-400 text-xs">
+              <div className="text-center py-20 text-ink-dim text-xs">
                 Loading document detail...
               </div>
             ) : selectedDocDetail ? (
               <div className="space-y-5">
-                <div className="border-b border-slate-800 pb-3 flex items-start justify-between gap-4">
+                <div className="border-b border-rule pb-3 flex items-start justify-between gap-4">
                   <div>
-                    <h3 className="text-base font-bold text-slate-100">
+                    <h3 className="text-base font-bold text-ink">
                       {selectedDocDetail.title}
                     </h3>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5">
+                    <p className="text-xs text-ink-dim font-mono mt-0.5">
                       {selectedDocDetail.path}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 uppercase font-mono">
+                    <span className="text-2xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim uppercase font-mono">
                       {selectedDocDetail.docType}
                     </span>
                     {selectedDocDetail.status !== "n/a" && (
                       <span
-                        className={`text-[11px] px-2 py-0.5 rounded border uppercase ${getStatusBadge(
+                        className={`text-2xs px-2 py-0.5 rounded-sm border uppercase ${getStatusBadge(
                           selectedDocDetail.status
                         )}`}
                       >
@@ -687,8 +672,8 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
 
                 {/* Extracted Constraints in this doc */}
                 {selectedDocDetail.constraints && selectedDocDetail.constraints.length > 0 && (
-                  <div className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3 space-y-2">
-                    <h4 className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <div className="bg-well border border-rule rounded-sm p-3 space-y-2">
+                    <h4 className="text-xs font-semibold text-warn flex items-center gap-1.5">
                       <ShieldAlert className="w-3.5 h-3.5" />
                       Extracted Constraints ({selectedDocDetail.constraints.length})
                     </h4>
@@ -696,18 +681,18 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                       {selectedDocDetail.constraints.map((c) => (
                         <div
                           key={c.id}
-                          className="flex items-start gap-2 text-xs text-slate-300 bg-slate-900/60 p-2 rounded"
+                          className="flex items-start gap-2 text-xs text-ink-dim bg-well p-2 rounded-sm"
                         >
                           <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded border uppercase shrink-0 mt-0.5 ${getLevelBadge(
+                            className={`text-3xs px-1.5 py-0.5 rounded-sm border uppercase shrink-0 mt-0.5 ${getLevelBadge(
                               c.level
                             )}`}
                           >
                             {c.level.replace("_", " ")}
                           </span>
                           <div className="flex-1">
-                            <span className="font-medium text-slate-200">{c.title}: </span>
-                            <span className="text-slate-400">{c.statement}</span>
+                            <span className="font-medium text-ink">{c.title}: </span>
+                            <span className="text-ink-dim">{c.statement}</span>
                           </div>
                         </div>
                       ))}
@@ -717,16 +702,16 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
 
                 {/* Content Render */}
                 <div className="space-y-2">
-                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  <h4 className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
                     Document Content
                   </h4>
-                  <pre className="text-xs text-slate-300 bg-slate-950 p-4 rounded-lg overflow-x-auto max-h-[450px] font-mono whitespace-pre-wrap leading-relaxed border border-slate-800/80">
+                  <pre className="text-xs text-ink-dim bg-ground p-4 rounded-sm overflow-x-auto max-h-[450px] font-mono whitespace-pre-wrap leading-relaxed border border-rule">
                     {selectedDocDetail.rawContent}
                   </pre>
                 </div>
               </div>
             ) : (
-              <div className="text-center py-20 text-slate-400 text-xs">
+              <div className="text-center py-20 text-ink-dim text-xs">
                 Select a document from the left list to inspect its content and constraints.
               </div>
             )}
@@ -739,19 +724,19 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
         <div className="space-y-6">
           <form onSubmit={handleSearch} className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3 top-3 text-ink-dim" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search across READMEs, architecture docs, ADRs, & design constraints..."
-                className="w-full bg-slate-900 border border-slate-800 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-well border border-rule rounded-sm pl-9 pr-4 py-2 text-xs text-ink focus:outline-none focus:border-ochre"
               />
             </div>
             <button
               type="submit"
               disabled={searching || !searchQuery.trim()}
-              className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 text-xs rounded-lg font-medium transition flex items-center gap-1.5"
+              className="bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground px-4 py-2 text-xs rounded-sm font-medium transition flex items-center gap-1.5"
             >
               {searching ? "Searching..." : "Search"}
             </button>
@@ -759,15 +744,15 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
 
           {searchResults && (
             <div className="space-y-6">
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-ink-dim">
                 Found {searchResults.totalMatches} matches for query:{" "}
-                <span className="font-semibold text-slate-200">"{searchResults.query}"</span>
+                <span className="font-semibold text-ink">"{searchResults.query}"</span>
               </div>
 
               {/* Matched Constraints */}
               {searchResults.constraints && searchResults.constraints.length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-warn flex items-center gap-1.5">
                     <ShieldAlert className="w-4 h-4" />
                     Matched Constraints ({searchResults.constraints.length})
                   </h4>
@@ -775,27 +760,27 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                     {searchResults.constraints.map((c: any) => (
                       <div
                         key={c.id}
-                        className="bg-slate-900/50 border border-slate-800 rounded-lg p-3 space-y-1.5"
+                        className="bg-panel border border-rule rounded-sm p-3 space-y-1.5"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded border uppercase ${getLevelBadge(
+                              className={`text-3xs px-2 py-0.5 rounded-sm border uppercase ${getLevelBadge(
                                 c.level
                               )}`}
                             >
                               {c.level}
                             </span>
-                            <span className="text-xs font-semibold text-slate-200">{c.title}</span>
+                            <span className="text-xs font-semibold text-ink">{c.title}</span>
                           </div>
-                          <span className="text-[10px] text-emerald-400 font-mono">
+                          <span className="text-3xs text-verd font-mono">
                             score: {c.relevance_score}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-300 bg-slate-950/50 p-2 rounded">
+                        <p className="text-xs text-ink-dim bg-well p-2 rounded-sm">
                           {c.statement}
                         </p>
-                        <div className="text-[10px] text-slate-400 font-mono">
+                        <div className="text-3xs text-ink-dim font-mono">
                           {c.source_path}:{c.line_start}
                         </div>
                       </div>
@@ -807,7 +792,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
               {/* Matched Documents */}
               {searchResults.docs && searchResults.docs.length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-purple-300 flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold text-silt flex items-center gap-1.5">
                     <BookOpen className="w-4 h-4" />
                     Matched Documents ({searchResults.docs.length})
                   </h4>
@@ -819,16 +804,16 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                           setSelectedDocId(d.id);
                           setSubTab("docs");
                         }}
-                        className="bg-slate-900/50 hover:bg-slate-900/80 border border-slate-800 rounded-lg p-3 cursor-pointer transition space-y-1"
+                        className="bg-panel hover:bg-well border border-rule rounded-sm p-3 cursor-pointer transition space-y-1"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-slate-100">{d.title}</span>
-                          <span className="text-[10px] text-emerald-400 font-mono">
+                          <span className="text-xs font-semibold text-ink">{d.title}</span>
+                          <span className="text-3xs text-verd font-mono">
                             score: {d.relevance_score}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-400 line-clamp-2">{d.summary}</p>
-                        <div className="text-[10px] text-slate-400 font-mono">{d.path}</div>
+                        <p className="text-xs text-ink-dim line-clamp-2">{d.summary}</p>
+                        <div className="text-3xs text-ink-dim font-mono">{d.path}</div>
                       </div>
                     ))}
                   </div>

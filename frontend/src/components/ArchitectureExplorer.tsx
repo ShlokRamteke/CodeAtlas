@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import type {
   Repository,
   ArchitectureOverview,
@@ -32,8 +32,6 @@ import {
   ingestRepositoryPullRequests,
   ingestRepositoryIssues,
   ingestRepositoryFiles,
-  reindexRepository,
-  waitForIndexingJob,
 } from "@/lib/api";
 import {
   Boxes,
@@ -45,7 +43,6 @@ import {
   FileCode,
   Network,
   RefreshCw,
-  RotateCw,
   FolderTree,
   UploadCloud,
   FilePlus,
@@ -62,6 +59,7 @@ import {
   GitPullRequest,
   CircleDot,
   GitMerge,
+  Bug,
   ArrowRight,
   ExternalLink,
   History,
@@ -74,6 +72,7 @@ import {
   Clock,
   BookOpen,
   Compass,
+  Info,
 } from "lucide-react";
 
 import { EngineeringContextViewer } from "./EngineeringContextViewer";
@@ -82,12 +81,76 @@ import { PreChangeInvestigationViewer } from "./PreChangeInvestigationViewer";
 import { C4ArchitectureViewer } from "./C4ArchitectureViewer";
 import { RepositoryOverviewViewer } from "./RepositoryOverviewViewer";
 import { ComponentExplorerViewer } from "./ComponentExplorerViewer";
+import { buttonClass, cn, Lamp } from "./ui/primitives";
 
 
 
 interface ArchitectureExplorerProps {
   repository: Repository;
 }
+
+const TAB_IDS = [
+  "overview",
+  "components",
+  "timeline",
+  "symbols",
+  "relationships",
+  "git_history",
+  "engineering",
+  "project_context",
+  "c4_export",
+  "investigation",
+  "ingest",
+] as const;
+
+type TabId = (typeof TAB_IDS)[number];
+
+type HistorySubTab = "commits" | "trace" | "prs" | "issues" | "retrieval";
+
+type AreaId =
+  | "overview"
+  | "structure"
+  | "history"
+  | "context"
+  | "investigation"
+  | "ingest";
+
+/** Legacy hashes keep resolving to the same view; facet hashes are additive. */
+const HASH_TO_VIEW: Record<
+  string,
+  { tab: TabId; history?: HistorySubTab }
+> = {
+  overview: { tab: "overview" },
+  components: { tab: "components" },
+  symbols: { tab: "symbols" },
+  relationships: { tab: "relationships" },
+  c4_export: { tab: "c4_export" },
+  timeline: { tab: "timeline" },
+  git_history: { tab: "timeline" },
+  engineering: { tab: "engineering" },
+  project_context: { tab: "project_context" },
+  investigation: { tab: "investigation" },
+  ingest: { tab: "ingest" },
+  commits: { tab: "git_history", history: "commits" },
+  trace: { tab: "git_history", history: "trace" },
+  prs: { tab: "git_history", history: "prs" },
+  issues: { tab: "git_history", history: "issues" },
+  retrieval: { tab: "git_history", history: "retrieval" },
+};
+
+const AREA_FOR_TAB: Record<TabId, AreaId> = {
+  overview: "overview",
+  components: "structure",
+  symbols: "structure",
+  relationships: "structure",
+  c4_export: "structure",
+  timeline: "history",
+  git_history: "history",
+  engineering: "context",
+  project_context: "context",
+  investigation: "investigation",
+  ingest: "ingest",
+};
 
 const TEMPLATES: Record<
   string,
@@ -369,14 +432,37 @@ def test_aggregates():
 };
 
 export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) {
-  const [activeTab, setActiveTab] = useState<
-    "overview" | "components" | "timeline" | "symbols" | "relationships" | "git_history" | "engineering" | "project_context" | "c4_export" | "investigation" | "ingest"
-  >("overview");
+  const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [prefilledInvestigationTarget, setPrefilledInvestigationTarget] = useState<string>("");
+  const [historySubTab, setHistorySubTab] = useState<HistorySubTab>("commits");
 
-  const [historySubTab, setHistorySubTab] = useState<
-    "timeline" | "commits" | "trace" | "prs" | "issues" | "retrieval"
-  >("timeline");
+  // Deep-linkable sections: the URL hash mirrors the active section.
+  useEffect(() => {
+    const readHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      const section = new URLSearchParams(window.location.search).get("section");
+      const target = HASH_TO_VIEW[hash] ?? HASH_TO_VIEW[section ?? ""];
+      if (target) {
+        setActiveTab(target.tab);
+        if (target.history) setHistorySubTab(target.history);
+      }
+    };
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
+
+  const hashSynced = useRef(false);
+  useEffect(() => {
+    if (!hashSynced.current) {
+      hashSynced.current = true;
+      return;
+    }
+    const next = `#${activeTab === "git_history" ? historySubTab : activeTab}`;
+    if (window.location.hash !== next) {
+      window.history.replaceState(null, "", next);
+    }
+  }, [activeTab, historySubTab]);
   const [selectedTimelineComponent, setSelectedTimelineComponent] = useState<string>("");
   const [componentSearchTarget, setComponentSearchTarget] = useState<string>("");
   const [topologyFocusPath, setTopologyFocusPath] = useState<string>("");
@@ -397,7 +483,6 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   const [historyLoading, setHistoryLoading] = useState(false);
   const [traceLoading, setTraceLoading] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [reindexing, setReindexing] = useState(false);
   const [ingesting, setIngesting] = useState(false);
 
   // Deterministic Historical Retrieval State
@@ -533,33 +618,6 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   }, [activeTab, historySubTab, retrievalType, repository.id]);
 
 
-  async function handleReindex() {
-    setReindexing(true);
-    try {
-      const job = await reindexRepository(repository.id);
-      if (!job) throw new Error("Failed to queue re-index.");
-      setSuccessMsg("Re-index queued. Watching progress...");
-
-      const finished = await waitForIndexingJob(repository.id, (latest) => {
-        setSuccessMsg(
-          `Re-indexing: ${latest.stage.replace(/_/g, " ")} (${latest.progress}%)`
-        );
-      });
-      if (!finished || finished.status !== "complete") {
-        throw new Error(finished?.error || "Re-index did not complete.");
-      }
-      await loadData();
-      setSuccessMsg(`Successfully re-indexed ${repository.fullName}!`);
-      setTimeout(() => setSuccessMsg(null), 3000);
-    } catch (e: any) {
-      console.error("Reindex error:", e);
-      setSuccessMsg(e.message || "Re-index failed.");
-    } finally {
-      setReindexing(false);
-    }
-  }
-
-
   async function handleIngestTemplate(templateKey: string) {
     setIngesting(true);
     setSuccessMsg(null);
@@ -620,256 +678,451 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     setIngesting(false);
   }
 
+  type AreaMode = {
+    id: string;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    tab: TabId;
+    history?: HistorySubTab;
+    count?: number;
+    hidden?: boolean;
+  };
+
+  const workAreas: Array<{
+    id: Exclude<AreaId, "ingest">;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    modes: AreaMode[];
+  }> = [
+    { id: "overview", label: "Overview", icon: Compass, modes: [] },
+    {
+      id: "structure",
+      label: "Structure",
+      icon: Boxes,
+      modes: [
+        {
+          id: "components",
+          label: "Components",
+          icon: Boxes,
+          tab: "components",
+          count: architecture?.majorComponents.length,
+        },
+        {
+          id: "symbols",
+          label: "Symbols",
+          icon: Code2,
+          tab: "symbols",
+          count: architecture?.symbolCount,
+          hidden: true,
+        },
+        {
+          id: "relationships",
+          label: "Relationships",
+          icon: Network,
+          tab: "relationships",
+          count: architecture?.relationships.length,
+          hidden: true,
+        },
+        {
+          id: "c4_export",
+          label: "C4 diagrams",
+          icon: Layers,
+          tab: "c4_export",
+          hidden: true,
+        },
+      ],
+    },
+    {
+      id: "history",
+      label: "History",
+      icon: History,
+      modes: [
+        {
+          id: "timeline",
+          label: "Timeline",
+          icon: History,
+          tab: "timeline",
+        },
+        {
+          id: "commits",
+          label: "Commits",
+          icon: GitCommit,
+          tab: "git_history",
+          history: "commits",
+          count: commits.length,
+        },
+        {
+          id: "trace",
+          label: "Trace lineage",
+          icon: GitMerge,
+          tab: "git_history",
+          history: "trace",
+          hidden: true,
+        },
+        {
+          id: "prs",
+          label: "Pull requests",
+          icon: GitPullRequest,
+          tab: "git_history",
+          history: "prs",
+          count: pullRequests.length,
+        },
+        {
+          id: "issues",
+          label: "Issues",
+          icon: CircleDot,
+          tab: "git_history",
+          history: "issues",
+          count: issues.length,
+        },
+        {
+          id: "retrieval",
+          label: "Search",
+          icon: Search,
+          tab: "git_history",
+          history: "retrieval",
+          hidden: true,
+        },
+      ],
+    },
+    {
+      id: "context",
+      label: "Decisions",
+      icon: BookOpen,
+      modes: [
+        {
+          id: "engineering",
+          label: "Engineering context",
+          icon: BookOpen,
+          tab: "engineering",
+        },
+        {
+          id: "project_context",
+          label: "Agent context",
+          icon: FileText,
+          tab: "project_context",
+          hidden: true,
+        },
+      ],
+    },
+    { id: "investigation", label: "Investigation", icon: Target, modes: [] },
+  ];
+
+  const areaDescription: Record<Exclude<AreaId, "ingest">, string> = {
+    overview:
+      "What this repository is, how healthy it looks, and where the risk sits.",
+    structure:
+      "Where the code lives: components, coupling, and the map you pick a target from.",
+    history:
+      "When and why each part changed — timeline, commits, pull requests, and issues.",
+    context:
+      "The rules and architecture decisions the code must respect.",
+    investigation:
+      "Preview what a proposed change would disturb before you make it.",
+  };
+
+  const activeAreaId = AREA_FOR_TAB[activeTab];
+  const activeArea = workAreas.find((area) => area.id === activeAreaId);
+  const activeMode = activeArea?.modes.find(
+    (mode) => activeTab === mode.tab && (!mode.history || historySubTab === mode.history)
+  );
+  const visibleModes = activeArea?.modes.filter((mode) => !mode.hidden) ?? [];
+  const areaLabel =
+    activeTab === "ingest" ? "Add / index code" : activeArea?.label ?? "Overview";
+
+  const openArea = (area: (typeof workAreas)[number]) => {
+    const first = area.modes[0];
+    if (!first) {
+      setActiveTab(area.id as TabId);
+      return;
+    }
+    setActiveTab(first.tab);
+    if (first.history) setHistorySubTab(first.history);
+  };
+
+  const openMode = (mode: AreaMode) => {
+    setActiveTab(mode.tab);
+    if (mode.history) setHistorySubTab(mode.history);
+  };
+
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
-      {/* Header Bar */}
-      <div className="px-6 py-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4 bg-slate-950/50">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-indigo-500/10 border border-indigo-500/20 rounded-lg text-indigo-400">
-            <Layers className="w-5 h-5" />
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[232px_minmax(0,1fr)]">
+      {/* Work-area rail */}
+      <aside className="self-start lg:sticky lg:top-[76px]">
+        <nav
+          aria-label="Work areas"
+          className="border border-rule border-t-2 border-t-ink bg-panel"
+        >
+          <div className="flex items-center justify-between border-b border-rule px-3 py-2">
+            <span className="log-label">Legend</span>
+            <span className="font-mono text-2xs text-ink-dim">5 areas</span>
           </div>
-          <div>
-            <h3 className="text-base font-semibold text-white flex items-center gap-2">
-              Current System Architecture
-              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-                Unified ProjectContext &bull; 100% Deterministic
-              </span>
-            </h3>
-            <p className="text-xs text-slate-400">
-              Single canonical context layer powering both Human UI and AI/Agent prompt pipelines
-            </p>
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab("git_history")}
-            className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-medium transition"
-          >
-            <GitCommit className="w-3.5 h-3.5 text-amber-400" />
-            Git History ({commits.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("project_context")}
-            className="flex items-center gap-2 px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-lg text-xs font-medium transition"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-            Project Context
-          </button>
-          <button
-            onClick={() => setActiveTab("ingest")}
-            className="flex items-center gap-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition shadow-sm"
-          >
-            <UploadCloud className="w-3.5 h-3.5" />
-            Add / Index Code
-          </button>
-          <button
-            onClick={handleReindex}
-            disabled={reindexing}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition"
-            title="Re-fetch all files, commits, PRs, and issues from GitHub"
-          >
-            <RotateCw className={`w-3.5 h-3.5 text-indigo-400 ${reindexing ? "animate-spin" : ""}`} />
-            <span>{reindexing ? "Reindexing..." : "Re-index"}</span>
-          </button>
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition"
-            title="Refresh local data"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          </button>
-        </div>
-      </div>
-
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 bg-slate-900/60 border-b border-slate-800">
-        <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/80">
-          <div className="text-xs text-slate-400 font-medium">Source Files</div>
-          <div className="text-xl font-bold text-white mt-1">
-            {architecture?.fileCount ?? repository.fileCount}
-          </div>
-        </div>
-        <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/80">
-          <div className="text-xs text-slate-400 font-medium">AST Symbols</div>
-          <div className="text-xl font-bold text-indigo-400 mt-1">
-            {architecture?.symbolCount ?? repository.symbolCount}
-          </div>
-        </div>
-        <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/80">
-          <div className="text-xs text-slate-400 font-medium">Git Commits</div>
-          <div className="text-xl font-bold text-amber-400 mt-1">
-            {commits.length}
-          </div>
-        </div>
-        <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/80">
-          <div className="text-xs text-slate-400 font-medium">Languages</div>
-          <div className="text-sm font-semibold text-emerald-400 mt-1.5 flex gap-2 flex-wrap">
-            {architecture && Object.keys(architecture.languages).length > 0 ? (
-              Object.entries(architecture.languages).map(([lang, count]) => (
-                <span key={lang} className="capitalize">
-                  {lang} ({count})
+          <div className="flex flex-wrap lg:block lg:overflow-visible">
+            <ul className="flex flex-wrap lg:block lg:py-1">
+              {workAreas.map((area) => {
+                const Icon = area.icon;
+                const active = activeAreaId === area.id;
+                const tone =
+                  area.id === "overview"
+                    ? "bg-ink"
+                    : area.id === "structure"
+                      ? "bg-silt"
+                      : area.id === "history"
+                        ? "bg-ochre"
+                        : area.id === "context"
+                          ? "bg-verd"
+                          : "bg-iron";
+                return (
+                  <li key={area.id} className="shrink-0 lg:shrink">
+                    <button
+                      type="button"
+                      onClick={() => openArea(area)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs transition-colors lg:w-full lg:py-1.5",
+                        active
+                          ? "bg-ochre/10 font-semibold text-ochre"
+                          : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className={cn("h-0.5 w-4 shrink-0", tone)}
+                      />
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {area.label}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex w-full shrink-0 border-t border-rule pt-1 lg:mt-1.5 lg:block lg:w-auto lg:border-l-0 lg:border-t lg:border-rule-soft lg:pt-1.5">
+              <p className="hidden px-3 pb-1 lg:block">
+                <span className="log-label">Utility</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab("ingest")}
+                aria-current={activeTab === "ingest" ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2 whitespace-nowrap px-3 py-2 text-left text-xs transition-colors lg:w-full lg:py-1.5",
+                  activeTab === "ingest"
+                    ? "bg-ochre/10 font-semibold text-ochre"
+                    : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                )}
+              >
+                <span aria-hidden className="hidden w-4 shrink-0 lg:block" />
+                <UploadCloud className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  Add / index code
                 </span>
-              ))
-            ) : (
-              <span className="text-slate-500">TypeScript / JS / Py</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </aside>
+
+      {/* Section body */}
+      <div className="min-w-0">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h2 className="shrink-0 text-base font-semibold tracking-tight text-ink">
+              {areaLabel}
+            </h2>
+            {activeMode && (
+              <>
+                <span aria-hidden className="text-ink-faint">
+                  /
+                </span>
+                <span className="truncate text-xs font-medium text-ink-dim">
+                  {activeMode.label}
+                </span>
+              </>
             )}
+            <span aria-hidden className="hidden text-ink-faint sm:inline">
+              /
+            </span>
+            <span className="hidden truncate font-mono text-2xs text-ink-faint sm:inline">
+              {repository.fullName}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden font-mono text-2xs tabular-nums text-ink-faint md:inline">
+              {architecture?.fileCount ?? repository.fileCount} files ·{" "}
+              {architecture?.symbolCount ?? repository.symbolCount} symbols
+            </span>
+            <Lamp
+              tone={repository.status === "ready" ? "verd" : "warn"}
+              label={repository.status}
+            />
+            <button
+              type="button"
+              onClick={loadData}
+              disabled={loading}
+              className={cn(
+                buttonClass({ variant: "ghost", size: "sm" }),
+                "h-7 w-7 p-0"
+              )}
+              title="Refresh repository data"
+              aria-label="Refresh repository data"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", loading && "animate-spin")}
+              />
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* Tab Navigation */}
-      <div className="flex border-b border-slate-800 px-6 bg-slate-950/20 text-xs font-medium text-slate-400 overflow-x-auto">
-        <button
-          onClick={() => setActiveTab("overview")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "overview"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Compass className="w-4 h-4" />
-          Overview &amp; Health
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
-            PH6-01
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("components")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "components"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Boxes className="w-4 h-4" />
-          Components ({architecture?.majorComponents.length || 0})
-        </button>
-        <button
-          onClick={() => setActiveTab("timeline")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "timeline"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <History className="w-4 h-4 text-indigo-400" />
-          Evolution Timeline
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
-            PH6-03
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("symbols")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "symbols"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Code2 className="w-4 h-4" />
-          Symbols Outline
-        </button>
-        <button
-          onClick={() => setActiveTab("relationships")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "relationships"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Network className="w-4 h-4" />
-          Relationships ({architecture?.relationships.length || 0})
-        </button>
-        <button
-          onClick={() => setActiveTab("git_history")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "git_history"
-              ? "border-amber-500 text-amber-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <GitCommit className="w-4 h-4" />
-          Git History ({commits.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("engineering")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "engineering"
-              ? "border-emerald-500 text-emerald-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          Engineering Context
-        </button>
-        <button
-          onClick={() => setActiveTab("project_context")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "project_context"
-              ? "border-purple-500 text-purple-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          Unified ProjectContext
-        </button>
-        <button
-          onClick={() => setActiveTab("c4_export")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "c4_export"
-              ? "border-cyan-500 text-cyan-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Layers className="w-4 h-4" />
-          C4 &amp; Diagram Export
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/20 text-cyan-300">
-            PH4-10
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("investigation")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "investigation"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <Sparkles className="w-4 h-4 text-indigo-400" />
-          Change Investigation
-          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300">
-            Phase 4
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("ingest")}
-          className={`py-3 px-4 border-b-2 flex items-center gap-2 transition whitespace-nowrap ${
-            activeTab === "ingest"
-              ? "border-indigo-500 text-indigo-400 font-semibold"
-              : "border-transparent hover:text-slate-200"
-          }`}
-        >
-          <UploadCloud className="w-4 h-4" />
-          Add / Index Code
-        </button>
-      </div>
+        {activeAreaId !== "ingest" && (
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <p className="max-w-2xl text-xs leading-relaxed text-ink-dim">
+              {areaDescription[activeAreaId]}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeAreaId === "structure" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("symbols")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "symbols" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Code2 className="h-3.5 w-3.5" />
+                    Find symbol
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("relationships")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "relationships" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    Relationships
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("c4_export")}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "c4_export" && "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    C4 diagrams
+                  </button>
+                </>
+              )}
+              {activeAreaId === "history" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("git_history");
+                      setHistorySubTab("retrieval");
+                    }}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "git_history" &&
+                        historySubTab === "retrieval" &&
+                        "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <Search className="h-3.5 w-3.5" />
+                    Search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("git_history");
+                      setHistorySubTab("trace");
+                    }}
+                    className={cn(
+                      buttonClass({ variant: "ghost", size: "sm" }),
+                      activeTab === "git_history" &&
+                        historySubTab === "trace" &&
+                        "bg-panel-2 text-ink"
+                    )}
+                  >
+                    <GitMerge className="h-3.5 w-3.5" />
+                    Trace lineage
+                  </button>
+                </>
+              )}
+              {activeAreaId === "context" && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("project_context")}
+                  className={cn(
+                    buttonClass({ variant: "ghost", size: "sm" }),
+                    activeTab === "project_context" && "bg-panel-2 text-ink"
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Agent context
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
-      {/* Tab Content */}
-      <div className="p-6 min-h-[320px]">
+        {visibleModes.length > 1 && (
+          <nav
+            aria-label={`${activeArea?.label ?? "Section"} views`}
+            className="mb-4 flex overflow-x-auto border border-rule bg-panel"
+          >
+            {visibleModes.map((mode) => {
+              const ModeIcon = mode.icon;
+              const selected = activeMode?.id === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => openMode(mode)}
+                  aria-current={selected ? "page" : undefined}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-r border-rule px-3 py-2 text-xs transition-colors last:border-r-0",
+                    selected
+                      ? "bg-ochre/10 font-semibold text-ochre"
+                      : "text-ink-dim hover:bg-panel-2 hover:text-ink"
+                  )}
+                >
+                  <ModeIcon className="h-3.5 w-3.5" />
+                  {mode.label}
+                  {mode.count !== undefined && mode.count > 0 && (
+                    <span
+                      className={cn(
+                        "font-mono text-3xs tabular-nums",
+                        selected ? "text-ochre/75" : "text-ink-faint"
+                      )}
+                    >
+                      {mode.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
         {successMsg && (
-          <div className="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-center gap-2">
-            <Check className="w-4 h-4" />
+          <div className="mb-4 flex items-center gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd">
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {successMsg}
           </div>
         )}
 
+        <div className="min-h-[320px]">
+
         {activeTab === "overview" ? (
           <RepositoryOverviewViewer
             repository={repository}
+            architecture={architecture}
             onNavigateTab={(tab, targetFile) => {
               if (targetFile) {
                 setPrefilledInvestigationTarget(targetFile);
@@ -878,25 +1131,25 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             }}
           />
         ) : loading ? (
-          <div className="py-12 text-center text-slate-500 text-sm">
+          <div className="py-12 text-center text-ink-faint text-sm">
             Loading architecture graph...
           </div>
         ) : activeTab === "components" ? (
           <div>
             {!architecture ? (
-              <div className="py-12 text-center text-slate-500 text-sm">
+              <div className="py-12 text-center text-ink-faint text-sm">
                 Loading architecture components...
               </div>
             ) : architecture.majorComponents.length === 0 ? (
               <div className="py-12 text-center">
-                <FolderTree className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-                <p className="text-slate-400 text-sm font-medium">No components indexed yet.</p>
-                <p className="text-slate-500 text-xs mt-1">
+                <FolderTree className="w-8 h-8 text-ink-faint mx-auto mb-3" />
+                <p className="text-ink-dim text-sm font-medium">No components indexed yet.</p>
+                <p className="text-ink-faint text-xs mt-1">
                   Click the <strong>&quot;Add / Index Code&quot;</strong> tab to load templates or custom code.
                 </p>
                 <button
                   onClick={() => setActiveTab("ingest")}
-                  className="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition"
+                  className="mt-4 px-4 py-2 bg-ochre hover:bg-ochre-bright text-ground rounded-sm text-xs font-medium transition"
                 >
                   Choose Repository Template
                 </button>
@@ -950,19 +1203,20 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {/* Search & Filters */}
             <div className="flex flex-wrap items-center gap-3 mb-4">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-ink-dim absolute left-3 top-2.5" />
                 <input
                   type="text"
                   placeholder="Filter symbols by name (e.g. AuthService, processPayment)..."
                   value={symbolQuery}
                   onChange={(e) => setSymbolQuery(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-well border border-rule rounded-sm pl-9 pr-3 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-ochre"
                 />
               </div>
               <select
+                aria-label="Symbol kind filter"
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+                className="bg-well border border-rule rounded-sm px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
               >
                 <option value="">All Symbol Kinds</option>
                 <option value="class">Classes</option>
@@ -972,9 +1226,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 <option value="method">Methods</option>
               </select>
               <select
+                aria-label="Architectural role filter"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none focus:border-indigo-500"
+                className="bg-well border border-rule rounded-sm px-3 py-1.5 text-xs text-ink-dim focus:outline-none focus:border-ochre"
               >
                 <option value="">All Architectural Roles</option>
                 <option value="controller">Controllers</option>
@@ -987,9 +1242,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             </div>
 
             {/* Symbols Table */}
-            <div className="border border-slate-800 rounded-lg overflow-hidden">
-              <table className="w-full text-left text-xs text-slate-300">
-                <thead className="bg-slate-950 text-slate-400 font-semibold border-b border-slate-800">
+            <div className="border border-rule overflow-x-auto">
+              <table className="w-full text-left text-xs text-ink-dim">
+                <thead className="bg-well text-ink-dim font-semibold border-b border-rule text-3xs uppercase tracking-label">
                   <tr>
                     <th className="p-3">Symbol</th>
                     <th className="p-3">Role</th>
@@ -998,47 +1253,47 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     <th className="p-3 text-right">Lines</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 bg-slate-950/40">
+                <tbody className="divide-y divide-rule/60 bg-panel">
                   {symbols.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="p-6 text-center text-slate-500">
+                      <td colSpan={5} className="p-6 text-center text-ink-faint">
                         No symbols match your filter.
                       </td>
                     </tr>
                   ) : (
                     symbols.map((sym) => (
-                      <tr key={sym.id} className="hover:bg-slate-800/30 transition font-mono">
-                        <td className="p-3 font-semibold text-white">{sym.name}</td>
+                      <tr key={sym.id} className="hover:bg-panel-2/30 transition font-mono">
+                        <td className="p-3 font-semibold text-ink">{sym.name}</td>
                         <td className="p-3">
                           {sym.architecturalRole ? (
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] uppercase font-bold border ${
+                              className={`px-2 py-0.5 rounded-sm text-3xs uppercase font-bold border ${
                                 sym.architecturalRole === "controller"
-                                  ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
+                                  ? "bg-silt/10 text-silt border-silt/30"
                                   : sym.architecturalRole === "service"
-                                  ? "bg-blue-500/10 text-blue-300 border-blue-500/30"
+                                  ? "bg-silt/10 text-silt border-silt/30"
                                   : sym.architecturalRole === "repository"
-                                  ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                                  ? "bg-panel text-warn border-warn/30"
                                   : sym.architecturalRole === "entity"
-                                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                                  ? "bg-verd/10 text-verd border-verd/30"
                                   : sym.architecturalRole === "middleware"
-                                  ? "bg-rose-500/10 text-rose-300 border-rose-500/30"
-                                  : "bg-slate-800 text-slate-300 border-slate-700"
+                                  ? "bg-panel text-iron border-iron/30"
+                                  : "bg-panel-2 text-ink-dim border-rule"
                               }`}
                             >
                               {sym.architecturalRole}
                             </span>
                           ) : (
-                            <span className="text-slate-600">—</span>
+                            <span className="text-ink-faint">—</span>
                           )}
                         </td>
                         <td className="p-3">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold bg-slate-800 text-indigo-300 border border-indigo-500/20">
+                          <span className="px-2 py-0.5 rounded-sm text-3xs uppercase font-bold bg-panel-2 text-ink-dim border border-rule">
                             {sym.kind}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-400 truncate max-w-xs">{sym.signature || "—"}</td>
-                        <td className="p-3 text-right text-slate-500">
+                        <td className="p-3 text-ink-dim truncate max-w-xs">{sym.signature || "—"}</td>
+                        <td className="p-3 text-right text-ink-faint">
                           {sym.lineStart}-{sym.lineEnd}
                         </td>
                       </tr>
@@ -1051,21 +1306,21 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         ) : activeTab === "relationships" ? (
           <div>
             {!architecture || architecture.relationships.length === 0 ? (
-              <div className="py-12 text-center text-slate-500 text-sm">
+              <div className="py-12 text-center text-ink-faint text-sm">
                 No relationship edges discovered yet.
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-rule-soft border border-rule bg-panel">
                 {topologyFocusPath && (
-                  <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-indigo-300">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-ochre/5 px-3 py-2 text-xs">
+                    <span className="text-ink-dim">
                       Focused on edges touching{" "}
-                      <span className="font-mono text-white">{topologyFocusPath}</span>
+                      <span className="font-mono text-ochre">{topologyFocusPath}</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => setTopologyFocusPath("")}
-                      className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[11px] text-slate-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="text-2xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
                     >
                       Clear focus
                     </button>
@@ -1079,36 +1334,33 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   return (
                   <div
                     key={idx}
-                    className={`p-3 rounded-lg bg-slate-950/60 border flex items-center justify-between text-xs ${
-                      isFocused
-                        ? "border-indigo-500/60 ring-1 ring-indigo-500/30"
-                        : "border-slate-800/80"
+                    className={`grid grid-cols-1 items-center gap-2 px-3 py-2.5 text-xs sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] ${
+                      isFocused ? "bg-ochre/5" : ""
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-mono">
-                      <span className="text-white font-semibold">{rel.sourceName}</span>
-                      <span className="text-slate-500">({rel.sourcePath})</span>
+                    <div className="flex min-w-0 items-baseline gap-2 font-mono">
+                      <span className="truncate font-semibold text-ink">{rel.sourceName}</span>
+                      <span className="truncate text-2xs text-ink-faint">({rel.sourcePath})</span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        className={`px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide ${
                           rel.type === "tested_by"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                            : "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20"
+                            ? "border border-verd/30 bg-verd/10 text-verd"
+                            : "border border-rule bg-panel-2 text-ink-dim"
                         }`}
                       >
                         {rel.type}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">
-                        {rel.confidence ? `${Math.round(rel.confidence * 100)}%` : "100%"} conf
+                      <span className="bg-panel-2 px-1.5 py-0.5 font-mono text-2xs tabular-nums text-ink-dim">
+                        {rel.confidence ? `${Math.round(rel.confidence * 100)}%` : "100%"}
                       </span>
-                      <GitFork className="w-3.5 h-3.5 text-slate-500" />
                     </div>
 
-                    <div className="flex items-center gap-2 font-mono">
-                      <span className="text-slate-300 font-semibold">{rel.targetName}</span>
-                      <span className="text-slate-500">({rel.targetPath})</span>
+                    <div className="flex min-w-0 items-baseline gap-2 font-mono sm:justify-end">
+                      <span className="truncate font-semibold text-ink-dim">{rel.targetName}</span>
+                      <span className="truncate text-2xs text-ink-faint">({rel.targetPath})</span>
                     </div>
                   </div>
                   );
@@ -1117,122 +1369,16 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             )}
           </div>
         ) : activeTab === "git_history" ? (
-          /* Git History & File Evolution Tab */
+          /* History record views */
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
-              <div>
-                <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <GitCommit className="w-4 h-4 text-amber-400" />
-                  Historical Traceability & Artifact Linking
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                    PH3-02 Dataset
-                  </span>
-                </h4>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Trace code changes from Files &rarr; Commits &rarr; Pull Requests &rarr; Originating Issues.
-                </p>
-              </div>
-
-              {/* Sub-tab Navigation */}
-              <div className="flex items-center gap-1.5 p-1 bg-slate-900 border border-slate-800 rounded-lg text-xs">
-                <button
-                  onClick={() => setHistorySubTab("timeline")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "timeline"
-                      ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <History className="w-3.5 h-3.5 text-indigo-400" />
-                  Evolution Timeline
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("commits")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "commits"
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <GitCommit className="w-3.5 h-3.5" />
-                  Commits ({commits.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("trace")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "trace"
-                      ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <ArrowRight className="w-3.5 h-3.5" />
-                  Provenance Trace
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("prs")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "prs"
-                      ? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <GitPullRequest className="w-3.5 h-3.5" />
-                  PRs ({pullRequests.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("issues")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "issues"
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <CircleDot className="w-3.5 h-3.5" />
-                  Issues ({issues.length})
-                </button>
-                <button
-                  onClick={() => setHistorySubTab("retrieval")}
-                  className={`px-3 py-1 rounded-md font-medium transition flex items-center gap-1.5 ${
-                    historySubTab === "retrieval"
-                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <Target className="w-3.5 h-3.5 text-cyan-400" />
-                  Search &amp; Evidence
-                </button>
-              </div>
-            </div>
-
-
-            {/* Historical Evolution Timeline Sub-Tab */}
-            {historySubTab === "timeline" && architecture && (
-              <HistoricalTimelineViewer
-                repository={repository}
-                architecture={architecture}
-                initialComponentPath={selectedTimelineComponent}
-                onSelectComponent={(p) => setSelectedTimelineComponent(p)}
-                onNavigateToPR={() => {
-                  setHistorySubTab("prs");
-                }}
-                onNavigateToIssue={() => {
-                  setHistorySubTab("issues");
-                }}
-                onInvestigateFiles={(files) => {
-                  setPrefilledInvestigationTarget(files.join(", "));
-                  setActiveTab("investigation");
-                }}
-              />
-            )}
-
-            {/* Commits Sub-Tab */}
+            {/* Commits */}
             {historySubTab === "commits" && (
               <div className="space-y-4">
                 {commits.length === 0 ? (
                   <div className="py-12 text-center">
-                    <History className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 text-sm font-medium">No Git commits indexed yet.</p>
-                    <p className="text-slate-500 text-xs mt-1">
+                    <History className="w-8 h-8 text-ink-faint mx-auto mb-3" />
+                    <p className="text-ink-dim text-sm font-medium">No Git commits indexed yet.</p>
+                    <p className="text-ink-faint text-xs mt-1">
                       Connect a public GitHub repository or load an architecture template.
                     </p>
                   </div>
@@ -1241,20 +1387,20 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     {commits.map((c) => (
                       <div
                         key={c.id || c.commitHash}
-                        className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-slate-700 transition space-y-2.5"
+                        className="p-4 rounded-none bg-panel border border-rule hover:border-ink-faint transition space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-4">
                           <div className="space-y-1">
-                            <div className="text-xs font-semibold text-white leading-snug">
+                            <div className="text-xs font-semibold text-ink leading-snug">
                               {c.message}
                             </div>
-                            <div className="flex items-center gap-3 text-[11px] text-slate-400 flex-wrap">
+                            <div className="flex items-center gap-3 text-2xs text-ink-dim flex-wrap">
                               <span className="flex items-center gap-1">
-                                <User className="w-3 h-3 text-slate-500" />
+                                <User className="w-3 h-3 text-ink-faint" />
                                 {c.authorName}
                               </span>
                               <span className="flex items-center gap-1">
-                                <Calendar className="w-3 h-3 text-slate-500" />
+                                <Calendar className="w-3 h-3 text-ink-faint" />
                                 {c.committedAt.slice(0, 10)}
                               </span>
                             </div>
@@ -1263,32 +1409,33 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {c.commitIntent && (
                               <span
-                                className={`text-[10px] uppercase font-mono px-1.5 py-0.5 rounded font-semibold border ${
+                                className={`text-3xs uppercase font-mono px-1.5 py-0.5 rounded-sm font-semibold border ${
                                   c.commitIntent === "bugfix" || c.commitIntent === "security_patch"
-                                    ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+                                    ? "bg-panel text-iron border-iron/30"
                                     : c.commitIntent === "feature"
-                                    ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/30"
+                                    ? "bg-verd/10 text-verd border-verd/30"
                                     : c.commitIntent === "refactor"
-                                    ? "bg-amber-950/60 text-amber-300 border-amber-500/30"
-                                    : "bg-slate-800 text-slate-300 border-slate-700"
+                                    ? "bg-panel text-warn border-warn/30"
+                                    : "bg-panel-2 text-ink-dim border-rule"
                                 }`}
                               >
                                 {c.commitIntent}
                               </span>
                             )}
                             {c.isDefectFix && (
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-red-950/70 text-red-300 border border-red-500/40 font-semibold" title="Defect Repair">
-                                🐞 Defect Fix
+                              <span className="inline-flex items-center gap-1 rounded-sm border border-iron/30 bg-panel px-1.5 py-0.5 font-mono text-3xs font-semibold text-iron" title="Defect repair">
+                                <Bug className="h-3 w-3" />
+                                Defect fix
                               </span>
                             )}
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-800 text-indigo-300 border border-slate-700">
+                            <span className="font-mono text-2xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                               {c.commitHash.slice(0, 7)}
                             </span>
                             {c.insertions !== undefined && (
-                              <span className="text-[10px] font-mono text-emerald-400">+{c.insertions}</span>
+                              <span className="text-3xs font-mono text-verd">+{c.insertions}</span>
                             )}
                             {c.deletions !== undefined && (
-                              <span className="text-[10px] font-mono text-red-400">-{c.deletions}</span>
+                              <span className="text-3xs font-mono text-iron">-{c.deletions}</span>
                             )}
                           </div>
                         </div>
@@ -1296,16 +1443,16 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         {/* Linked PRs & Issues Badges */}
                         {((c.linkedPullRequests && c.linkedPullRequests.length > 0) ||
                           (c.linkedIssues && c.linkedIssues.length > 0)) && (
-                          <div className="pt-2 border-t border-slate-800/80 flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] text-slate-500 font-medium">Trace Links:</span>
+                          <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                            <span className="text-2xs text-ink-faint font-medium">Trace Links:</span>
                             {c.linkedPullRequests?.map((pr, idx) => (
                               <span
                                 key={idx}
                                 onClick={() => setHistorySubTab("prs")}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/50 hover:bg-purple-900/50 text-purple-300 border border-purple-500/30 text-[10px] font-mono cursor-pointer transition"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-silt/10 hover:bg-silt/10 text-silt border border-silt/30 text-3xs font-mono cursor-pointer transition"
                                 title={pr.title || `PR #${pr.prNumber}`}
                               >
-                                <GitPullRequest className="w-3 h-3 text-purple-400" />
+                                <GitPullRequest className="w-3 h-3 text-silt" />
                                 PR #{pr.prNumber} ({pr.linkType})
                               </span>
                             ))}
@@ -1313,10 +1460,10 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               <span
                                 key={idx}
                                 onClick={() => setHistorySubTab("issues")}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-950/50 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono cursor-pointer transition"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-verd/10 hover:bg-verd/10 text-verd border border-verd/30 text-3xs font-mono cursor-pointer transition"
                                 title={iss.title || `Issue #${iss.issueNumber}`}
                               >
-                                <CircleDot className="w-3 h-3 text-emerald-400" />
+                                <CircleDot className="w-3 h-3 text-verd" />
                                 Issue #{iss.issueNumber} ({iss.linkType})
                               </span>
                             ))}
@@ -1325,7 +1472,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                         {c.fileChanges && c.fileChanges.length > 0 && (
                           <div className="pt-1 flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] text-slate-500">Changed Files:</span>
+                            <span className="text-2xs text-ink-faint">Changed Files:</span>
                             {c.fileChanges.map((fc, idx) => (
                               <span
                                 key={idx}
@@ -1333,7 +1480,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                                   setSelectedHistoryFile(fc.filePath);
                                   setHistorySubTab("trace");
                                 }}
-                                className="cursor-pointer px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-300 font-mono text-[10px] border border-slate-800 hover:border-slate-600 transition"
+                                className="cursor-pointer px-1.5 py-0.5 rounded-sm bg-panel hover:bg-panel-2 text-ink-dim font-mono text-3xs border border-rule hover:border-rule transition"
                               >
                                 {fc.filePath} ({fc.changeType})
                               </span>
@@ -1350,18 +1497,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {/* Provenance Trace Sub-Tab */}
             {historySubTab === "trace" && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-4 p-4 bg-slate-950/60 border border-slate-800 rounded-xl">
+                <div className="flex items-center justify-between gap-4 p-4 bg-panel border border-rule rounded-none">
                   <div className="space-y-0.5">
-                    <div className="text-xs font-semibold text-white">Select File to Trace Lineage</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-xs font-semibold text-ink">Select File to Trace Lineage</div>
+                    <div className="text-2xs text-ink-dim">
                       Discovers the introducing commit, evolution diffs, linked PRs, and resolving issues.
                     </div>
                   </div>
                   {architecture && (
                     <select
+                      aria-label="Lineage file"
                       value={selectedHistoryFile}
                       onChange={(e) => setSelectedHistoryFile(e.target.value)}
-                      className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-indigo-500 font-mono"
+                      className="bg-well border border-rule text-ink text-xs rounded-sm px-3 py-1.5 focus:outline-none focus:border-ochre font-mono"
                     >
                       <option value="">Select File to Inspect</option>
                       {architecture.majorComponents.map((c) => (
@@ -1376,13 +1524,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {selectedHistoryFile ? (
                   <div className="space-y-4">
                     {/* File Header & Introducing Commit */}
-                    <div className="p-4 rounded-xl bg-slate-950/80 border border-indigo-500/30 space-y-4">
+                    <div className="p-4 rounded-none bg-panel border border-ochre/30 space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <FileCode className="w-4 h-4 text-indigo-400" />
-                          <span className="text-xs font-semibold text-white font-mono">{selectedHistoryFile}</span>
+                          <FileCode className="w-4 h-4 text-ochre" />
+                          <span className="text-xs font-semibold text-ink font-mono">{selectedHistoryFile}</span>
                         </div>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                        <span className="text-2xs px-2 py-0.5 rounded-sm bg-ochre/10 text-ochre border border-ochre/20">
                           {historicalTrace
                             ? `${historicalTrace.totalCommits} commits • ${historicalTrace.totalPullRequests} PRs • ${historicalTrace.totalIssues} issues`
                             : "Loading trace..."}
@@ -1390,22 +1538,22 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       </div>
 
                       {fileHistory?.introducingCommit && (
-                        <div className="p-3 bg-emerald-950/30 border border-emerald-500/30 rounded-lg flex items-start gap-3">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+                        <div className="p-3 bg-verd/10 border border-verd/30 rounded-sm flex items-start gap-3">
+                          <CheckCircle2 className="w-4 h-4 text-verd flex-shrink-0 mt-0.5" />
                           <div>
-                            <div className="text-xs font-bold text-emerald-400 flex items-center gap-2">
+                            <div className="text-xs font-bold text-verd flex items-center gap-2">
                               Introducing Commit (Origin)
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/50 text-emerald-300">
+                              <span className="font-mono text-3xs px-1.5 py-0.5 rounded-sm bg-verd/10 text-verd">
                                 {fileHistory.introducingCommit.commit_hash.slice(0, 7)}
                               </span>
                             </div>
-                            <div className="text-xs text-slate-200 mt-1 font-medium">
+                            <div className="text-xs text-ink mt-1 font-medium">
                               {fileHistory.introducingCommit.message}
                             </div>
-                            <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-3">
+                            <div className="text-2xs text-ink-dim mt-1 flex items-center gap-3">
                               <span>Author: <strong>{fileHistory.introducingCommit.author_name}</strong></span>
                               <span>Date: {fileHistory.introducingCommit.committed_at.slice(0, 10)}</span>
-                              <span className="text-emerald-300 font-mono">+{fileHistory.introducingCommit.insertions} lines</span>
+                              <span className="text-verd font-mono">+{fileHistory.introducingCommit.insertions} lines</span>
                             </div>
                           </div>
                         </div>
@@ -1415,59 +1563,59 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     {/* Step-by-Step Provenance Lineage */}
                     {historicalTrace && (
                       <div className="space-y-3">
-                        <h5 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                        <h5 className="text-xs font-semibold text-ink-dim uppercase tracking-wider">
                           Code &rarr; Commit &rarr; PR &rarr; Issue Trace Lineage
                         </h5>
 
                         {historicalTrace.traceChain.map((step, idx) => (
                           <div
                             key={idx}
-                            className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3"
+                            className="p-4 rounded-none bg-well border border-rule space-y-3"
                           >
                             <div className="flex items-start justify-between gap-4">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                  className={`px-2 py-0.5 rounded-sm text-3xs font-bold uppercase ${
                                     step.changeType === "added"
-                                      ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                                      : "bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                                      ? "bg-verd/10 text-verd border border-verd/20"
+                                      : "bg-silt/10 text-silt border border-silt/20"
                                   }`}
                                 >
                                   {step.changeType}
                                 </span>
-                                <span className="font-mono text-xs font-semibold text-white">
+                                <span className="font-mono text-xs font-semibold text-ink">
                                   {step.commitHash.slice(0, 7)}
                                 </span>
-                                <span className="text-xs text-slate-300 font-medium">
+                                <span className="text-xs text-ink-dim font-medium">
                                   {step.message}
                                 </span>
                               </div>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-2xs text-ink-faint">
                                 {step.committedAt.slice(0, 10)} by {step.authorName}
                               </span>
                             </div>
 
                             {/* Chain Nodes */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-rule">
                               {/* Linked PRs */}
-                              <div className="p-2.5 rounded-lg bg-purple-950/20 border border-purple-500/20 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-purple-400 flex items-center gap-1.5">
+                              <div className="p-2.5 rounded-sm bg-silt/20 border border-silt/20 space-y-1.5">
+                                <div className="text-3xs font-bold uppercase text-silt flex items-center gap-1.5">
                                   <GitPullRequest className="w-3 h-3" />
                                   Linked Pull Request ({step.linkedPullRequests.length})
                                 </div>
                                 {step.linkedPullRequests.length === 0 ? (
-                                  <div className="text-[11px] text-slate-500 italic">Direct commit (no PR)</div>
+                                  <div className="text-2xs text-ink-faint italic">Direct commit (no PR)</div>
                                 ) : (
                                   step.linkedPullRequests.map((pr: any, pIdx: number) => (
                                     <div key={pIdx} className="text-xs space-y-0.5">
-                                      <div className="text-purple-200 font-semibold flex items-center gap-1.5">
+                                      <div className="text-silt font-semibold flex items-center gap-1.5">
                                         PR #{pr.number}: {pr.title}
-                                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-900/60 text-purple-300 uppercase">
+                                        <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-silt/10 text-silt uppercase">
                                           {pr.state}
                                         </span>
                                       </div>
                                       {pr.linked_issues && pr.linked_issues.length > 0 && (
-                                        <div className="text-[10px] text-emerald-400">
+                                        <div className="text-3xs text-verd">
                                           Resolves: {pr.linked_issues.map((i: any) => `#${i.number}`).join(", ")}
                                         </div>
                                       )}
@@ -1477,23 +1625,23 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                               </div>
 
                               {/* Linked Issues */}
-                              <div className="p-2.5 rounded-lg bg-emerald-950/20 border border-emerald-500/20 space-y-1.5">
-                                <div className="text-[10px] font-bold uppercase text-emerald-400 flex items-center gap-1.5">
+                              <div className="p-2.5 rounded-sm bg-verd/20 border border-verd/20 space-y-1.5">
+                                <div className="text-3xs font-bold uppercase text-verd flex items-center gap-1.5">
                                   <CircleDot className="w-3 h-3" />
                                   Linked Issue / Requirement ({step.linkedIssues.length})
                                 </div>
                                 {step.linkedIssues.length === 0 ? (
-                                  <div className="text-[11px] text-slate-500 italic">No direct issue closure tagged</div>
+                                  <div className="text-2xs text-ink-faint italic">No direct issue closure tagged</div>
                                 ) : (
                                   step.linkedIssues.map((iss: any, iIdx: number) => (
                                     <div key={iIdx} className="text-xs space-y-0.5">
-                                      <div className="text-emerald-200 font-semibold flex items-center gap-1.5">
+                                      <div className="text-verd font-semibold flex items-center gap-1.5">
                                         Issue #{iss.number}: {iss.title}
-                                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-900/60 text-emerald-300 uppercase">
+                                        <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-verd/10 text-verd uppercase">
                                           {iss.state}
                                         </span>
                                       </div>
-                                      <div className="text-[10px] text-slate-400">
+                                      <div className="text-3xs text-ink-dim">
                                         Link Type: <strong>{iss.link_type}</strong>
                                       </div>
                                     </div>
@@ -1507,8 +1655,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     )}
                   </div>
                 ) : (
-                  <div className="py-12 text-center text-slate-500 text-sm">
-                    Select a component file above to inspect its full Code &rarr; Commit &rarr; PR &rarr; Issue lineage.
+                  <div className="border border-dashed border-rule px-6 py-14 text-center">
+                    <p className="text-sm font-medium text-ink-dim">No lineage selected</p>
+                    <p className="mx-auto mt-1 max-w-md text-xs text-ink-faint">
+                      Select a component file above to inspect its full Code &rarr; Commit &rarr; PR &rarr; Issue lineage.
+                    </p>
                   </div>
                 )}
               </div>
@@ -1518,38 +1669,38 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {historySubTab === "prs" && (
               <div className="space-y-3">
                 {pullRequests.length === 0 ? (
-                  <div className="py-12 text-center text-slate-500 text-sm">
+                  <div className="py-12 text-center text-ink-faint text-sm">
                     No pull requests indexed yet. Connect a public GitHub repository or load a template.
                   </div>
                 ) : (
                   pullRequests.map((pr) => (
                     <div
                       key={pr.id || pr.number}
-                      className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2.5 hover:border-slate-700 transition"
+                      className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <GitPullRequest className="w-4 h-4 text-purple-400" />
-                            <span className="text-xs font-bold text-white">
+                            <GitPullRequest className="w-4 h-4 text-silt" />
+                            <span className="text-xs font-bold text-ink">
                               PR #{pr.number}: {pr.title}
                             </span>
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                              className={`text-3xs px-2 py-0.5 rounded-sm font-bold uppercase ${
                                 pr.state === "merged"
-                                  ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                                  ? "bg-verd/10 text-verd border border-verd/20"
                                   : pr.state === "closed"
-                                  ? "bg-red-500/10 text-red-400 border border-red-500/20"
-                                  : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                  ? "bg-panel text-iron border border-iron/20"
+                                  : "bg-silt/10 text-silt border border-silt/20"
                               }`}
                             >
                               {pr.state}
                             </span>
                           </div>
                           {pr.body && (
-                            <p className="text-xs text-slate-400 line-clamp-2">{pr.body}</p>
+                            <p className="text-xs text-ink-dim line-clamp-2">{pr.body}</p>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+                          <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{pr.author}</strong></span>
                             {pr.mergedAt && (
                               <span>Merged: {pr.mergedAt.slice(0, 10)}</span>
@@ -1562,7 +1713,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             {pr.labels.map((lbl, idx) => (
                               <span
                                 key={idx}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono"
+                                className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule font-mono"
                               >
                                 {lbl}
                               </span>
@@ -1573,13 +1724,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                       {/* Linked Issues */}
                       {pr.linkedIssues && pr.linkedIssues.length > 0 && (
-                        <div className="pt-2 border-t border-slate-800/80 flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-slate-500">Resolves Issues:</span>
+                        <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                          <span className="text-2xs text-ink-faint">Resolves Issues:</span>
                           {pr.linkedIssues.map((iss, idx) => (
                             <span
                               key={idx}
                               onClick={() => setHistorySubTab("issues")}
-                              className="cursor-pointer text-[10px] px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 font-mono flex items-center gap-1"
+                              className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-verd/10 text-verd border border-verd/30 font-mono flex items-center gap-1"
                             >
                               <CircleDot className="w-2.5 h-2.5" />
                               Issue #{iss.issueNumber} ({iss.linkType})
@@ -1597,36 +1748,36 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {historySubTab === "issues" && (
               <div className="space-y-3">
                 {issues.length === 0 ? (
-                  <div className="py-12 text-center text-slate-500 text-sm">
+                  <div className="py-12 text-center text-ink-faint text-sm">
                     No issues indexed yet. Connect a public GitHub repository or load a template.
                   </div>
                 ) : (
                   issues.map((issue) => (
                     <div
                       key={issue.id || issue.number}
-                      className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2.5 hover:border-slate-700 transition"
+                      className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <CircleDot className="w-4 h-4 text-emerald-400" />
-                            <span className="text-xs font-bold text-white">
+                            <CircleDot className="w-4 h-4 text-verd" />
+                            <span className="text-xs font-bold text-ink">
                               Issue #{issue.number}: {issue.title}
                             </span>
                             <span
-                              className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase ${
+                              className={`text-3xs px-2 py-0.5 rounded-sm font-bold uppercase ${
                                 issue.state === "closed"
-                                  ? "bg-purple-500/10 text-purple-400 border border-purple-500/20"
-                                  : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                                  ? "bg-verd/10 text-verd border border-verd/20"
+                                  : "bg-panel text-warn border border-warn/20"
                               }`}
                             >
                               {issue.state}
                             </span>
                           </div>
                           {issue.body && (
-                            <p className="text-xs text-slate-400 line-clamp-2">{issue.body}</p>
+                            <p className="text-xs text-ink-dim line-clamp-2">{issue.body}</p>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+                          <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{issue.author}</strong></span>
                             {issue.closedAt && (
                               <span>Closed: {issue.closedAt.slice(0, 10)}</span>
@@ -1639,7 +1790,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             {issue.labels.map((lbl, idx) => (
                               <span
                                 key={idx}
-                                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-mono"
+                                className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule font-mono"
                               >
                                 {lbl}
                               </span>
@@ -1650,13 +1801,13 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                       {/* Linked PRs */}
                       {issue.linkedPullRequests && issue.linkedPullRequests.length > 0 && (
-                        <div className="pt-2 border-t border-slate-800/80 flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] text-slate-500">Addressed in PR:</span>
+                        <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
+                          <span className="text-2xs text-ink-faint">Addressed in PR:</span>
                           {issue.linkedPullRequests.map((pr, idx) => (
                             <span
                               key={idx}
                               onClick={() => setHistorySubTab("prs")}
-                              className="cursor-pointer text-[10px] px-2 py-0.5 rounded bg-purple-950/50 text-purple-300 border border-purple-500/30 font-mono flex items-center gap-1"
+                              className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/30 font-mono flex items-center gap-1"
                             >
                               <GitPullRequest className="w-2.5 h-2.5" />
                               PR #{pr.prNumber} ({pr.linkType})
@@ -1674,24 +1825,24 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {historySubTab === "retrieval" && (
               <div className="space-y-6">
                 {/* Search & Filter Header Box */}
-                <div className="p-5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-4">
+                <div className="p-5 rounded-none bg-panel border border-rule space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-cyan-500/10 border border-cyan-500/20 rounded-lg text-cyan-400">
+                      <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-sm text-silt">
                         <Target className="w-4 h-4" />
                       </div>
                       <div>
-                        <h5 className="text-xs font-semibold text-white">
+                        <h3 className="text-xs font-semibold text-ink">
                           Deterministic Historical Retrieval Engine
-                        </h5>
-                        <p className="text-[11px] text-slate-400">
+                        </h3>
+                        <p className="text-2xs text-ink-dim">
                           Multi-attribute querying across Commits, Pull Requests, and Issues without LLM invocation.
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 font-mono">
+                      <span className="text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/20 font-mono">
                         Zero LLM Calls &bull; 100% Deterministic
                       </span>
                     </div>
@@ -1700,20 +1851,20 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   {/* Main Query Bar */}
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
-                      <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                      <Search className="w-4 h-4 text-ink-faint absolute left-3 top-2.5" />
                       <input
                         type="text"
                         value={retrievalQuery}
                         onChange={(e) => setRetrievalQuery(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Search commit messages, PR titles/bodies, and issue descriptions (e.g. 'stripe payment', 'fix: crash', '#45')..."
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm pl-9 pr-4 py-2 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
                     <button
                       onClick={handleExecuteRetrieval}
                       disabled={retrievalLoading}
-                      className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5 shadow-sm"
+                      className="px-4 py-2 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-semibold transition flex items-center gap-1.5"
                     >
                       {retrievalLoading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1725,9 +1876,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   </div>
 
                   {/* Advanced Multi-Attribute Filters Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-slate-800/80">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-rule">
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400 block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Symbol Scope:
                       </label>
                       <input
@@ -1736,12 +1887,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalSymbol(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Symbol name (e.g. Order, processPayment)..."
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400 block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Component / File Path:
                       </label>
                       <input
@@ -1750,12 +1901,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalPath(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Path prefix (e.g. src/services, app/)..."
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400 block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Author Name / Email:
                       </label>
                       <input
@@ -1764,18 +1915,19 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         onChange={(e) => setRetrievalAuthor(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && handleExecuteRetrieval()}
                         placeholder="Author (e.g. Shlok, core@)..."
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint focus:outline-none focus:border-silt font-mono"
                       />
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-medium text-slate-400 block mb-1">
+                      <label className="text-2xs font-medium text-ink-dim block mb-1">
                         Artifact Filter:
                       </label>
                       <select
+                        aria-label="Retrieval artifact filter"
                         value={retrievalType}
                         onChange={(e) => setRetrievalType(e.target.value as any)}
-                        className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500 font-mono"
+                        className="w-full bg-panel border border-rule rounded-sm px-2.5 py-1.5 text-xs text-ink focus:outline-none focus:border-silt font-mono"
                       >
                         <option value="all">All Artifacts (Commits + PRs + Issues)</option>
                         <option value="commit">Commits Only</option>
@@ -1788,15 +1940,15 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                 {/* Evidence Summary Banner */}
                 {evidenceSummary && (
-                  <div className="p-4 rounded-xl bg-slate-950/60 border border-cyan-500/20 flex items-start gap-3">
-                    <div className="p-2 bg-cyan-500/10 rounded-lg text-cyan-400 flex-shrink-0 mt-0.5">
+                  <div className="p-4 rounded-none bg-panel border border-silt/20 flex items-start gap-3">
+                    <div className="p-2 bg-silt/10 rounded-sm text-silt flex-shrink-0 mt-0.5">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div className="flex-1">
-                      <div className="text-xs font-semibold text-cyan-300">
+                      <div className="text-xs font-semibold text-silt">
                         Retrieval Findings Summary
                       </div>
-                      <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                      <p className="text-xs text-ink-dim mt-1 leading-relaxed">
                         {evidenceSummary}
                       </p>
                     </div>
@@ -1805,61 +1957,61 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
                 {/* Symbol Evolution Timeline Inspector */}
                 {symbolHistoryData && (
-                  <div className="p-5 rounded-xl bg-slate-950/90 border border-indigo-500/30 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div className="p-5 rounded-none bg-panel border border-ochre/30 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <Code2 className="w-4 h-4 text-indigo-400" />
-                          <h5 className="text-xs font-bold text-white font-mono">
+                          <Code2 className="w-4 h-4 text-ochre" />
+                          <h5 className="text-xs font-bold text-ink font-mono">
                             Symbol Evolution: {symbolHistoryData.symbolName}
                           </h5>
                         </div>
-                        <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                        <p className="text-2xs text-ink-dim font-mono mt-0.5">
                           {symbolHistoryData.filePath}
                           {symbolHistoryData.lineStart && ` (lines ${symbolHistoryData.lineStart}-${symbolHistoryData.lineEnd})`}
                         </p>
                       </div>
 
                       {symbolHistoryData.introducingCommit && (
-                        <div className="flex items-center gap-1.5 px-3 py-1 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-300">
-                          <span className="text-[10px] uppercase font-bold text-amber-400">Origin:</span>
+                        <div className="flex items-center gap-1.5 px-3 py-1 bg-panel border border-warn/20 rounded-sm text-xs text-warn">
+                          <span className="text-3xs uppercase font-bold text-warn">Origin:</span>
                           <span className="font-mono font-semibold">{symbolHistoryData.introducingCommit.commitHash.slice(0, 7)}</span>
-                          <span className="text-slate-400">&bull; {symbolHistoryData.introducingCommit.authorName}</span>
+                          <span className="text-ink-dim">&bull; {symbolHistoryData.introducingCommit.authorName}</span>
                         </div>
                       )}
                     </div>
 
                     {/* Timeline Events */}
                     <div className="space-y-3">
-                      <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                      <div className="text-2xs font-semibold text-ink-dim uppercase tracking-wider">
                         Evolutionary Milestones ({symbolHistoryData.evolutionTimeline.length})
                       </div>
                       <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                         {symbolHistoryData.evolutionTimeline.map((ev, idx) => (
                           <div
                             key={idx}
-                            className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex items-start justify-between gap-3 text-xs"
+                            className="p-3 rounded-sm bg-panel border border-rule flex items-start justify-between gap-3 text-xs"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span
-                                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono uppercase font-bold ${
+                                  className={`px-1.5 py-0.5 rounded-sm text-3xs font-mono uppercase font-bold ${
                                     ev.eventType === "introduction"
-                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                                      ? "bg-panel text-warn border border-warn/30"
                                       : ev.eventType === "symbol_modification"
-                                      ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"
-                                      : "bg-slate-800 text-slate-400"
+                                      ? "bg-ochre/10 text-ochre border border-ochre/30"
+                                      : "bg-panel-2 text-ink-dim"
                                   }`}
                                 >
                                   {ev.eventType.replace("_", " ")}
                                 </span>
-                                <span className="font-mono text-cyan-400 font-semibold">{ev.commitHash.slice(0, 7)}</span>
-                                <span className="text-slate-400">&bull; {ev.author}</span>
+                                <span className="font-mono text-silt font-semibold">{ev.commitHash.slice(0, 7)}</span>
+                                <span className="text-ink-dim">&bull; {ev.author}</span>
                               </div>
-                              <div className="text-slate-300 text-xs font-mono">{ev.summary}</div>
+                              <div className="text-ink-dim text-xs font-mono">{ev.summary}</div>
                             </div>
 
-                            <div className="text-[11px] text-slate-500 flex-shrink-0 font-mono">
+                            <div className="text-2xs text-ink-faint flex-shrink-0 font-mono">
                               {ev.timestamp.slice(0, 10)}
                             </div>
                           </div>
@@ -1872,20 +2024,20 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {/* Ranked Evidence Results */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <h5 className="text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-cyan-400" />
+                    <h3 className="text-xs font-semibold text-ink-dim uppercase tracking-wider flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-silt" />
                       Ranked Historical Evidence Records ({retrievedEvidence.length})
-                    </h5>
-                    <span className="text-[11px] text-slate-500">
+                    </h3>
+                    <span className="text-2xs text-ink-faint">
                       Ranked by query relevance &bull; recency &bull; confidence
                     </span>
                   </div>
 
                   {retrievedEvidence.length === 0 ? (
-                    <div className="py-12 text-center bg-slate-950/40 rounded-xl border border-slate-800">
-                      <Target className="w-8 h-8 text-slate-600 mx-auto mb-3" />
-                      <p className="text-slate-400 text-sm font-medium">No matching historical evidence found.</p>
-                      <p className="text-slate-500 text-xs mt-1">
+                    <div className="py-12 text-center bg-panel rounded-none border border-rule">
+                      <Target className="w-8 h-8 text-ink-faint mx-auto mb-3" />
+                      <p className="text-ink-dim text-sm font-medium">No matching historical evidence found.</p>
+                      <p className="text-ink-faint text-xs mt-1">
                         Try adjusting query keywords, component path, or artifact filters.
                       </p>
                     </div>
@@ -1894,57 +2046,57 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       {retrievedEvidence.map((ev) => (
                         <div
                           key={ev.id}
-                          className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/90 hover:border-cyan-500/30 transition space-y-3"
+                          className="p-4 rounded-none bg-panel border border-rule hover:border-silt/40 transition space-y-3"
                         >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div className="flex items-start gap-2.5">
                               <div className="mt-0.5">
                                 {ev.sourceType === "commit" ? (
-                                  <div className="p-1.5 bg-amber-500/10 border border-amber-500/20 rounded-md text-amber-400">
+                                  <div className="p-1.5 bg-panel border border-warn/20 rounded-sm text-warn">
                                     <GitCommit className="w-3.5 h-3.5" />
                                   </div>
                                 ) : ev.sourceType === "pull_request" ? (
-                                  <div className="p-1.5 bg-purple-500/10 border border-purple-500/20 rounded-md text-purple-400">
+                                  <div className="p-1.5 bg-silt/10 border border-silt/20 rounded-sm text-silt">
                                     <GitPullRequest className="w-3.5 h-3.5" />
                                   </div>
                                 ) : (
-                                  <div className="p-1.5 bg-emerald-500/10 border border-emerald-500/20 rounded-md text-emerald-400">
+                                  <div className="p-1.5 bg-verd/10 border border-verd/20 rounded-sm text-verd">
                                     <CircleDot className="w-3.5 h-3.5" />
                                   </div>
                                 )}
                               </div>
 
                               <div>
-                                <div className="text-xs font-semibold text-white flex items-center gap-2 flex-wrap">
+                                <div className="text-xs font-semibold text-ink flex items-center gap-2 flex-wrap">
                                   <span>{ev.title}</span>
-                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                                  <span className="text-3xs font-mono px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                                     {ev.id}
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-1 flex-wrap">
-                                  {ev.author && <span>Author: <strong className="text-slate-300">{ev.author}</strong></span>}
+                                <div className="flex items-center gap-3 text-2xs text-ink-dim mt-1 flex-wrap">
+                                  {ev.author && <span>Author: <strong className="text-ink-dim">{ev.author}</strong></span>}
                                   {ev.timestamp && <span>Timestamp: {ev.timestamp.slice(0, 10)}</span>}
-                                  <span>Match Score: <strong className="text-cyan-400">{Math.round(ev.score * 100)}%</strong></span>
-                                  <span>Confidence: <strong className="text-emerald-400">{Math.round(ev.confidence * 100)}%</strong></span>
+                                  <span>Match Score: <strong className="text-silt">{Math.round(ev.score * 100)}%</strong></span>
+                                  <span>Confidence: <strong className="text-verd">{Math.round(ev.confidence * 100)}%</strong></span>
                                 </div>
                               </div>
                             </div>
                           </div>
 
                           {/* Snippet Block */}
-                          <div className="p-3 bg-slate-900 rounded-lg border border-slate-800 text-xs font-mono text-slate-300 whitespace-pre-wrap leading-relaxed">
+                          <div className="p-3 bg-panel rounded-sm border border-rule text-xs font-mono text-ink-dim whitespace-pre-wrap leading-relaxed">
                             {ev.snippet}
                           </div>
 
                           {/* Citations & Trace Tags */}
                           {ev.citations && ev.citations.length > 0 && (
-                            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-800/80">
-                              <span className="text-[11px] text-slate-500">Citations:</span>
+                            <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-rule">
+                              <span className="text-2xs text-ink-faint">Citations:</span>
                               {ev.citations.map((cite, idx) => (
                                 <span
                                   key={idx}
-                                  className="text-[10px] px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-500/30 font-mono"
+                                  className="text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/30 font-mono"
                                 >
                                   {cite}
                                 </span>
@@ -1966,16 +2118,16 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           /* Canonical Unified ProjectContext Tab */
           <div className="space-y-6">
             {/* Target Header Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-rule">
               <div>
-                <h4 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-purple-400" />
+                <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-silt" />
                   Canonical ProjectContext
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/20">
                     Single Knowledge Source
                   </span>
-                </h4>
-                <p className="text-xs text-slate-400 mt-0.5">
+                </h3>
+                <p className="text-xs text-ink-dim mt-0.5">
                   One structured context model shared between Human UI and AI/Agent reasoning.
                 </p>
               </div>
@@ -1983,11 +2135,12 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
               {/* Component Scope Filter */}
               {architecture && architecture.majorComponents.length > 0 && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400">Context Scope:</span>
+                  <span className="text-xs text-ink-dim">Context Scope:</span>
                   <select
+                    aria-label="ProjectContext scope"
                     value={selectedContextComp}
                     onChange={(e) => setSelectedContextComp(e.target.value)}
-                    className="bg-slate-950 border border-slate-700 text-white text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-500 font-mono"
+                    className="bg-well border border-rule text-ink text-xs rounded-sm px-3 py-1.5 focus:outline-none focus:border-silt font-mono"
                   >
                     <option value="">Full Repository Context</option>
                     {architecture.majorComponents.map((c) => (
@@ -2003,42 +2156,42 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             {projectContext ? (
               <div className="space-y-6">
                 {/* Meta & Provenance Pill Bar */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-slate-950/60 p-3.5 rounded-xl border border-slate-800">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-panel p-3.5 border border-rule">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-verd flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-semibold">Confidence</div>
-                      <div className="text-xs font-bold text-emerald-400">
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Confidence</div>
+                      <div className="text-xs font-bold text-verd">
                         {Math.round(projectContext.confidence * 100)}% Verified
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <FileCheck className="w-4 h-4 text-indigo-400 flex-shrink-0" />
+                    <FileCheck className="w-4 h-4 text-ochre flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-semibold">Entities &amp; Edges</div>
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Entities &amp; Edges</div>
+                      <div className="text-xs font-bold text-ink">
                         {projectContext.entities.length} entities &bull; {projectContext.relationships.length} rels
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <HelpCircle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                    <HelpCircle className="w-4 h-4 text-warn flex-shrink-0" />
                     <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-semibold">Identified Unknowns</div>
-                      <div className="text-xs font-bold text-amber-400">
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Identified Unknowns</div>
+                      <div className="text-xs font-bold text-warn">
                         {projectContext.unknowns.length} gaps flagged
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <FileCode className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-                    <div>
-                      <div className="text-[10px] text-slate-500 uppercase font-semibold">Provenance</div>
-                      <div className="text-xs font-mono font-medium text-cyan-300 truncate">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FileCode className="w-4 h-4 text-silt flex-shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-2xs text-ink-dim uppercase font-semibold">Provenance</div>
+                      <div className="text-xs font-mono font-medium text-silt truncate">
                         {projectContext.provenance}
                       </div>
                     </div>
@@ -2048,27 +2201,27 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 {/* Dual Views: Human Markdown vs AI/Agent Prompt */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* 1. Human UI View */}
-                  <div className="bg-slate-950/80 p-5 rounded-xl border border-slate-800 space-y-4">
+                  <div className="bg-panel p-5 border border-rule space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5" />
                         Human UI View (Markdown Projection)
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20">
+                      <span className="text-3xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                         Rendered for Developer
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed font-sans max-h-[420px] overflow-y-auto pr-2">
+                    <div className="text-xs text-ink-dim whitespace-pre-wrap leading-relaxed font-sans max-h-[420px] overflow-y-auto pr-2">
                       {projectContext.humanMarkdown}
                     </div>
                   </div>
 
                   {/* 2. AI / Agent Context Block */}
-                  <div className="bg-slate-950/80 p-5 rounded-xl border border-slate-800 space-y-4 flex flex-col justify-between">
+                  <div className="bg-panel p-5 border border-rule space-y-4 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
                           <Sparkles className="w-3.5 h-3.5" />
                           AI / Agent Projection (Token-Efficient)
                         </span>
@@ -2078,52 +2231,55 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             setCopiedLlm(true);
                             setTimeout(() => setCopiedLlm(false), 1500);
                           }}
-                          className="flex items-center gap-1 px-2.5 py-1 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/20 rounded text-[11px] text-purple-300 transition"
+                          className="flex items-center gap-1 px-2.5 py-1 bg-panel-2 hover:bg-rule border border-rule rounded-sm text-2xs text-ink-dim transition"
                         >
-                          {copiedLlm ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          {copiedLlm ? <Check className="w-3 h-3 text-verd" /> : <Copy className="w-3 h-3" />}
                           {copiedLlm ? "Copied!" : "Copy Agent Prompt"}
                         </button>
                       </div>
 
-                      <pre className="p-3 bg-slate-900 rounded-lg text-[11px] font-mono text-purple-300/90 whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-[380px] border border-purple-500/10">
+                      <pre className="p-3 bg-well rounded-sm text-2xs font-mono text-ink-dim whitespace-pre-wrap leading-relaxed overflow-x-auto max-h-[380px] border border-rule">
                         {projectContext.llmPromptContext}
                       </pre>
                     </div>
 
-                    <div className="text-[11px] text-slate-500 border-t border-slate-800/80 pt-3">
-                      💡 <strong>Unified Pipeline:</strong> Both Human UI and LLM reasoning consume this exact same <code>ProjectContext</code> structure.
+                    <div className="flex items-start gap-1.5 border-t border-rule-soft pt-3 text-2xs text-ink-faint">
+                      <Info className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span>
+                        <strong className="text-ink-dim">Unified pipeline:</strong> Both Human UI and LLM reasoning consume this exact same <code>ProjectContext</code> structure.
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 {/* Unknowns & Architectural Gaps Panel */}
                 {projectContext.unknowns.length > 0 && (
-                  <div className="bg-slate-950/80 p-5 rounded-xl border border-amber-500/20">
-                    <h5 className="text-xs font-semibold text-amber-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <div className="bg-panel p-5 border border-warn/30">
+                    <h4 className="text-xs font-semibold text-warn uppercase tracking-wider mb-3 flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4" />
                       Identified Uncertainties &amp; Gaps ({projectContext.unknowns.length})
-                    </h5>
+                    </h4>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 divide-x divide-y divide-rule-soft">
                       {projectContext.unknowns.map((u, i) => (
                         <div
                           key={i}
-                          className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex items-start gap-2 text-xs"
+                          className="p-3 flex items-start gap-2 text-xs"
                         >
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-bold flex-shrink-0 ${
+                            className={`px-1.5 py-0.5 rounded-sm text-3xs uppercase font-bold flex-shrink-0 ${
                               u.severity === "high"
-                                ? "bg-red-500/10 text-red-400 border border-red-500/20"
+                                ? "bg-panel text-iron border border-iron/20"
                                 : u.severity === "medium"
-                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                                : "bg-slate-800 text-slate-400"
+                                ? "bg-panel text-warn border border-warn/20"
+                                : "bg-panel-2 text-ink-dim"
                             }`}
                           >
                             {u.kind}
                           </span>
                           <div>
-                            <div className="font-mono text-white font-medium">{u.target}</div>
-                            <div className="text-slate-400 text-[11px] mt-0.5">{u.description}</div>
+                            <div className="font-mono text-ink font-medium">{u.target}</div>
+                            <div className="text-ink-dim text-2xs mt-0.5">{u.description}</div>
                           </div>
                         </div>
                       ))}
@@ -2132,7 +2288,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 )}
               </div>
             ) : (
-              <div className="py-12 text-center text-slate-500 text-sm">
+              <div className="py-12 text-center text-ink-faint text-sm">
                 No ProjectContext generated yet. Index repository code to inspect context!
               </div>
             )}
@@ -2176,35 +2332,43 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
           <div className="space-y-8">
             {/* 1. Quick Ingest Templates */}
             <div>
-              <h4 className="text-sm font-semibold text-white mb-2 flex items-center gap-2">
-                <Play className="w-4 h-4 text-indigo-400" />
+              <h3 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
+                <Play className="w-4 h-4 text-ochre" />
                 Option 1: Load Pre-Built Codebase Templates
-              </h4>
-              <p className="text-xs text-slate-400 mb-4">
+              </h3>
+              <p className="text-xs text-ink-dim mb-4">
                 Instant full-stack architectures with modules, interfaces, and test relationships.
               </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="divide-y divide-rule-soft border border-rule bg-panel">
                 {Object.entries(TEMPLATES).map(([key, tpl]) => (
                   <div
                     key={key}
-                    className="p-4 rounded-xl bg-slate-950/60 border border-slate-800 flex flex-col justify-between"
+                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div>
-                      <h5 className="text-sm font-semibold text-white">{tpl.label}</h5>
-                      <p className="text-xs text-slate-400 mt-1">{tpl.desc}</p>
-                      <div className="text-[11px] font-mono text-slate-500 mt-2">
-                        {Object.keys(tpl.files).length} files &bull; {tpl.commits?.length || 0} commits
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h4 className="text-sm font-medium text-ink">{tpl.label}</h4>
+                        <span className="font-mono text-2xs tabular-nums text-ink-dim">
+                          {Object.keys(tpl.files).length} files ·{" "}
+                          {tpl.commits?.length || 0} commits
+                        </span>
                       </div>
+                      <p className="mt-0.5 max-w-[62ch] text-xs text-ink-dim">
+                        {tpl.desc}
+                      </p>
                     </div>
 
                     <button
                       onClick={() => handleIngestTemplate(key)}
                       disabled={ingesting}
-                      className="mt-4 w-full py-2 bg-slate-800 hover:bg-indigo-600 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition flex items-center justify-center gap-2"
+                      className={cn(
+                        buttonClass({ variant: "quiet", size: "sm" }),
+                        "shrink-0"
+                      )}
                     >
-                      <UploadCloud className="w-3.5 h-3.5" />
-                      {ingesting ? "Indexing..." : "Load & Index Template"}
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      {ingesting ? "Indexing..." : "Load & index template"}
                     </button>
                   </div>
                 ))}
@@ -2212,42 +2376,42 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             </div>
 
             {/* 2. Custom Code Editor */}
-            <div className="pt-6 border-t border-slate-800">
-              <h4 className="text-sm font-semibold text-white mb-2 flex items-center gap-2">
-                <FilePlus className="w-4 h-4 text-indigo-400" />
+            <div className="pt-6 border-t border-rule">
+              <h3 className="text-sm font-semibold text-ink mb-2 flex items-center gap-2">
+                <FilePlus className="w-4 h-4 text-ochre" />
                 Option 2: Add Custom Code Files
-              </h4>
-              <p className="text-xs text-slate-400 mb-4">
+              </h3>
+              <p className="text-xs text-ink-dim mb-4">
                 Paste any TypeScript, JavaScript, or Python code to parse with Tree-sitter.
               </p>
 
-              <div className="space-y-3 bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div className="space-y-3 border border-rule bg-panel p-4">
                 <div>
-                  <label className="text-xs text-slate-400 block mb-1">File Path:</label>
+                  <label className="text-xs text-ink-dim block mb-1">File Path:</label>
                   <input
                     type="text"
                     value={customPath}
                     onChange={(e) => setCustomPath(e.target.value)}
                     placeholder="e.g. src/services/PaymentService.ts or app/models.py"
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-panel border border-rule rounded-sm px-3 py-1.5 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs text-slate-400 block mb-1">Code Contents:</label>
+                  <label className="text-xs text-ink-dim block mb-1">Code Contents:</label>
                   <textarea
                     rows={6}
                     value={customCode}
                     onChange={(e) => setCustomCode(e.target.value)}
                     placeholder="Paste code here..."
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg p-3 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-panel border border-rule rounded-sm p-3 text-xs text-ink font-mono focus:outline-none focus:border-ochre"
                   />
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
                   <button
                     onClick={handleStageFile}
-                    className="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-medium transition"
+                    className="px-3.5 py-1.5 bg-panel-2 hover:bg-rule text-ink rounded-sm text-xs font-medium transition"
                   >
                     + Stage File ({Object.keys(stagedFiles).length} staged)
                   </button>
@@ -2274,7 +2438,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       }
                     }}
                     disabled={ingesting || (!customPath.trim() && Object.keys(stagedFiles).length === 0)}
-                    className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-medium transition flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${ingesting ? "animate-spin" : ""}`} />
                     {ingesting ? "Parsing AST..." : "Parse & Index Now"}
@@ -2282,9 +2446,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 </div>
 
                 {Object.keys(stagedFiles).length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-slate-800/80">
-                    <div className="text-xs text-slate-400 font-medium mb-1">Staged Files:</div>
-                    <ul className="text-xs font-mono text-indigo-400 space-y-1">
+                  <div className="mt-3 pt-3 border-t border-rule">
+                    <div className="text-xs text-ink-dim font-medium mb-1">Staged Files:</div>
+                    <ul className="text-xs font-mono text-ink-dim space-y-1">
                       {Object.keys(stagedFiles).map((p) => (
                         <li key={p}>• {p}</li>
                       ))}
@@ -2295,6 +2459,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

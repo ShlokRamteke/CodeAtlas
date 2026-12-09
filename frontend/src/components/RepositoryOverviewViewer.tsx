@@ -1,43 +1,57 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import type { Repository, RepositoryOverviewResponse } from "@codeatlas/contracts";
-import { fetchRepositoryOverview } from "@/lib/api";
+import type {
+  ArchitectureOverview,
+  CommitItem,
+  Repository,
+  RepositoryOverviewResponse,
+} from "@codeatlas/contracts";
+import { fetchRepositoryCommits, fetchRepositoryOverview } from "@/lib/api";
 import {
-  ShieldCheck,
-  AlertTriangle,
-  AlertCircle,
-  CheckCircle2,
   Activity,
-  Flame,
-  Users,
+  AlertCircle,
+  ArrowRight,
   Boxes,
   FileCode,
-  GitCommit,
-  GitPullRequest,
-  BookOpen,
-  ArrowRight,
-  Sparkles,
+  Flame,
+  History,
   Layers,
   RefreshCw,
-  GitFork,
   Target,
-  CircleDot,
-  Clock,
-  Compass,
-  History,
+  Users,
 } from "lucide-react";
+import { CoreColumn } from "./CoreColumn";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Label,
+  Lamp,
+  Meter,
+  Panel,
+  PanelHeader,
+  Stat,
+  cn,
+  toneForState,
+} from "./ui/primitives";
 
 interface RepositoryOverviewViewerProps {
   repository: Repository;
+  architecture?: ArchitectureOverview | null;
   onNavigateTab: (tab: string, targetFile?: string) => void;
 }
 
+const dimensionTone = (score: number) =>
+  score >= 75 ? "verd" : score >= 50 ? "warn" : "iron";
+
 export function RepositoryOverviewViewer({
   repository,
+  architecture,
   onNavigateTab,
 }: RepositoryOverviewViewerProps) {
   const [data, setData] = useState<RepositoryOverviewResponse | null>(null);
+  const [commits, setCommits] = useState<CommitItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,12 +59,16 @@ export function RepositoryOverviewViewer({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchRepositoryOverview(repository.id);
+      const [res, commitRows] = await Promise.all([
+        fetchRepositoryOverview(repository.id),
+        fetchRepositoryCommits(repository.id),
+      ]);
       if (res) {
         setData(res);
       } else {
         setError("Failed to load repository overview.");
       }
+      setCommits(Array.isArray(commitRows) ? commitRows : []);
     } catch (err: any) {
       setError(err?.message || "Error fetching repository overview.");
     } finally {
@@ -64,430 +82,448 @@ export function RepositoryOverviewViewer({
 
   if (loading) {
     return (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-12 text-center flex flex-col items-center justify-center space-y-4">
-        <RefreshCw className="w-8 h-8 text-indigo-400 animate-spin" />
-        <div className="space-y-1">
-          <p className="text-white font-medium text-sm">Computing Repository Health & Overview...</p>
-          <p className="text-xs text-slate-400">
-            Synthesizing test reachability, bus factor, defect pressure, and architectural coupling.
+      <Panel className="p-10">
+        <div className="mx-auto flex max-w-md flex-col items-start gap-3">
+          <Lamp tone="ochre" pulse label="Charting repository" />
+          <p className="text-sm text-ink-dim">
+            Computing repository health and reading the core sample.
+          </p>
+          <div className="h-px w-full animate-trace bg-ochre/50" />
+          <p className="text-2xs text-ink-faint">
+            Synthesizing test reachability, bus factor, defect pressure, and
+            architectural coupling.
           </p>
         </div>
-      </div>
+      </Panel>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-8 text-center space-y-4">
-        <AlertCircle className="w-10 h-10 text-amber-400 mx-auto" />
-        <p className="text-slate-300 text-sm">{error || "No overview data available."}</p>
-        <button
-          onClick={loadOverview}
-          className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition"
-        >
-          Try Again
-        </button>
-      </div>
+      <Panel className="p-8">
+        <EmptyState
+          title="The chart could not be read"
+          body={error || "No overview data is available for this repository."}
+          action={
+            <Button variant="quiet" onClick={loadOverview}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Try again
+            </Button>
+          }
+        />
+      </Panel>
     );
   }
 
   const { health } = data;
   const compositeScore = Math.round(health.composite_score ?? 0);
+  const statusTone = toneForState(health.status);
+  const metrics = Object.entries(health.metrics);
 
-  // Status badges & styling
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "healthy":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Healthy
-          </span>
-        );
-      case "stable":
-      case "warning":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
-            <AlertTriangle className="w-3.5 h-3.5" /> Stable / Moderate Attention
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-semibold">
-            <AlertCircle className="w-3.5 h-3.5" /> Attention Needed
-          </span>
-        );
-    }
-  };
-
-  const getMetricIcon = (category: string) => {
-    switch (category) {
-      case "testing":
-        return <ShieldCheck className="w-4 h-4 text-emerald-400" />;
-      case "ownership":
-        return <Users className="w-4 h-4 text-purple-400" />;
-      case "stability":
-        return <Activity className="w-4 h-4 text-blue-400" />;
-      case "architecture":
-        return <Boxes className="w-4 h-4 text-cyan-400" />;
-      case "governance":
-        return <BookOpen className="w-4 h-4 text-amber-400" />;
-      case "concurrency":
-        return <GitFork className="w-4 h-4 text-rose-400" />;
-      default:
-        return <Activity className="w-4 h-4 text-indigo-400" />;
-    }
-  };
-
-  const getScoreColor = (score: number) => {
-    if (score >= 75) return "text-emerald-400";
-    if (score >= 50) return "text-amber-400";
-    return "text-red-400";
-  };
-
-  const getScoreProgressBg = (score: number) => {
-    if (score >= 75) return "bg-emerald-500";
-    if (score >= 50) return "bg-amber-500";
-    return "bg-red-500";
-  };
+  const vitalStats = [
+    { label: "Source files", value: data.file_count, unit: "files" },
+    { label: "AST symbols", value: data.symbol_count, unit: "symbols" },
+    { label: "Dependencies", value: data.dependency_count, unit: "edges" },
+    { label: "Commits", value: data.commit_count, unit: "commits" },
+    {
+      label: "Engineering record",
+      value: `${data.adr_count}/${data.constraint_count}`,
+      unit: "ADR/constraint",
+    },
+  ];
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      {/* 1. Executive Summary & Health Gauge Header */}
-      <div className="bg-gradient-to-br from-slate-900/90 via-slate-900/60 to-slate-950 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl -z-10 pointer-events-none" />
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs uppercase tracking-wider font-semibold text-indigo-400 flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5" /> Repository Overview &amp; Health
-              </span>
-              {getStatusBadge(health.status)}
-            </div>
-
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+    <div className="space-y-5">
+      {/* ---------------------------------------------------- identity + action */}
+      <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 max-w-2xl space-y-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-ink">
               {data.full_name}
             </h2>
-
-            <p className="text-slate-300 text-sm leading-relaxed">{health.summary}</p>
-
-            {/* Vital Statistics Pills */}
-            <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
-              <span className="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono">
-                {data.file_count} files
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono">
-                {data.symbol_count} AST symbols
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono">
-                {data.dependency_count} dependencies
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono">
-                {data.commit_count} commits
-              </span>
-              <span className="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/60 text-slate-300 font-mono">
-                {data.adr_count} ADRs &bull; {data.constraint_count} constraints
-              </span>
-            </div>
+            <Badge tone={statusTone}>
+              {health.status === "healthy"
+                ? "Healthy"
+                : health.status === "stable"
+                  ? "Stable"
+                  : "Attention needed"}
+            </Badge>
           </div>
+          <p className="text-sm leading-relaxed text-ink-dim">{health.summary}</p>
+        </div>
 
-          {/* Health Score Meter & Quick Action */}
-          <div className="flex flex-col sm:flex-row items-center gap-6 lg:border-l lg:border-slate-800 lg:pl-8">
-            <div className="text-center sm:text-right space-y-1">
-              <div className="flex items-baseline justify-center sm:justify-end gap-1">
-                <span className={`text-5xl font-black tracking-tight ${getScoreColor(compositeScore)}`}>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            id="primary-investigate"
+            variant="primary"
+            onClick={() => onNavigateTab("investigation")}
+          >
+            <Target className="h-3.5 w-3.5" />
+            Investigate a change
+            <ArrowRight className="h-3 w-3" />
+          </Button>
+          <Button variant="quiet" onClick={() => onNavigateTab("timeline")}>
+            <History className="h-3.5 w-3.5" />
+            Evolution timeline
+          </Button>
+          <Button variant="ghost" onClick={() => onNavigateTab("c4_export")}>
+            <Layers className="h-3.5 w-3.5" />
+            C4 architecture
+          </Button>
+        </div>
+      </div>
+
+      {/* -------------------------------------------------------- vitals ledger */}
+      <div className="flex flex-col gap-5">
+        <Panel className="order-2 lg:order-1">
+          <div className="grid grid-cols-2 divide-x divide-y divide-rule-soft sm:grid-cols-3 xl:grid-cols-5 xl:divide-y-0">
+            {vitalStats.map((s) => (
+              <Stat
+                key={s.label}
+                label={s.label}
+                value={
+                  typeof s.value === "number"
+                    ? s.value.toLocaleString()
+                    : s.value
+                }
+                unit={s.unit}
+              />
+            ))}
+          </div>
+        </Panel>
+
+        {/* -------------------------------------------------------- core column */}
+        <div className="order-1 lg:order-2">
+          <CoreColumn
+            commits={commits}
+            components={(architecture?.majorComponents ?? []).map((c) => ({
+              name: c.name,
+              path: c.path,
+            }))}
+            onOpenHistory={() => onNavigateTab("git_history")}
+          />
+        </div>
+      </div>
+
+      {/* ------------------------------------------------- hotspots and health */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Panel className="min-w-0">
+          <PanelHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Flame className="h-3.5 w-3.5 text-iron" />
+                Defect &amp; churn hotspots
+              </span>
+            }
+            count={`${data.hotspots.length} files`}
+            hint="Top frequently modified and bug-fixed files"
+          />
+          {data.hotspots.length === 0 ? (
+            <div className="px-4 py-10 text-center">
+              <EmptyState
+                title="No defect hotspots identified"
+                body="Churn is evenly distributed across the indexed files."
+                className="border-0 py-0"
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed text-left text-xs">
+                <thead>
+                  <tr className="border-b border-rule text-ink-faint">
+                    <th className="w-[52%] px-3 py-2 text-3xs font-semibold uppercase tracking-label">
+                      File path
+                    </th>
+                    <th className="w-[12%] px-3 py-2 text-3xs font-semibold uppercase tracking-label">
+                      Changes
+                    </th>
+                    <th className="hidden w-[12%] px-3 py-2 text-3xs font-semibold uppercase tracking-label sm:table-cell">
+                      Repairs
+                    </th>
+                    <th className="w-[16%] px-3 py-2 text-3xs font-semibold uppercase tracking-label">
+                      Risk
+                    </th>
+                    <th className="hidden w-[8%] px-3 py-2 text-right text-3xs font-semibold uppercase tracking-label sm:table-cell">
+                      <span className="sr-only">Action</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule-soft font-mono">
+                  {data.hotspots.map((h) => {
+                    const tone =
+                      h.risk_level === "high"
+                        ? "iron"
+                        : h.risk_level === "medium"
+                          ? "warn"
+                          : "neutral";
+                    return (
+                      <tr
+                        key={h.file_path}
+                        className="group transition-colors hover:bg-panel-2/70"
+                      >
+                        <td className="px-3 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <FileCode className="h-3.5 w-3.5 shrink-0 text-ink-faint" />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigateTab("investigation", h.file_path)
+                              }
+                              className="min-w-0 truncate text-left text-ink underline-offset-2 hover:underline"
+                              title={`${h.file_path} — investigate a proposed change`}
+                            >
+                              {h.file_path}
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 tabular-nums text-ink-dim">
+                          {h.change_count}
+                        </td>
+                        <td className="hidden px-3 py-2.5 tabular-nums sm:table-cell">
+                          {h.defect_count > 0 ? (
+                            <span className="text-iron">{h.defect_count}</span>
+                          ) : (
+                            <span className="text-ink-faint">0</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <Badge tone={tone}>
+                            {h.risk_level === "high"
+                              ? "High churn"
+                              : h.risk_level === "medium"
+                                ? "Moderate"
+                                : "Low"}
+                          </Badge>
+                        </td>
+                        <td className="hidden px-3 py-2.5 text-right sm:table-cell">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              onNavigateTab("investigation", h.file_path)
+                            }
+                            title={`Investigate a change in ${h.file_path}`}
+                            aria-label={`Investigate a change in ${h.file_path}`}
+                            className="px-1.5"
+                          >
+                            <Target className="h-3.5 w-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+
+        <Panel className="min-w-0">
+          <PanelHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5 text-silt" />
+                Health dimensions
+              </span>
+            }
+            count={`${metrics.length} deterministic indicators`}
+            action={
+              <span className="flex items-baseline gap-1 font-mono tabular-nums">
+                <span
+                  className={cn(
+                    "text-lg font-semibold leading-none",
+                    compositeScore >= 75
+                      ? "text-verd"
+                      : compositeScore >= 50
+                        ? "text-warn"
+                        : "text-iron"
+                  )}
+                >
                   {compositeScore}
                 </span>
-                <span className="text-slate-500 font-medium text-lg">/100</span>
-              </div>
-              <p className="text-xs text-slate-400 font-medium">Composite Health Score</p>
-            </div>
-
-            <div className="flex flex-col gap-2 w-full sm:w-auto">
-              <button
-                onClick={() => onNavigateTab("investigation")}
-                className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-lg shadow-indigo-600/20"
-              >
-                <Target className="w-4 h-4 text-indigo-200" />
-                <span>Investigate a Change</span>
-                <ArrowRight className="w-3.5 h-3.5 text-indigo-200" />
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => onNavigateTab("timeline")}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700 transition"
-                >
-                  <History className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>Evolution Timeline</span>
-                </button>
-                <button
-                  onClick={() => onNavigateTab("c4_export")}
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 text-xs font-medium border border-slate-700 transition"
-                >
-                  <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>C4 Architecture</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Six Multi-Dimensional Health Indicators */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <Activity className="w-4 h-4 text-indigo-400" />
-            Health Dimensions
-          </h3>
-          <span className="text-xs text-slate-500">6 deterministic indicators</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(health.metrics).map(([key, metric]) => {
-            const mScore = Math.round(metric.score);
-            return (
-              <div
-                key={key}
-                className="p-5 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700/80 transition space-y-3 flex flex-col justify-between"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-slate-800 border border-slate-700">
-                        {getMetricIcon(metric.category)}
-                      </div>
-                      <span className="text-sm font-semibold text-white">{metric.name}</span>
-                    </div>
-                    <span className={`text-base font-bold font-mono ${getScoreColor(mScore)}`}>
-                      {mScore}%
+                <span className="text-2xs text-ink-faint">/100</span>
+              </span>
+            }
+          />
+          <ul className="divide-y divide-rule-soft">
+            {metrics.map(([key, metric]) => {
+              const score = Math.round(metric.score);
+              return (
+                <li key={key} className="px-4 py-2.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-xs font-medium text-ink">
+                      {metric.name}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-mono text-2xs tabular-nums",
+                        score >= 75
+                          ? "text-verd"
+                          : score >= 50
+                            ? "text-warn"
+                            : "text-iron"
+                      )}
+                    >
+                      {score}%
                     </span>
                   </div>
-
-                  {/* Progress bar */}
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${getScoreProgressBg(mScore)} transition-all duration-500`}
-                      style={{ width: `${Math.max(5, mScore)}%` }}
-                    />
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed pt-1">{metric.summary}</p>
-                </div>
-
-                {/* Metric detail tags */}
-                <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 font-mono">
-                  {metric.category === "testing" && metric.details && (
-                    <>
-                      <span>{metric.details.covered_source_files} tested</span>
-                      <span>&bull;</span>
-                      <span>{metric.details.untested_source_files} untested</span>
-                    </>
-                  )}
-                  {metric.category === "ownership" && metric.details && (
-                    <>
-                      <span>Bus factor: {metric.details.bus_factor}</span>
-                      <span>&bull;</span>
-                      <span>{metric.details.contributor_count} authors</span>
-                    </>
-                  )}
-                  {metric.category === "stability" && metric.details && (
-                    <>
-                      <span>{metric.details.defect_commits} defect fixes</span>
-                      <span>&bull;</span>
-                      <span>{Math.round((metric.details.defect_ratio || 0) * 100)}% churn</span>
-                    </>
-                  )}
-                  {metric.category === "architecture" && metric.details && (
-                    <>
+                  <Meter
+                    value={score}
+                    tone={dimensionTone(score)}
+                    className="mt-1.5"
+                    label={`${metric.name} score`}
+                  />
+                  <p className="mt-1.5 text-2xs leading-relaxed text-ink-dim">
+                    {metric.summary}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-x-2 font-mono text-2xs tabular-nums text-ink-dim">
+                    {metric.category === "testing" && metric.details && (
+                      <>
+                        <span>{metric.details.covered_source_files} tested</span>
+                        <span>{metric.details.untested_source_files} untested</span>
+                      </>
+                    )}
+                    {metric.category === "ownership" && metric.details && (
+                      <>
+                        <span>bus factor {metric.details.bus_factor}</span>
+                        <span>{metric.details.contributor_count} authors</span>
+                      </>
+                    )}
+                    {metric.category === "stability" && metric.details && (
+                      <>
+                        <span>{metric.details.defect_commits} defect fixes</span>
+                        <span>
+                          {Math.round((metric.details.defect_ratio || 0) * 100)}%
+                          churn
+                        </span>
+                      </>
+                    )}
+                    {metric.category === "architecture" && metric.details && (
                       <span>{metric.details.coupling_density} deps/file</span>
-                    </>
-                  )}
-                  {metric.category === "governance" && metric.details && (
-                    <>
-                      <span>{metric.details.adr_count} ADRs</span>
-                      <span>&bull;</span>
-                      <span>{metric.details.constraint_count} constraints</span>
-                    </>
-                  )}
-                  {metric.category === "concurrency" && metric.details && (
-                    <>
+                    )}
+                    {metric.category === "governance" && metric.details && (
+                      <>
+                        <span>{metric.details.adr_count} ADRs</span>
+                        <span>{metric.details.constraint_count} constraints</span>
+                      </>
+                    )}
+                    {metric.category === "concurrency" && metric.details && (
                       <span>{metric.details.open_pr_count} open PRs</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
       </div>
 
-      {/* 3. Hotspots & High-Risk Files Table */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-amber-400" />
-            <h3 className="text-lg font-bold text-white">Defect &amp; Churn Hotspots</h3>
-          </div>
-          <span className="text-xs text-slate-500">Top frequently modified and bug-fixed files</span>
-        </div>
-
-        {data.hotspots.length === 0 ? (
-          <div className="p-8 text-center bg-slate-900/40 border border-slate-800 rounded-xl text-slate-400 text-xs">
-            No defect hotspots identified. Churn is evenly distributed.
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/50">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950/80 text-slate-400 font-semibold border-b border-slate-800 uppercase tracking-wider text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">File Path</th>
-                  <th className="py-3 px-4">Total Changes</th>
-                  <th className="py-3 px-4">Defect Repairs</th>
-                  <th className="py-3 px-4">Risk Level</th>
-                  <th className="py-3 px-4 text-right">Quick Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 font-mono">
-                {data.hotspots.map((h) => (
-                  <tr key={h.file_path} className="hover:bg-slate-800/30 transition">
-                    <td className="py-3 px-4 text-slate-200 font-medium">
-                      <div className="flex items-center gap-2">
-                        <FileCode className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                        <span className="truncate max-w-md" title={h.file_path}>
-                          {h.file_path}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-300">{h.change_count}</td>
-                    <td className="py-3 px-4">
-                      {h.defect_count > 0 ? (
-                        <span className="text-red-400 font-semibold">{h.defect_count} fixes</span>
-                      ) : (
-                        <span className="text-slate-500">0</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      {h.risk_level === "high" && (
-                        <span className="px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-red-400 text-[10px] font-bold">
-                          HIGH CHURN
-                        </span>
-                      )}
-                      {h.risk_level === "medium" && (
-                        <span className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[10px] font-bold">
-                          MODERATE
-                        </span>
-                      )}
-                      {h.risk_level === "low" && (
-                        <span className="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px]">
-                          LOW
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={() => onNavigateTab("investigation", h.file_path)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-[11px] font-medium transition"
-                        title="Investigate proposed change targeting this hotspot"
-                      >
-                        <Target className="w-3 h-3" />
-                        <span>Investigate</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* 4. Contributors & Dominant Architectural Roles Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Contributors & Blame Distribution */}
-        <div className="p-6 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-purple-400" />
-              Key Maintainers &amp; Authorship Blame
-            </h4>
-            <span className="text-xs text-slate-500">
-              {data.top_contributors.length} top authors
-            </span>
-          </div>
-
+      {/* -------------------------------------------- authors and composition */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Panel>
+          <PanelHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Users className="h-3.5 w-3.5 text-ochre" />
+                Key maintainers &amp; authorship blame
+              </span>
+            }
+            count={`${data.top_contributors.length} top authors`}
+          />
           {data.top_contributors.length === 0 ? (
-            <p className="text-xs text-slate-500">No contributor records indexed yet.</p>
+            <p className="px-4 py-6 text-xs text-ink-faint">
+              No contributor records indexed yet.
+            </p>
           ) : (
-            <div className="space-y-3">
+            <ul className="divide-y divide-rule-soft">
               {data.top_contributors.map((c) => (
-                <div
+                <li
                   key={c.name}
-                  className="flex items-center justify-between p-3 rounded-lg bg-slate-950/60 border border-slate-800/80"
+                  className="flex items-center justify-between gap-4 px-4 py-2.5"
                 >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-white">{c.name}</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300">
-                        {c.role}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-xs font-medium text-ink">
+                        {c.name}
                       </span>
+                      <Badge tone="neutral">{c.role}</Badge>
                     </div>
-                    {c.email && <p className="text-[11px] text-slate-500">{c.email}</p>}
+                    {c.email && (
+                      <p className="truncate font-mono text-3xs text-ink-dim">
+                        {c.email}
+                      </p>
+                    )}
                   </div>
-
-                  <div className="text-right">
-                    <span className="text-xs font-mono font-bold text-white">
+                  <div className="shrink-0 text-right">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-ink">
                       {c.ownership_percentage}%
                     </span>
-                    <p className="text-[10px] text-slate-500">{c.commit_count} commits</p>
+                    <p className="font-mono text-2xs tabular-nums text-ink-dim">
+                      {c.commit_count} commits
+                    </p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </Panel>
 
-        {/* Architectural Roles Composition */}
-        <div className="p-6 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-white flex items-center gap-2">
-              <Boxes className="w-4 h-4 text-cyan-400" />
-              Architectural Symbol Composition
-            </h4>
-            <span className="text-xs text-slate-500">
-              {Object.keys(data.dominant_roles).length} classified roles
-            </span>
-          </div>
-
+        <Panel>
+          <PanelHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Boxes className="h-3.5 w-3.5 text-silt" />
+                Architectural symbol composition
+              </span>
+            }
+            count={`${Object.keys(data.dominant_roles).length} roles`}
+          />
           {Object.keys(data.dominant_roles).length === 0 ? (
-            <p className="text-xs text-slate-500">No symbols classified into architectural roles yet.</p>
+            <p className="px-4 py-6 text-xs text-ink-faint">
+              No symbols classified into architectural roles yet.
+            </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {Object.entries(data.dominant_roles).map(([role, count]) => (
-                <div
-                  key={role}
-                  className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between"
-                >
-                  <span className="text-xs font-medium text-slate-300 capitalize">{role}</span>
-                  <span className="text-xs font-mono font-bold text-indigo-400">{count}</span>
-                </div>
-              ))}
-            </div>
+            <ul className="divide-y divide-rule-soft">
+              {Object.entries(data.dominant_roles)
+                .sort((a, b) => b[1] - a[1])
+                .map(([role, count]) => {
+                  const max = Math.max(
+                    ...Object.values(data.dominant_roles)
+                  );
+                  return (
+                    <li
+                      key={role}
+                      className="grid grid-cols-[minmax(0,1fr)_90px_48px] items-center gap-3 px-4 py-2"
+                    >
+                      <span className="truncate text-xs capitalize text-ink-dim">
+                        {role}
+                      </span>
+                      <Meter value={(count / max) * 100} tone="silt" label={`${role} symbols`} />
+                      <span className="text-right font-mono text-2xs tabular-nums text-ink">
+                        {count}
+                      </span>
+                    </li>
+                  );
+                })}
+            </ul>
           )}
-
-          {/* Quick Subsystems Jump */}
-          <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-            <span>Containers / Modules: {data.container_count}</span>
-            <button
+          <div className="flex items-center justify-between border-t border-rule px-4 py-2.5 text-xs">
+            <Label>
+              Containers / modules ·{" "}
+              <span className="font-mono tabular-nums text-ink-dim">
+                {data.container_count}
+              </span>
+            </Label>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onNavigateTab("components")}
-              className="text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium transition"
             >
-              <span>Explore Components</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+              Explore components
+              <ArrowRight className="h-3 w-3" />
+            </Button>
           </div>
-        </div>
+        </Panel>
       </div>
     </div>
   );

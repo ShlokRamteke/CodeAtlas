@@ -349,6 +349,75 @@ developer understand a proposed change before implementation.
   - Added `DECISION_MODEL_PROVIDER` (`cloudflare`), `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AUTH_TOKEN`, `DECISION_MODEL_NAME` (`clef-flash`), `DECISION_MODEL_API_KEY`, `DECISION_MODEL_URL` (`https://api.cloudflare.com/client/v4`), and `DECISION_MODEL_TIMEOUT` (`10.0`) in `app.core.config`, `.env.example`, `compose.yaml`, and `podman-compose.yml`.
   - Updated `DECISIONS.md` (ADR-019) and `ARCHITECTURE.md` (Section 21), and added Cloudflare Clef + `verify()` entailment tests in `test_systemone_client.py` and `test_investigation_engine.py`.
 
+- **Frontend redesign — "Core Log" visual world (`feat/redesign-core-log`)**:
+  - Replaced the generic slate/indigo dashboard with a dark shale core-logging system: self-hosted Archivo + Archivo Narrow, semantic tokens (`ground/well/panel/ink/rule/ochre/iron/verd/silt/warn`), rectilinear panels, hairline ledgers, tabular figures.
+  - New signature **Core Column** on Overview: quarters as strata (newest at top, height = commit volume), iron field for defect share, peak-churn marker, depth tape, real component-introduction horizons from commit file changes, and a selected-sample ledger of actual commits.
+  - Rebuilt the app shell: grouped section rail (Structure / Provenance / Synthesis / Intake), repository + health header, deep-linkable sections (`#section` / `?section=`), restructured intake/connect screen.
+  - Restructured Overview, Components (defaults to coupling table), Symbols, Relationships, Engineering Context, ProjectContext, Change Investigation entry, Git History, and Add/Index into ledgers; removed phase badges, gradient text, emoji glyph icons, nested cards, and decorative grid/gradients. Preserved every API call, contract, state machine, and product claim.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean; first-viewport checks pass at 1440×900 and 390×844; detector clear after fixing the grid-background finding; `DESIGN.md` + `.impeccable/design.json` written from the built system.
+- **Frontend aesthetic replacement — "Sectional Chart" visual world (`feat/redesign-core-log`)**:
+  - Replaced the Core Log palette, which echoed ConvertZone's dark console + amber system, with a chart-paper sectional-chart world: `#EFEBDD` ground, near-black chart ink, airspace magenta as the working accent, water cobalt for structure, terrain green for clear, restricted red for risk, hairline neatlines, and a faint page graticule.
+  - New signature **Route profile** on Overview replacing the Core Column: quarters as stations on a horizontal route (oldest left), commit volume above the line, restricted-airspace hatch below for defect share, station rings, peak-churn triangle, first-sighting diamonds, and a selected-waypoint ledger of real commits. A single indexed quarter renders as one centred station.
+  - Shell rebuilt as a chart title block: route mark, wordmark with "Sectional · pre-change" subtitle, aerodrome selector with branch, edition tag, 2px ink rule; the work-area rail became a colour-keyed legend (no numbered tabs).
+  - Intake rebuilt around an investigation route strip; disabled primary buttons and the empty investigation state corrected for the light palette; Mermaid switched to its light base theme.
+  - `DESIGN.md` and `.impeccable/design.json` rewritten from the built system. Verification: typecheck, 16/16 frontend tests, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 plus Structure, History, Engineering Context, and Investigation views.
+- **Sectional Chart section-alignment pass (`feat/redesign-core-log`)**:
+  - Aligned every remaining work area to the Sectional Chart system: Structure (Components grid/topology, Symbols, Relationships, C4 export), History (Evolution, Commits, Lineage, Pull requests, Issues, Search & evidence), Context (Engineering context, ProjectContext), Investigation, and Add/index.
+  - Replaced legacy card grids with divided metric strips (C4 summary, investigation blast radius, Kamei metrics, health), removed non-overlay `shadow-lift` and `rounded-xl`/`lg` card shells, and kept panels square with 1px neatlines.
+  - Reserved magenta for the route and active navigation: kind, relationship-type, commit-hash, and evidence chips are neutral; PR state now maps merged→green, open→cobalt, closed→red, and issue state maps closed→green, open→warning.
+  - Fixed ProjectContext provenance overflow, added a proper Lineage empty state, and aligned the Mermaid C4 diagram (external-system cobalt fill, cream text on magenta nodes) with the chart palette.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; desktop views reviewed live at 1440 and intake at 390×844; Lighthouse accessibility 100 on Overview, Components, Symbols, C4, Commits, Pull requests, Search & evidence, Engineering context, ProjectContext, Investigation, and Add/index after contrast, meter-label, select-label, and heading-order fixes; `tests/test_c4_export.py` 20 passed, ruff clean.
+- **Navigation simplification — task-first information architecture (`feat/redesign-core-log`)**:
+  - Reduced the visible navigation to the human workflow: Overview; Structure (Components only); History (Timeline, Commits, Pull requests, Issues); Decisions (Engineering context only); Investigation. Add/index stays a utility.
+  - Moved internal or secondary views out of the tab rows into header actions: Find symbol, Relationships, C4 diagrams (Structure); Search, Trace lineage (History); Agent context (Decisions). Deep links and `?section=` routes still resolve, and hidden views keep their breadcrumb label.
+  - Renamed area Context → Decisions and facet Evolution → Timeline, ProjectContext → Agent context, Search & evidence → Search; added a one-line purpose under each area title so users know what the area is for.
+  - Quietened the Engineering Context section index (Summary, ADRs, Constraints, Documents, Search) into a text index with a magenta underline instead of pill tabs; fixed singular/plural on the component count.
+  - Verification: `npm run typecheck` clean; Structure, History, Decisions, and Investigation reviewed at 1440 and 390; detector clear.
+- **Investigation entry redesign — "flight plan" pass (`feat/redesign-core-log`)**:
+  - Removed the duplicate page intro and card header; the area purpose line is the only explanation. Target type is a tablist of sentence-case tabs, and Run investigation lives in the card title row, disabled until a target and intent exist.
+  - Target selection no longer overwrites hand-written intent. Auto-prefills offer Undo, examples appear only after a target resolves (as one select), and a run requires a resolved target.
+  - Impact preview is now a reserved 2×2 strip (blast radius, guarding tests, change risk, open PRs) with explicit loading, empty, and error states plus retry; autocomplete results render inline instead of covering the form; repository load failures show a retry; history refreshes after a run.
+  - Copy and accessibility: plain labels and sentence case, no provider name in the run state, neutral required marker, 44px controls, tablist and combobox ARIA, sr-only h1, and contrast fixes inside the brief.
+  - Verification: `npm run typecheck`, `npm test` 16/16, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 against the indexed repository.
+- **Investigation page — no stacked cards, one scroll (`feat/redesign-core-log`)**:
+  - Removed the four independent vertical scrollers on the page (autocomplete results, component picker, PR picker, investigation history). Autocomplete now shows up to eight results; components show four with "Show all 8 components"; pull requests show three with a show-all link.
+  - Replaced the separate Investigation History card with a compact **Recent investigations** selector in the page bar, so the history no longer stacks beneath the form. Selecting an entry opens its brief; the count is shown beside it.
+  - On mobile, a **Plan / Brief** switch shows one pane at a time, so the brief is never buried beneath the whole form. Desktop keeps the two side-by-side panes.
+  - Removed the nested scroll inside the reference-inspector modal body so the modal owns its own scroll. The document is now the only page-level scroll.
+  - Recorded the rule in `DESIGN.md`: one scroll per page; long lists use a short slice plus a show-all link, or narrow by typing.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900 and 390×844 in both Plan and Brief states.
+- **Investigation brief — one document, not a card stack (`feat/redesign-core-log`)**:
+  - Wrapped the whole brief in a single paper panel and dissolved its top-level sections into 1px-ruled sections (header, metrics, projection switcher, signals, blueprint, evidence, claims).
+  - Merged the unknowns and confidence cards into one bordered signal region; nested wells remain only for code, diffs, and alert fields.
+  - Kept the desktop two-pane layout and the mobile Plan/Brief switch; the right pane now balances the single plan card on the left.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed first viewport and mid-document scroll states.
+- **Investigation layout — brief owns the width (`feat/redesign-core-log`)**:
+  - When a run is selected, the brief now spans the full content width and the plan collapses into a **Latest run** strip with a New investigation action; the empty 5-column plan gutter is gone.
+  - Starting or selecting a run on mobile shows the brief; Plan/Brief still switches panes on small screens. Prose inside the full-width document is capped at 75ch.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the full-width brief and the reopened plan at 1440×900.
+- **Investigation reading layout — sticky contents rail (`feat/redesign-core-log`)**:
+  - Added a 3-column **Contents** rail beside the 9-column brief on wide screens (Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics). It is sticky, tracks the section in view with an underlined active state, and smooth-scrolls to anchors with a 96px scroll margin.
+  - The left column is no longer empty space while reading; the Latest run strip and New investigation action stay above. Mobile keeps the Plan/Brief switch and hides the rail.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed the reading layout at 1440×900.
+- **Investigation page — mission rail and one reading surface (`feat/redesign-core-log`)**:
+  - Merged the Mission summary and Contents into one 3-column rail panel: target, status, risk, affected files, guarding tests, open PRs, confidence, plus the section index. The 9-column brief sits beside it.
+  - Removed the separate Latest run strip; New investigation moved to the top bar beside the Recent investigations selector. No redundant horizontal bar between the page header and the document.
+  - The Contents rail now switches sections instead of scrolling: only Signals, Blueprint, Tests, Ownership, Claims, or Statistics renders at a time, so the brief no longer becomes a three-screen document. Active section is underlined; the brief scrolls back to its top on switch.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed at 1440×900.
+- **Investigation brief — only what is needed (`feat/redesign-core-log`)**:
+  - Removed run telemetry (tokens, latency), run ID, token-budget presets, the Visual/Markdown/JSON projection switcher, concrete code-change specifications, the file-blame breakdown, and the statistical telemetry drawers from the reading view. A single Export action stays in the header.
+  - Removed Statistics from the Contents rail (six sections down to five) and stopped printing internal `claim-*` IDs inside risk alerts; the Claims section carries them.
+  - The page now ends after the selected section: status, summary, target, blast radius, risk, tests, and signals. Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed in the in-app browser.
+- **Blast radius block redesign (`feat/redesign-core-log`)**:
+  - Replaced the nested `bg-well` card and seven-chip “Affected subsystems” row with a ruled subsection: title with `0 callers · 9 dependencies`, affected subsystems as one wrapped line, upstream callers as an arrow list, and outbound dependencies as a single-column arrow list.
+  - Full dependency paths now wrap instead of truncating; the “Inspect affected code” row uses sentence case.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed live in the in-app browser.
+- **History monthly activity graph (`feat/redesign-core-log`)**:
+  - Made the values legible: commits per month, a legend with distinct colours (feature cobalt, bug fix red, refactor green, ADR ochre, other neutral), and an "other" segment so each stack sums to the month's total.
+  - Removed the 20% minimum bar height (it exaggerated quiet months), filled missing months so gaps are visible, capped the view to the last 12 months, and hid the whole block when fewer than two months have activity.
+  - Confirmed why the one-month repo showed a single bar: 30 commits over 8 days (2026-08-11 → 2026-08-18) with +8,409/−10,403 lines. The stats tiles already carry that; the monthly chart added nothing, so it is hidden for that repository. Clicking a month still filters the milestone list.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; validated a one-month repo (hidden) and a two-month repo (graph with legend and gap-filled months) in the in-app browser.
+
 ## Remaining
 
 - **Phase 7**: Model Context Protocol (MCP) Integration.
