@@ -120,6 +120,41 @@ const EVENT_TYPE_CONFIG: Record<
   },
 };
 
+function fillVelocityMonths(items: any[]): any[] {
+  if (!items.length) return items;
+  const map = new Map(items.map((item) => [item.month, item]));
+  const toIndex = (month: string) => {
+    const [year, m] = month.split("-").map(Number);
+    return year * 12 + m - 1;
+  };
+  const fromIndex = (index: number) =>
+    `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const month of map.keys()) {
+    const index = toIndex(month);
+    min = Math.min(min, index);
+    max = Math.max(max, index);
+  }
+  const filled: any[] = [];
+  for (let index = min; index <= max; index += 1) {
+    const key = fromIndex(index);
+    filled.push(
+      map.get(key) ?? {
+        month: key,
+        totalEvents: 0,
+        features: 0,
+        bugFixes: 0,
+        refactors: 0,
+        adrs: 0,
+        insertions: 0,
+        deletions: 0,
+      }
+    );
+  }
+  return filled;
+}
+
 export function HistoricalTimelineViewer({
   repository,
   architecture,
@@ -255,6 +290,14 @@ export function HistoricalTimelineViewer({
   }, [timelineData, selectedEventType, defectFixesOnly, selectedMonth, searchQuery, sortOrder]);
 
   const stats = timelineData?.stats;
+  const velocity = useMemo(
+    () => fillVelocityMonths(stats?.velocity ?? []),
+    [stats?.velocity]
+  );
+  const recentVelocity = velocity.slice(-12);
+  const activeMonthCount = recentVelocity.filter(
+    (v) => v.totalEvents > 0
+  ).length;
   const isRepoWide = selectedPath === "all" || !selectedPath;
 
   return (
@@ -464,49 +507,83 @@ export function HistoricalTimelineViewer({
       )}
 
       {/* Monthly Activity Cadence / Velocity Ribbon */}
-      {stats?.velocity && stats.velocity.length > 0 && (
+      {activeMonthCount > 1 && (
         <div className="p-4 rounded-none bg-well border border-rule space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-ochre" />
-              <span className="text-xs font-semibold text-ink">Monthly Activity Cadence &amp; Velocity</span>
-              <span className="text-2xs text-ink-dim font-mono">
-                (Click month bar to filter milestones)
-              </span>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-ochre" />
+                <span className="text-xs font-semibold text-ink">
+                  Monthly activity
+                </span>
+                <span className="text-2xs text-ink-dim">
+                  {recentVelocity.reduce((n, v) => n + v.totalEvents, 0)} commits ·
+                  click a month to filter milestones
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-ink-dim">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 bg-silt" /> Feature
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 bg-iron" /> Bug fix
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 bg-verd" /> Refactor
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 bg-warn" /> ADR
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 bg-rule" /> Other
+                </span>
+              </div>
             </div>
             {selectedMonth && (
               <button
                 onClick={() => setSelectedMonth(null)}
                 className="text-2xs text-ochre hover:text-ochre-bright font-medium transition"
               >
-                Clear Month Filter ({selectedMonth}) &times;
+                Clear month filter ({selectedMonth}) ×
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-12 gap-2 pt-1">
-            {stats.velocity.map((v) => {
+            {recentVelocity.map((v) => {
               const isSelected = selectedMonth === v.month;
-              const maxVal = Math.max(...stats.velocity.map((x) => x.totalEvents), 1);
-              const heightPct = Math.max(Math.round((v.totalEvents / maxVal) * 100), 20);
+              const maxVal = Math.max(
+                ...recentVelocity.map((x) => x.totalEvents),
+                1
+              );
+              const heightPct = v.totalEvents
+                ? Math.max(Math.round((v.totalEvents / maxVal) * 100), 6)
+                : 0;
+              const other = Math.max(
+                v.totalEvents - v.features - v.bugFixes - v.refactors - v.adrs,
+                0
+              );
 
               return (
                 <div
                   key={v.month}
-                  onClick={() => setSelectedMonth(isSelected ? null : v.month)}
+                  onClick={() =>
+                    setSelectedMonth(isSelected ? null : v.month)
+                  }
                   className={`p-2 rounded-sm cursor-pointer transition flex flex-col justify-between border ${
                     isSelected
-                      ? "bg-ochre/40 border-ochre/80 ring-1 ring-ochre/30"
-                      : "bg-panel border-rule hover:border-rule hover:bg-panel"
+                      ? "bg-ochre/20 border-ochre/70"
+                      : "bg-panel border-rule hover:border-ink-faint"
                   }`}
-                  title={`${v.month}: ${v.totalEvents} events (${v.features} feat, ${v.bugFixes} fix, ${v.refactors} refactor, ${v.adrs} adr)`}
+                  title={`${v.month}: ${v.totalEvents} commits (${v.features} feature, ${v.bugFixes} fix, ${v.refactors} refactor, ${v.adrs} ADR, ${other} other)`}
                 >
                   <div className="flex items-center justify-between text-3xs font-mono text-ink-dim">
-                    <span className="font-semibold text-ink-dim">{v.month.slice(2)}</span>
-                    <span className="text-ochre font-bold">{v.totalEvents}</span>
+                    <span className="font-semibold">{v.month.slice(2)}</span>
+                    <span className="text-ink tabular-nums">
+                      {v.totalEvents}
+                    </span>
                   </div>
 
-                  {/* Micro Visual Stack Bar */}
                   <div className="h-10 flex items-end my-1 bg-well rounded-sm p-0.5 overflow-hidden">
                     <div
                       style={{ height: `${heightPct}%` }}
@@ -514,34 +591,56 @@ export function HistoricalTimelineViewer({
                     >
                       {v.features > 0 && (
                         <div
-                          style={{ height: `${(v.features / v.totalEvents) * 100}%` }}
+                          style={{
+                            height: `${(v.features / v.totalEvents) * 100}%`,
+                          }}
                           className="bg-silt w-full"
                         />
                       )}
                       {v.bugFixes > 0 && (
                         <div
-                          style={{ height: `${(v.bugFixes / v.totalEvents) * 100}%` }}
+                          style={{
+                            height: `${(v.bugFixes / v.totalEvents) * 100}%`,
+                          }}
                           className="bg-iron w-full"
                         />
                       )}
                       {v.refactors > 0 && (
                         <div
-                          style={{ height: `${(v.refactors / v.totalEvents) * 100}%` }}
-                          className="bg-silt w-full"
+                          style={{
+                            height: `${(v.refactors / v.totalEvents) * 100}%`,
+                          }}
+                          className="bg-verd w-full"
                         />
                       )}
                       {v.adrs > 0 && (
                         <div
-                          style={{ height: `${(v.adrs / v.totalEvents) * 100}%` }}
+                          style={{
+                            height: `${(v.adrs / v.totalEvents) * 100}%`,
+                          }}
                           className="bg-warn w-full"
+                        />
+                      )}
+                      {other > 0 && (
+                        <div
+                          style={{
+                            height: `${(other / v.totalEvents) * 100}%`,
+                          }}
+                          className="bg-rule w-full"
                         />
                       )}
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between text-2xs font-mono text-ink-dim">
-                    <span className="text-verd">+{v.insertions}</span>
-                    <span className="text-iron">-{v.deletions}</span>
+                    {v.totalEvents > 0 ? (
+                      <>
+                        <span className="text-verd">+{v.insertions}</span>
+                        <span className="text-iron">-{v.deletions}</span>
+                      </>
+                    ) : (
+                      <span className="text-ink-faint">—</span>
+                    )}
                   </div>
                 </div>
               );

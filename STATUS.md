@@ -412,6 +412,11 @@ developer understand a proposed change before implementation.
   - Replaced the nested `bg-well` card and seven-chip “Affected subsystems” row with a ruled subsection: title with `0 callers · 9 dependencies`, affected subsystems as one wrapped line, upstream callers as an arrow list, and outbound dependencies as a single-column arrow list.
   - Full dependency paths now wrap instead of truncating; the “Inspect affected code” row uses sentence case.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; reviewed live in the in-app browser.
+- **History monthly activity graph (`feat/redesign-core-log`)**:
+  - Made the values legible: commits per month, a legend with distinct colours (feature cobalt, bug fix red, refactor green, ADR ochre, other neutral), and an "other" segment so each stack sums to the month's total.
+  - Removed the 20% minimum bar height (it exaggerated quiet months), filled missing months so gaps are visible, capped the view to the last 12 months, and hid the whole block when fewer than two months have activity.
+  - Confirmed why the one-month repo showed a single bar: 30 commits over 8 days (2026-08-11 → 2026-08-18) with +8,409/−10,403 lines. The stats tiles already carry that; the monthly chart added nothing, so it is hidden for that repository. Clicking a month still filters the milestone list.
+  - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; validated a one-month repo (hidden) and a two-month repo (graph with legend and gap-filled months) in the in-app browser.
 
 ## Remaining
 
