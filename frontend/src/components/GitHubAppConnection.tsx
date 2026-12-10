@@ -4,17 +4,26 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Github,
+  Loader2,
   LogOut,
+  Play,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import type { GitHubSessionResponse } from "@codeatlas/contracts";
 import {
   fetchGitHubSession,
+  fetchInstallationRepositories,
   githubInstallStartUrl,
   githubOAuthStartUrl,
   logoutGitHub,
+  reindexRepository,
+  waitForIndexingJob,
+  type InstallationRepository,
 } from "@/lib/api";
 
 const ERROR_REASONS: Record<string, string> = {
@@ -60,6 +69,15 @@ export function GitHubAppConnection() {
   const [session, setSession] = useState<GitHubSessionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [expandedInstallation, setExpandedInstallation] = useState<number | null>(null);
+  const [reposByInstallation, setReposByInstallation] = useState<
+    Record<number, InstallationRepository[]>
+  >({});
+  const [loadingRepos, setLoadingRepos] = useState<number | null>(null);
+  const [indexingRepo, setIndexingRepo] = useState<string | null>(null);
+  const [repoError, setRepoError] = useState<string | null>(null);
+  const [repoFilter, setRepoFilter] = useState("");
+  const [showAllRepos, setShowAllRepos] = useState(false);
 
   const loadSession = useCallback(async () => {
     const result = await fetchGitHubSession();
@@ -91,6 +109,53 @@ export function GitHubAppConnection() {
     await loadSession();
   }
 
+  async function toggleInstallation(installationId: number) {
+    if (expandedInstallation === installationId) {
+      setExpandedInstallation(null);
+      return;
+    }
+    setExpandedInstallation(installationId);
+    setRepoError(null);
+    if (reposByInstallation[installationId]) return;
+    setLoadingRepos(installationId);
+    const repos = await fetchInstallationRepositories(installationId);
+    setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
+    setLoadingRepos(null);
+  }
+
+  async function handleIndexRepository(repo: InstallationRepository) {
+    if (!repo.repositoryId || expandedInstallation === null) return;
+    const installationId = expandedInstallation;
+    setIndexingRepo(repo.fullName);
+    setRepoError(null);
+    setReposByInstallation((prev) => ({
+      ...prev,
+      [installationId]: (prev[installationId] ?? []).map((item) =>
+        item.fullName === repo.fullName ? { ...item, status: "indexing" } : item
+      ),
+    }));
+    try {
+      const job = await reindexRepository(repo.repositoryId);
+      if (!job) throw new Error("Could not queue indexing.");
+      await waitForIndexingJob(repo.repositoryId, (latest) => {
+        setReposByInstallation((prev) => ({
+          ...prev,
+          [installationId]: (prev[installationId] ?? []).map((item) =>
+            item.fullName === repo.fullName
+              ? { ...item, status: latest.status }
+              : item
+          ),
+        }));
+      });
+      const repos = await fetchInstallationRepositories(installationId);
+      setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
+    } catch (err: any) {
+      setRepoError(err?.message || "Indexing failed.");
+    } finally {
+      setIndexingRepo(null);
+    }
+  }
+
   if (loading) {
     return (
       <div className="border border-rule bg-panel px-4 py-3 text-xs text-ink-dim">
@@ -102,6 +167,16 @@ export function GitHubAppConnection() {
   const notConfigured = !session || !session.appConfigured || !session.oauthConfigured;
   const installations = session?.installations ?? [];
   const hasInstallation = installations.length > 0;
+  const activeInstallationRepos =
+    expandedInstallation !== null
+      ? reposByInstallation[expandedInstallation] ?? []
+      : [];
+  const filteredInstallationRepos = activeInstallationRepos.filter((repo) =>
+    repo.fullName.toLowerCase().includes(repoFilter.trim().toLowerCase())
+  );
+  const visibleInstallationRepos = showAllRepos
+    ? filteredInstallationRepos
+    : filteredInstallationRepos.slice(0, 8);
 
   return (
     <div className="border border-rule bg-panel p-4 space-y-3 text-left">
@@ -213,30 +288,135 @@ export function GitHubAppConnection() {
           {hasInstallation ? (
             <ul className="divide-y divide-rule-soft border-y border-rule-soft">
               {installations.map((installation) => (
-                <li
-                  key={installation.installationId}
-                  className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-2xs"
-                >
-                  <span className="font-mono text-ink">{installation.accountLogin}</span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="rounded-sm border border-rule px-1.5 py-0.5 text-3xs text-ink-dim">
-                      {installation.repositoriesCount} repos
-                    </span>
-                    <span
-                      className={`rounded-sm border px-1.5 py-0.5 text-3xs ${
-                        installation.readOnly
-                          ? "border-verd/30 bg-verd/10 text-verd"
-                          : "border-iron/30 bg-panel text-iron"
-                      }`}
-                    >
-                      {installation.readOnly ? "read-only" : "write access"}
-                    </span>
-                    {installation.suspended && (
-                      <span className="rounded-sm border border-warn/30 bg-panel px-1.5 py-0.5 text-3xs text-warn">
-                        suspended
+                <li key={installation.installationId} className="py-1.5 text-2xs">
+                  <button
+                    type="button"
+                    onClick={() => toggleInstallation(installation.installationId)}
+                    aria-expanded={expandedInstallation === installation.installationId}
+                    className="flex w-full flex-wrap items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ochre"
+                  >
+                    <span className="flex items-center gap-1.5 font-mono text-ink">
+                      {installation.accountLogin}
+                      <span className="font-sans text-3xs font-normal text-ink-faint">
+                        {installation.repositoriesCount} repos
                       </span>
-                    )}
-                  </span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded-sm border px-1.5 py-0.5 text-3xs ${
+                          installation.readOnly
+                            ? "border-verd/30 bg-verd/10 text-verd"
+                            : "border-iron/30 bg-panel text-iron"
+                        }`}
+                      >
+                        {installation.readOnly ? "read-only" : "write access"}
+                      </span>
+                      {installation.suspended && (
+                        <span className="rounded-sm border border-warn/30 bg-panel px-1.5 py-0.5 text-3xs text-warn">
+                          suspended
+                        </span>
+                      )}
+                      {expandedInstallation === installation.installationId ? (
+                        <ChevronUp className="h-3.5 w-3.5 text-ink-faint" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 text-ink-faint" />
+                      )}
+                    </span>
+                  </button>
+
+                  {expandedInstallation === installation.installationId && (
+                    <div className="mt-2 space-y-1 border-t border-rule-soft pt-2">
+                      <input
+                        type="text"
+                        value={repoFilter}
+                        onChange={(e) => {
+                          setRepoFilter(e.target.value);
+                          setShowAllRepos(false);
+                        }}
+                        placeholder="Filter repositories…"
+                        aria-label="Filter installation repositories"
+                        className="w-full border border-rule bg-well px-2 py-1.5 font-mono text-2xs text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-ochre/50"
+                      />
+                      {loadingRepos === installation.installationId ? (
+                        <p className="flex items-center gap-1.5 text-3xs text-ink-dim">
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Loading repositories…
+                        </p>
+                      ) : filteredInstallationRepos.length === 0 ? (
+                        <p className="text-3xs text-ink-faint">
+                          No repositories match this filter.
+                        </p>
+                      ) : (
+                        <>
+                        {visibleInstallationRepos.map(
+                          (repo) => (
+                            <div
+                              key={repo.fullName}
+                              className="flex flex-wrap items-center justify-between gap-2 py-1"
+                            >
+                              <div className="min-w-0">
+                                <p
+                                  className="truncate font-mono text-2xs text-ink"
+                                  title={repo.fullName}
+                                >
+                                  {repo.fullName}
+                                </p>
+                                <p className="text-3xs text-ink-faint">
+                                  {repo.status ?? "not indexed"} ·{" "}
+                                  {repo.fileCount} files · {repo.symbolCount}{" "}
+                                  symbols
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={
+                                  !repo.repositoryId ||
+                                  indexingRepo === repo.fullName
+                                }
+                                onClick={() => handleIndexRepository(repo)}
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-sm border border-rule px-2 py-1 text-3xs font-medium text-ink-dim transition-colors hover:border-ochre/50 hover:text-ink disabled:border-rule-soft disabled:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-ochre"
+                              >
+                                {indexingRepo === repo.fullName ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : repo.status === "ready" ? (
+                                  <RefreshCw className="h-3 w-3" />
+                                ) : (
+                                  <Play className="h-3 w-3" />
+                                )}
+                                {indexingRepo === repo.fullName
+                                  ? "Indexing…"
+                                  : repo.status === "ready"
+                                    ? "Re-index"
+                                    : "Index"}
+                              </button>
+                            </div>
+                          )
+                        )}
+                        {filteredInstallationRepos.length > 8 && !showAllRepos && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllRepos(true)}
+                            className="text-3xs font-medium text-ochre underline decoration-ochre/40 underline-offset-2 hover:decoration-ochre"
+                          >
+                            Show all {filteredInstallationRepos.length} repositories
+                          </button>
+                        )}
+                        {showAllRepos && filteredInstallationRepos.length > 8 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllRepos(false)}
+                            className="text-3xs font-medium text-ink-dim underline decoration-rule underline-offset-2 hover:text-ink"
+                          >
+                            Show fewer
+                          </button>
+                        )}
+                        </>
+                      )}
+                      {repoError && (
+                        <p className="text-3xs text-iron">{repoError}</p>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>

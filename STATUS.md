@@ -417,6 +417,11 @@ developer understand a proposed change before implementation.
   - Removed the 20% minimum bar height (it exaggerated quiet months), filled missing months so gaps are visible, capped the view to the last 12 months, and hid the whole block when fewer than two months have activity.
   - Confirmed why the one-month repo showed a single bar: 30 commits over 8 days (2026-08-11 → 2026-08-18) with +8,409/−10,403 lines. The stats tiles already carry that; the monthly chart added nothing, so it is hidden for that repository. Clicking a month still filters the milestone list.
   - Verification: typecheck clean, 16/16 tests, `next build` clean, detector clear; validated a one-month repo (hidden) and a two-month repo (graph with legend and gap-filled months) in the in-app browser.
+- **GitHub App repository picker (`feat/redesign-core-log`)**:
+  - Installations in the GitHub App panel now expand into their repositories. Each row shows full name, index status, file count, and symbol count, with an **Index / Re-index** action that queues the existing durable re-index job and polls status.
+  - Added a repository filter, an initial view of eight repositories, and “Show all N repositories”/“Show fewer”.
+  - New backend `GET /api/v1/github/installations/{installation_id}/repositories` returns only the caller tenant’s installation repositories, joined to local repository status; cross-tenant access returns 404.
+  - Verification: 34 backend tests passed (GitHub App, tenant isolation, fetcher), ruff clean, frontend typecheck/tests/build clean; picker reviewed in the in-app browser with 60 repositories.
 
 ## Remaining
 
