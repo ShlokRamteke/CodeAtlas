@@ -422,6 +422,10 @@ developer understand a proposed change before implementation.
   - Added a repository filter, an initial view of eight repositories, and “Show all N repositories”/“Show fewer”.
   - New backend `GET /api/v1/github/installations/{installation_id}/repositories` returns only the caller tenant’s installation repositories, joined to local repository status; cross-tenant access returns 404.
   - Verification: 34 backend tests passed (GitHub App, tenant isolation, fetcher), ruff clean, frontend typecheck/tests/build clean; picker reviewed in the in-app browser with 60 repositories.
+- **Repository switcher cleanup (`feat/redesign-core-log`)**:
+  - Renamed the masthead label **Aerodrome → Repository**; the selected repository is the workspace for every area.
+  - After indexing a repository from the GitHub picker, the page now refreshes the repository list, selects the indexed repo as active, closes the connect panel, and confirms “Repository indexed and set as active.”
+  - Verification: frontend typecheck, 16/16 tests, `next build` clean; header and picker reviewed in the in-app browser.
 
 ## Remaining
 

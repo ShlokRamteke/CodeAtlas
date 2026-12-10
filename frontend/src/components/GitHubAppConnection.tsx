@@ -65,7 +65,11 @@ function statusMessage(params: URLSearchParams): { tone: "success" | "error"; te
   return null;
 }
 
-export function GitHubAppConnection() {
+export function GitHubAppConnection({
+  onRepositoryIndexed,
+}: {
+  onRepositoryIndexed?: (repositoryId: string | null) => void;
+} = {}) {
   const [session, setSession] = useState<GitHubSessionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -149,6 +153,7 @@ export function GitHubAppConnection() {
       });
       const repos = await fetchInstallationRepositories(installationId);
       setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
+      onRepositoryIndexed?.(repo.repositoryId);
     } catch (err: any) {
       setRepoError(err?.message || "Indexing failed.");
     } finally {
