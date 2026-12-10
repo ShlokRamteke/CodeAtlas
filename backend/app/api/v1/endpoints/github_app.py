@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
@@ -41,6 +41,7 @@ from app.models.github_app import (
 )
 from app.models.repository import Repository
 from app.schemas.github_app import (
+    GitHubInstallationRepositorySchema,
     GitHubInstallationSchema,
     GitHubManifestResponse,
     GitHubSessionResponse,
@@ -450,6 +451,65 @@ async def github_install_callback(
 
     action = "installed" if setup_action != "update" else "updated"
     return _redirect_to_frontend({"github": action})
+
+
+@router.get(
+    "/installations/{installation_id}/repositories",
+    response_model=List[GitHubInstallationRepositorySchema],
+)
+async def list_installation_repositories(
+    installation_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> List[GitHubInstallationRepositorySchema]:
+    """Repositories the tenant may choose to index for one installation."""
+    principal = await get_current_principal(request, db)
+    installation = (
+        await db.execute(
+            select(GitHubInstallation).where(
+                GitHubInstallation.installation_id == installation_id,
+                GitHubInstallation.tenant_id == principal.tenant_id,
+                GitHubInstallation.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if installation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Installation {installation_id} not found.",
+        )
+
+    rows = (
+        await db.execute(
+            select(GitHubInstallationRepository, Repository)
+            .outerjoin(
+                Repository,
+                and_(
+                    Repository.id == GitHubInstallationRepository.repository_id,
+                    Repository.tenant_id == principal.tenant_id,
+                ),
+            )
+            .where(GitHubInstallationRepository.installation_id == installation.id)
+            .order_by(GitHubInstallationRepository.full_name.asc())
+        )
+    ).all()
+
+    return [
+        GitHubInstallationRepositorySchema(
+            full_name=link.full_name,
+            repository_id=repository.id if repository else None,
+            status=(
+                repository.status.value
+                if repository is not None and hasattr(repository.status, "value")
+                else (str(repository.status) if repository is not None else None)
+            ),
+            sync_status=link.sync_status,
+            indexed_at=repository.indexed_at if repository else None,
+            file_count=repository.file_count if repository else 0,
+            symbol_count=repository.symbol_count if repository else 0,
+        )
+        for link, repository in rows
+    ]
 
 
 @router.get("/installations", response_model=List[GitHubInstallationSchema])
