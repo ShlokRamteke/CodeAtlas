@@ -221,7 +221,7 @@ export function GitHubAppConnection({
         {!notConfigured && !session?.authenticated && (
           <a
             href={githubOAuthStartUrl("/")}
-            className="inline-flex items-center gap-1.5 rounded-sm bg-ochre px-3 py-1.5 text-xs font-semibold text-ground hover:bg-ochre-bright"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-ochre px-3 py-1.5 text-xs font-semibold text-on-accent hover:bg-ochre-bright"
           >
             <Github className="w-3.5 h-3.5" />
             Sign in with GitHub

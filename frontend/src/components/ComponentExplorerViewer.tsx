@@ -927,7 +927,7 @@ export function ComponentExplorerViewer({
                     setInspectingComponent(null);
                     onNavigateTab("investigation", target);
                   }}
-                  className="px-4 py-1.5 rounded-sm bg-ochre hover:bg-ochre-bright text-ground text-xs font-semibold transition flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-sm bg-ochre hover:bg-ochre-bright text-on-accent text-xs font-semibold transition flex items-center gap-1.5"
                 >
                   <Target className="w-3.5 h-3.5" />
                   Investigate Change on Component &rarr;

@@ -426,6 +426,11 @@ developer understand a proposed change before implementation.
   - Renamed the masthead label **Aerodrome → Repository**; the selected repository is the workspace for every area.
   - After indexing a repository from the GitHub picker, the page now refreshes the repository list, selects the indexed repo as active, closes the connect panel, and confirms “Repository indexed and set as active.”
   - Verification: frontend typecheck, 16/16 tests, `next build` clean; header and picker reviewed in the in-app browser.
+- **Dark mode — Night chart (`feat/redesign-core-log`)**:
+  - Added a full dark token set (ground/well/panel/ink/rule/state colours) under `.dark`, with `color-scheme: dark`, a dimmed graticule, and an `--on-accent` token so magenta buttons keep contrast in both themes.
+  - Added a sun/moon toggle in the masthead. It follows `prefers-color-scheme` on first visit, persists the choice in `localStorage`, and applies before hydration via an inline head script.
+  - Mermaid diagrams now observe the theme and re-render with dark variables; all accent buttons across the app use `text-on-accent`.
+  - Verification: frontend typecheck, 16/16 tests, `next build` clean, detector clear; toggled light ↔ dark in the in-app browser and confirmed persistence across reload.
 
 ## Remaining
 

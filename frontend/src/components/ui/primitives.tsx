@@ -266,7 +266,7 @@ const buttonBase =
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    "border-ochre bg-ochre text-ground hover:border-ochre-bright hover:bg-ochre-bright disabled:border-rule disabled:bg-panel-2 disabled:text-ink-faint",
+    "border-ochre bg-ochre text-on-accent hover:border-ochre-bright hover:bg-ochre-bright disabled:border-rule disabled:bg-panel-2 disabled:text-ink-faint",
   quiet:
     "border-rule bg-panel-2 text-ink hover:border-ink-faint hover:bg-rule-soft disabled:border-rule-soft disabled:bg-panel disabled:text-ink-faint",
   ghost:

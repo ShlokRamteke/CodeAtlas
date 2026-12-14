@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { ArchitectureExplorer } from "@/components/ArchitectureExplorer";
 import { GitHubAppConnection } from "@/components/GitHubAppConnection";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { UsageDashboard } from "@/components/UsageDashboard";
 import {
   Button,
@@ -249,6 +250,7 @@ export default function Home() {
           )}
 
           <div className="ml-auto flex items-center gap-3">
+            <ThemeToggle />
             <span className="hidden font-mono text-3xs uppercase tracking-label text-ink-faint xl:inline">
               ED 2026.4
             </span>

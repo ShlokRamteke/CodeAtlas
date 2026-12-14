@@ -8,7 +8,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f1eddf",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f1eddf" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1315" },
+  ],
 };
 
 export default function RootLayout({
@@ -17,7 +20,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var s=localStorage.getItem('codeatlas-theme');var d=s?s==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d);}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className="bg-ground text-ink antialiased">
         <div className="relative z-10 min-h-screen">{children}</div>
       </body>
