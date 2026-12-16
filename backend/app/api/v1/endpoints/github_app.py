@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import hmac
 import json
 import logging
+import secrets
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 
@@ -53,6 +55,9 @@ from app.workers.queue import create_indexing_job
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+OAUTH_NONCE_COOKIE = "codeatlas_oauth_nonce"
+OAUTH_COOKIE_PATH = "/api/v1/github/oauth"
 
 READ_ONLY_APP_PERMISSIONS = {
     "contents": "read",
@@ -240,8 +245,9 @@ async def start_github_oauth(next: str = Query("/", alias="next")) -> RedirectRe
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="GitHub OAuth client credentials are not configured.",
         )
+    nonce = secrets.token_urlsafe(24)
     state = sign_payload(
-        {"kind": "oauth", "next": _safe_next(next)},
+        {"kind": "oauth", "next": _safe_next(next), "nonce": nonce},
         _require_secret(),
         ttl_seconds=600,
     )
@@ -253,11 +259,24 @@ async def start_github_oauth(next: str = Query("/", alias="next")) -> RedirectRe
             "allow_signup": "true",
         }
     )
-    return RedirectResponse(f"https://github.com/login/oauth/authorize?{query}")
+    response = RedirectResponse(
+        f"https://github.com/login/oauth/authorize?{query}"
+    )
+    response.set_cookie(
+        key=OAUTH_NONCE_COOKIE,
+        value=nonce,
+        max_age=600,
+        httponly=True,
+        samesite="lax",
+        secure=settings.ENVIRONMENT not in {"development", "test"},
+        path=OAUTH_COOKIE_PATH,
+    )
+    return response
 
 
 @router.get("/oauth/callback")
 async def github_oauth_callback(
+    request: Request,
     code: Optional[str] = None,
     state: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
@@ -268,6 +287,14 @@ async def github_oauth_callback(
         payload = unsign_payload(state, _require_secret())
         if payload.get("kind") != "oauth":
             raise SignedPayloadError("Unexpected state kind.")
+        nonce_cookie = request.cookies.get(OAUTH_NONCE_COOKIE)
+        expected_nonce = str(payload.get("nonce") or "")
+        if (
+            not nonce_cookie
+            or not expected_nonce
+            or not hmac.compare_digest(expected_nonce, nonce_cookie)
+        ):
+            raise SignedPayloadError("State is not bound to this browser.")
     except SignedPayloadError:
         return _redirect_to_frontend({"github": "error", "reason": "invalid_state"})
 
@@ -301,6 +328,7 @@ async def github_oauth_callback(
         return _redirect_to_frontend({"github": "error", "reason": "workspace_failed"})
 
     response = _redirect_to_frontend({"github": "connected"}, _safe_next(payload.get("next")))
+    response.delete_cookie(OAUTH_NONCE_COOKIE, path=OAUTH_COOKIE_PATH)
     _set_session_cookie(
         response,
         {
@@ -396,6 +424,14 @@ async def github_install_callback(
     except GitHubAppError as exc:
         logger.warning("Unable to fetch GitHub installation: %s", exc)
         return _redirect_to_frontend({"github": "error", "reason": "installation_failed"})
+
+    account = installation_payload.get("account") or {}
+    if account.get("type") == "User" and (
+        str(account.get("login") or "").lower() != principal.login.lower()
+    ):
+        return _redirect_to_frontend(
+            {"github": "error", "reason": "installation_owned_by_another_workspace"}
+        )
 
     try:
         installation = await upsert_installation(

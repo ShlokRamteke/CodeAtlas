@@ -237,6 +237,7 @@ async def sync_repository_task(repository_id: uuid.UUID, installation_id: int) -
                 owner=repository.owner,
                 repo=repository.name,
                 github_token=token,
+                allow_private=True,
             )
             if not files:
                 raise ValueError("No supported source files found in repository.")

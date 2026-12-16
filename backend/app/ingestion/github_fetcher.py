@@ -431,6 +431,7 @@ class GitHubRepoFetcher:
         repo: str,
         max_files: int = 200,
         github_token: Optional[str] = None,
+        allow_private: bool = False,
     ) -> tuple[Dict[str, str], str]:
         """
         Fetch repository source files via GitHub REST API.
@@ -457,6 +458,11 @@ class GitHubRepoFetcher:
                 )
 
             repo_meta = repo_res.json()
+            if repo_meta.get("private") and not allow_private:
+                raise ValueError(
+                    "Private repositories must be connected through the GitHub App, "
+                    "not the public-repository endpoint."
+                )
             default_branch = repo_meta.get("default_branch", "main")
             actual_owner = (
                 repo_meta.get("owner", {}).get("login", owner)

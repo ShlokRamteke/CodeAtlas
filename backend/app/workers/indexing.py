@@ -84,6 +84,7 @@ async def _index_repository(
         owner=repository.owner,
         repo=repository.name,
         github_token=token,
+        allow_private=token is not None,
     )
     if not files:
         raise ValueError("No supported source files found in repository.")
