@@ -131,6 +131,9 @@ A chart-paper field with near-black ink and airspace magenta for the working rou
 
 **The Evidence-Before-Color Rule.** Red, green, cobalt, and ochre appear only where a fact exists behind them. A red hatch without a repair count and a green ring without a healthy check is decoration, which this system refuses.
 
+### Night chart (dark mode)
+The dark theme is the same chart after dusk, not an inversion. Ground `#0E1416`, well `#0A0F11`, panels `#131B1E`/`#1A2327`; warm paper ink `#E8E4D9`, dim `#B3ADA0`, faint `#948E82`; rules `#2F3A3E`/`#232D31`. Airspace magenta brightens to `#C13A6B` with a near-black `--on-accent` for button text; cobalt, verdigris, restricted red, and warn ochre brighten one step for contrast. The masthead carries a sun/moon toggle, the choice persists in `localStorage` (`codeatlas-theme`), and the first visit follows `prefers-color-scheme`. `color-scheme` switches to dark, the graticule dims, and Mermaid diagrams re-render with the dark palette.
+
 ## Typography
 
 **Display Font:** Archivo (self-hosted, 400–700 variable)

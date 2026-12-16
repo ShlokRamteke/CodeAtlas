@@ -1149,7 +1149,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                 </p>
                 <button
                   onClick={() => setActiveTab("ingest")}
-                  className="mt-4 px-4 py-2 bg-ochre hover:bg-ochre-bright text-ground rounded-sm text-xs font-medium transition"
+                  className="mt-4 px-4 py-2 bg-ochre hover:bg-ochre-bright text-on-accent rounded-sm text-xs font-medium transition"
                 >
                   Choose Repository Template
                 </button>
@@ -1864,7 +1864,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     <button
                       onClick={handleExecuteRetrieval}
                       disabled={retrievalLoading}
-                      className="px-4 py-2 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-semibold transition flex items-center gap-1.5"
+                      className="px-4 py-2 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-on-accent rounded-sm text-xs font-semibold transition flex items-center gap-1.5"
                     >
                       {retrievalLoading ? (
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -2438,7 +2438,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       }
                     }}
                     disabled={ingesting || (!customPath.trim() && Object.keys(stagedFiles).length === 0)}
-                    className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground rounded-sm text-xs font-medium transition flex items-center gap-1.5"
+                    className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-on-accent rounded-sm text-xs font-medium transition flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${ingesting ? "animate-spin" : ""}`} />
                     {ingesting ? "Parsing AST..." : "Parse & Index Now"}

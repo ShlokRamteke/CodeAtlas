@@ -1859,6 +1859,41 @@ export function githubInstallStartUrl(nextPath = "/"): string {
   return `${API_BASE}/api/v1/github/install/start?next=${encodeURIComponent(nextPath)}`;
 }
 
+export interface InstallationRepository {
+  fullName: string;
+  repositoryId: string | null;
+  status: string | null;
+  syncStatus: string;
+  indexedAt: string | null;
+  fileCount: number;
+  symbolCount: number;
+}
+
+export async function fetchInstallationRepositories(
+  installationId: number
+): Promise<InstallationRepository[]> {
+  try {
+    const res = await apiFetch(
+      `${API_BASE}/api/v1/github/installations/${installationId}/repositories`,
+      { method: "GET" }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data || []).map((raw: any) => ({
+      fullName: raw.full_name,
+      repositoryId: raw.repository_id ?? null,
+      status: raw.status ?? null,
+      syncStatus: raw.sync_status ?? "pending",
+      indexedAt: raw.indexed_at ?? null,
+      fileCount: raw.file_count ?? 0,
+      symbolCount: raw.symbol_count ?? 0,
+    }));
+  } catch (error) {
+    console.error("fetchInstallationRepositories error:", error);
+    return [];
+  }
+}
+
 export async function logoutGitHub(): Promise<void> {
   await apiFetch(`${API_BASE}/api/v1/github/logout`, {
     method: "POST",

@@ -23,6 +23,7 @@ import {
 } from "@/lib/api";
 import { ArchitectureExplorer } from "@/components/ArchitectureExplorer";
 import { GitHubAppConnection } from "@/components/GitHubAppConnection";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { UsageDashboard } from "@/components/UsageDashboard";
 import {
   Button,
@@ -135,6 +136,17 @@ export default function Home() {
     }
   }
 
+  async function handleRepositoryIndexed(repositoryId: string | null) {
+    const repos = await fetchRepositories();
+    setRepositories(repos);
+    const updated = repositoryId
+      ? repos.find((r) => r.id === repositoryId)
+      : repos[0];
+    if (updated) setSelectedRepo(updated);
+    setIntakeOpen(false);
+    setSuccessMsg("Repository indexed and set as active.");
+  }
+
   const apiTone = health?.status === "ok" ? "verd" : health ? "warn" : "neutral";
   const dbTone =
     health?.database === "connected"
@@ -206,7 +218,7 @@ export default function Home() {
           {repositories.length > 0 && (
             <div className="flex min-w-0 items-center gap-2 border-l border-rule pl-3 md:pl-4">
               <div className="min-w-0">
-                <span className="log-label block text-3xs">Aerodrome</span>
+                <span className="log-label block text-3xs">Repository</span>
                 <div className="flex min-w-0 items-center gap-1.5">
                   <label htmlFor="repo-select" className="sr-only">
                     Active repository
@@ -238,6 +250,7 @@ export default function Home() {
           )}
 
           <div className="ml-auto flex items-center gap-3">
+            <ThemeToggle />
             <span className="hidden font-mono text-3xs uppercase tracking-label text-ink-faint xl:inline">
               ED 2026.4
             </span>
@@ -343,7 +356,7 @@ export default function Home() {
               </p>
             </form>
             <div className="space-y-3">
-              <GitHubAppConnection />
+              <GitHubAppConnection onRepositoryIndexed={handleRepositoryIndexed} />
               <UsageDashboard />
             </div>
           </div>
@@ -404,7 +417,7 @@ export default function Home() {
                   </div>
                 )}
                 <div className="space-y-3 pt-1">
-                  <GitHubAppConnection />
+                  <GitHubAppConnection onRepositoryIndexed={handleRepositoryIndexed} />
                   <UsageDashboard />
                 </div>
               </form>

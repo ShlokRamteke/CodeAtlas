@@ -736,7 +736,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             <button
               type="submit"
               disabled={searching || !searchQuery.trim()}
-              className="bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-ground px-4 py-2 text-xs rounded-sm font-medium transition flex items-center gap-1.5"
+              className="bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-on-accent px-4 py-2 text-xs rounded-sm font-medium transition flex items-center gap-1.5"
             >
               {searching ? "Searching..." : "Search"}
             </button>

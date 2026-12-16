@@ -519,7 +519,7 @@ export function InvestigationEntryFlow({
             form="investigation-form"
             disabled={running || !query.trim() || !hasTarget}
             title={!hasTarget ? "Choose a target first" : undefined}
-            className="flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-ochre bg-ochre px-3 py-2 text-xs font-medium text-panel transition-colors hover:bg-ochre-bright disabled:border-rule disabled:bg-panel-2 disabled:text-ink-faint"
+            className="flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-ochre bg-ochre px-3 py-2 text-xs font-medium text-on-accent transition-colors hover:bg-ochre-bright disabled:border-rule disabled:bg-panel-2 disabled:text-ink-faint"
           >
             {running ? (
               <>

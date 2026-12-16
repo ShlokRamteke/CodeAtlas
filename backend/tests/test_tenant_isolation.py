@@ -6,6 +6,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import select, update
 
+from app.models.github_app import GitHubInstallation, GitHubInstallationRepository
 from app.models.investigation import Investigation
 from app.models.repository import Repository
 from app.models.tenancy import Membership, Tenant, TenantKind, TenantRole, User
@@ -101,6 +102,63 @@ async def test_cross_tenant_investigation_endpoints_return_404(
     ):
         response = await client.get(path)
         assert response.status_code == 404, (path, response.text)
+
+
+async def test_cross_tenant_installation_repositories_return_404(
+    client: AsyncClient, db_session, tenant_b
+) -> None:
+    installation = GitHubInstallation(
+        installation_id=98765,
+        tenant_id=TENANT_B_ID,
+        account_login="tenant-b-owner",
+        account_type="User",
+        permissions={},
+        events=[],
+    )
+    db_session.add(installation)
+    await db_session.commit()
+
+    response = await client.get(
+        "/api/v1/github/installations/98765/repositories"
+    )
+    assert response.status_code == 404
+
+
+async def test_installation_repositories_are_listed_for_the_owner_tenant(
+    client: AsyncClient, db_session
+) -> None:
+    repository = await _create_repository(db_session, DEFAULT_TENANT_ID, "mine")
+    installation = GitHubInstallation(
+        installation_id=12345,
+        tenant_id=DEFAULT_TENANT_ID,
+        account_login="tenant-a-owner",
+        account_type="User",
+        permissions={},
+        events=[],
+    )
+    db_session.add(installation)
+    await db_session.commit()
+    db_session.add(
+        GitHubInstallationRepository(
+            installation_id=installation.id,
+            repository_id=repository.id,
+            github_repository_id=555,
+            full_name=repository.full_name,
+            private=False,
+            default_branch="main",
+            sync_status="synced",
+        )
+    )
+    await db_session.commit()
+
+    response = await client.get(
+        "/api/v1/github/installations/12345/repositories"
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["full_name"] for item in payload] == [repository.full_name]
+    assert payload[0]["repository_id"] == str(repository.id)
+    assert payload[0]["sync_status"] == "synced"
 
 
 async def test_create_investigation_rejects_cross_tenant_repository(

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Dict, List, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +22,16 @@ class GitHubInstallationSchema(BaseModel):
     read_only: bool = True
     suspended: bool = False
     repositories_count: int = 0
+
+
+class GitHubInstallationRepositorySchema(BaseModel):
+    full_name: str
+    repository_id: Optional[UUID] = None
+    status: Optional[str] = None
+    sync_status: str = "pending"
+    indexed_at: Optional[datetime] = None
+    file_count: int = 0
+    symbol_count: int = 0
 
 
 class GitHubSessionResponse(BaseModel):

@@ -27,6 +27,7 @@ const config: Config = {
         verd: "hsl(var(--verd) / <alpha-value>)",
         silt: "hsl(var(--silt) / <alpha-value>)",
         warn: "hsl(var(--warn) / <alpha-value>)",
+        "on-accent": "hsl(var(--on-accent) / <alpha-value>)",
         // Legacy semantic names, remapped onto the core-log palette so any
         // surviving token usage keeps a coherent surface.
         background: "hsl(var(--ground) / <alpha-value>)",

@@ -29,6 +29,19 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"visual" | "code">("visual");
   const [copied, setCopied] = useState(false);
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    const update = () =>
+      setIsDark(document.documentElement.classList.contains("dark"));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -51,17 +64,17 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
           startOnLoad: false,
           theme: "base",
           themeVariables: {
-            darkMode: false,
-            background: "#f6f2e7",
-            primaryColor: "#a62e5b",
-            primaryTextColor: "#f6f2e7",
-            textColor: "#1b1d1a",
-            secondaryTextColor: "#1b1d1a",
-            tertiaryTextColor: "#1b1d1a",
-            primaryBorderColor: "#a62e5b",
-            lineColor: "#6c6455",
-            secondaryColor: "#e9e3d2",
-            tertiaryColor: "#ded5c0",
+            darkMode: isDark,
+            background: isDark ? "#0f1719" : "#f6f2e7",
+            primaryColor: isDark ? "#c13a6b" : "#a62e5b",
+            primaryTextColor: isDark ? "#0e1416" : "#f6f2e7",
+            textColor: isDark ? "#ece5d7" : "#1b1d1a",
+            secondaryTextColor: isDark ? "#ece5d7" : "#1b1d1a",
+            tertiaryTextColor: isDark ? "#ece5d7" : "#1b1d1a",
+            primaryBorderColor: isDark ? "#c13a6b" : "#a62e5b",
+            lineColor: isDark ? "#7f8b8f" : "#6c6455",
+            secondaryColor: isDark ? "#1a2225" : "#e9e3d2",
+            tertiaryColor: isDark ? "#232d31" : "#ded5c0",
             fontFamily: '"Archivo", system-ui, sans-serif',
           },
           securityLevel: "loose",
@@ -90,7 +103,7 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
     return () => {
       isMounted = false;
     };
-  }, [chart]);
+  }, [chart, isDark]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(chart);
