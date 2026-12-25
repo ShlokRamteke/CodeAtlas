@@ -806,11 +806,9 @@ export function PreChangeInvestigationViewer({
       ? "bg-panel text-iron border-iron/30"
       : "bg-panel-2 text-ink-dim border-rule";
   const groundednessTierLabel = confidenceSummary.groundedness.replace("_", " ");
-  const groundednessLabel =
+  const showGroundednessFraction =
     confidenceSummary.verificationMode === "semantic" &&
-    confidenceSummary.groundedness !== "UNVERIFIED"
-      ? `${groundednessTierLabel} · ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
-      : groundednessTierLabel;
+    confidenceSummary.groundedness !== "UNVERIFIED";
   const verificationSummary =
     confidenceSummary.verificationMode === "semantic"
       ? groundingReport
@@ -824,6 +822,8 @@ export function PreChangeInvestigationViewer({
     })
     .filter(Boolean)
     .join("; ");
+  const formatJudgeLatency = (ms: number): string =>
+    ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`;
 
   // Show one brief section at a time; the Contents rail switches it.
   useEffect(() => {
@@ -1604,35 +1604,41 @@ export function PreChangeInvestigationViewer({
                       )}
 
                     <div
-                      className={`p-5 space-y-3 ${
+                      className={`p-5 space-y-4 ${
                         riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
                           ? "lg:col-span-3"
                           : ""
                       }`}
                       aria-label="Model confidence and groundedness"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Activity className="w-4 h-4 text-silt" />
+                          <Activity className="h-4 w-4 text-silt" aria-hidden="true" />
                           <h4 className="text-sm font-bold text-ink">Model Confidence</h4>
                         </div>
                         <span
-                          className={`text-3xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm border ${groundednessBadgeClass}`}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-sm border px-2 py-0.5 text-3xs font-semibold uppercase tracking-wider ${groundednessBadgeClass}`}
                           title={
                             confidenceSummary.verificationMode === "semantic"
                               ? "Groundedness combines semantic claim support with citation coverage."
                               : "Citation-only verification: no semantic judge verdict was recorded for these claims."
                           }
                         >
-                          {groundednessLabel}
+                          <span>{groundednessTierLabel}</span>
+                          {showGroundednessFraction && (
+                            <span className="font-mono font-medium tabular-nums opacity-80">
+                              {confidenceSummary.semanticSupportedClaims}/
+                              {confidenceSummary.totalClaims}
+                            </span>
+                          )}
                         </span>
                       </div>
 
                       <div className="space-y-2.5">
                         <div>
-                          <div className="flex items-center justify-between text-2xs mb-1">
-                            <span className="text-ink-dim">Model confidence</span>
-                            <span className="font-mono font-semibold text-silt">
+                          <div className="mb-1 flex items-baseline justify-between gap-2">
+                            <span className="log-label">Model confidence</span>
+                            <span className="font-mono text-xs font-semibold tabular-nums text-silt">
                               {modelConfidencePct}%
                             </span>
                           </div>
@@ -1642,19 +1648,19 @@ export function PreChangeInvestigationViewer({
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={modelConfidencePct}
-                            className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
+                            className="h-1.5 w-full overflow-hidden rounded-sm border border-rule bg-well"
                           >
                             <div
-                              className="h-full rounded-sm bg-silt"
+                              className="h-full bg-silt"
                               style={{ width: `${modelConfidencePct}%` }}
                             />
                           </div>
                         </div>
 
                         <div>
-                          <div className="flex items-center justify-between text-2xs mb-1">
-                            <span className="text-ink-dim">Citation coverage</span>
-                            <span className="font-mono font-semibold text-ochre">
+                          <div className="mb-1 flex items-baseline justify-between gap-2">
+                            <span className="log-label">Citation coverage</span>
+                            <span className="font-mono text-xs font-semibold tabular-nums text-ochre">
                               {citationCoveragePct}%
                             </span>
                           </div>
@@ -1664,73 +1670,91 @@ export function PreChangeInvestigationViewer({
                             aria-valuemin={0}
                             aria-valuemax={100}
                             aria-valuenow={citationCoveragePct}
-                            className="h-2 w-full rounded-sm bg-panel-2 overflow-hidden"
+                            className="h-1.5 w-full overflow-hidden rounded-sm border border-rule bg-well"
                           >
                             <div
-                              className="h-full rounded-sm bg-ochre"
+                              className="h-full bg-ochre"
                               style={{ width: `${citationCoveragePct}%` }}
                             />
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim pt-1 border-t border-rule-soft">
-                        <span>
-                          {confidenceSummary.citedClaims}/{confidenceSummary.totalClaims} claims
-                          cited
-                        </span>
-                        <span>{confidenceSummary.uncitedClaims} uncited</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim">
-                        <span>
-                          {confidenceSummary.verificationMode === "semantic"
-                            ? `Supported ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
-                            : "Verification: citation only"}
-                        </span>
+                      <dl
+                        className={`grid ${
+                          confidenceSummary.verificationMode === "semantic"
+                            ? "grid-cols-3"
+                            : "grid-cols-2"
+                        } divide-x divide-rule-soft border-y border-rule-soft`}
+                      >
+                        <div className="py-2 pr-3">
+                          <dt className="log-label">Cited</dt>
+                          <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-ink">
+                            {confidenceSummary.citedClaims}/{confidenceSummary.totalClaims}
+                          </dd>
+                          <dd className="mt-0.5 text-2xs text-ink-dim">
+                            {confidenceSummary.uncitedClaims} uncited
+                          </dd>
+                        </div>
+                        <div className="px-3 py-2">
+                          <dt className="log-label">Supported</dt>
+                          <dd
+                            className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
+                              confidenceSummary.verificationMode === "semantic" &&
+                              confidenceSummary.semanticSupportedClaims > 0
+                                ? "text-verd"
+                                : "text-ink-dim"
+                            }`}
+                          >
+                            {confidenceSummary.verificationMode === "semantic"
+                              ? `${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+                              : "—"}
+                          </dd>
+                          <dd className="mt-0.5 text-2xs text-ink-dim">
+                            {confidenceSummary.verificationMode === "semantic"
+                              ? `${confidenceSummary.semanticUnsupportedClaims} unsupported`
+                              : "citation only"}
+                          </dd>
+                        </div>
                         {confidenceSummary.verificationMode === "semantic" && (
-                          <span>
-                            {confidenceSummary.semanticUnsupportedClaims} unsupported
-                            {confidenceSummary.semanticNotCheckedClaims > 0
-                              ? ` · ${confidenceSummary.semanticNotCheckedClaims} not checked`
-                              : ""}
-                          </span>
-                        )}
-                      </div>
-
-                      {confidenceSummary.verificationMode === "semantic" &&
-                        unresolvedCitedReasons.total > 0 && (
-                          <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim">
-                            <span>Cited, not verified</span>
-                            <span className="text-warn" title={unverifiedReasonText || undefined}>
+                          <div className="py-2 pl-3">
+                            <dt className="log-label">Unverified</dt>
+                            <dd
+                              className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
+                                unresolvedCitedReasons.total > 0 ? "text-warn" : "text-ink-dim"
+                              }`}
+                              title={unverifiedReasonText || undefined}
+                            >
                               {unresolvedCitedReasons.total}
-                            </span>
+                            </dd>
+                            <dd className="mt-0.5 text-2xs text-ink-dim">
+                              cited {unresolvedCitedReasons.total === 1 ? "claim" : "claims"}
+                            </dd>
                           </div>
                         )}
+                      </dl>
 
-                      <div className="flex items-center justify-between gap-2 border-t border-rule-soft pt-1.5 text-2xs font-mono text-ink-dim">
-                        <span>Decision model</span>
-                        <span className="truncate" title={verificationSummary}>
+                      <div className="flex items-center justify-between gap-3 border-t border-rule-soft pt-2">
+                        <span className="log-label shrink-0">Decision model</span>
+                        <span
+                          className="truncate text-right font-mono text-3xs text-ink-dim"
+                          title={verificationSummary}
+                        >
                           {verificationSummary}
                         </span>
                       </div>
 
-                      <details className="border-t border-rule-soft pt-1.5 text-2xs">
-                        <summary className="cursor-pointer select-none text-ink-dim hover:text-ink">
-                          Model details
+                      <details className="group border-t border-rule-soft pt-2">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-2xs font-medium text-ink-dim hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ochre">
+                          <span>Model details</span>
+                          <ChevronDown
+                            className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180"
+                            aria-hidden="true"
+                          />
                         </summary>
-                        <div className="mt-1.5 space-y-1.5">
-                          {unresolvedCitedReasons.total > 0 && unverifiedReasonText && (
-                            <p className="break-words leading-snug text-ink-dim">
-                              <span className="font-mono text-warn">
-                                {unresolvedCitedReasons.total}
-                              </span>{" "}
-                              cited claim
-                              {unresolvedCitedReasons.total === 1 ? "" : "s"} not verified:{" "}
-                              {unverifiedReasonText}
-                            </p>
-                          )}
+                        <div className="mt-2 space-y-2">
                           {groundingReport && groundingReport.judges.length > 0 && (
-                            <ul className="space-y-1">
+                            <ul className="space-y-2">
                               {groundingReport.judges.map((judge, judgeIdx) => {
                                 const stageLabel =
                                   judge.stage === "system_one"
@@ -1739,25 +1763,30 @@ export function PreChangeInvestigationViewer({
                                       ? "Fallback"
                                       : judge.stage;
                                 const totalTokens = judge.promptTokens + judge.completionTokens;
+                                const acceptedLabel =
+                                  judge.submittedCount > 0
+                                    ? `${judge.checkedCount}/${judge.submittedCount} accepted`
+                                    : `${judge.checkedCount} accepted`;
                                 return (
                                   <li key={`${judge.stage}-${judgeIdx}`} className="space-y-0.5">
-                                    <div className="flex items-start justify-between gap-2 font-mono text-3xs text-ink-dim">
-                                      <span className="break-words leading-snug text-ink">
-                                        {stageLabel} · {judge.model}
+                                    <div className="flex items-baseline justify-between gap-2">
+                                      <span className="min-w-0 text-2xs text-ink">
+                                        <span className="font-semibold">{stageLabel}</span>
+                                        <span className="text-ink-dim"> · </span>
+                                        <span className="break-all font-mono text-3xs text-ink-dim">
+                                          {judge.model}
+                                        </span>
                                         <span className="text-ink-faint"> ({judge.provider})</span>
                                       </span>
                                       <span
-                                        className="shrink-0 whitespace-nowrap"
+                                        className="shrink-0 font-mono text-3xs tabular-nums text-ink-dim"
                                         title={`${totalTokens} tokens`}
                                       >
-                                        {judge.submittedCount > 0
-                                          ? `${judge.checkedCount}/${judge.submittedCount} accepted`
-                                          : `${judge.checkedCount} accepted`}{" "}
-                                        · {judge.latencyMs} ms
+                                        {acceptedLabel} · {formatJudgeLatency(judge.latencyMs)}
                                       </span>
                                     </div>
                                     {judge.degradedReason && (
-                                      <p className="break-words text-3xs leading-snug text-ink-dim">
+                                      <p className="break-words text-2xs leading-snug text-ink-dim">
                                         {formatGroundingReason(judge.degradedReason)}
                                       </p>
                                     )}
@@ -1768,13 +1797,13 @@ export function PreChangeInvestigationViewer({
                           )}
                           {groundingReport?.degradationReason &&
                             groundingReport.judges.length === 0 && (
-                              <p className="break-words leading-snug text-ink-dim">
+                              <p className="break-words text-2xs leading-snug text-ink-dim">
                                 {formatGroundingReason(groundingReport.degradationReason)}
                               </p>
                             )}
                           {!groundingReport &&
                             confidenceSummary.verificationMode === "citation_only" && (
-                              <p className="leading-snug text-ink-dim">
+                              <p className="text-2xs leading-snug text-ink-dim">
                                 No semantic judge verdict was recorded; claims are citation-checked
                                 only.
                               </p>
