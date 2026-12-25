@@ -98,7 +98,7 @@ same underlying facts, evidence, provenance, and confidence.
 
 ### Integration
 - GitHub App (read-only MVP)
-- MCP Python SDK (Phase 7 — not yet implemented)
+- MCP Python SDK (Phase 9 — not yet implemented)
 
 ### Current Operational Architecture Matrix
 
@@ -117,7 +117,7 @@ same underlying facts, evidence, provenance, and confidence.
 | **Rate Limiting & LLM Cost Controls** | Redis rate limiter & usage accounting (`backend/app/core/rate_limit.py`, `app/tenancy/usage.py`) | `usage_records`, tenant monthly budgets | **Live** (PH6-11) |
 | **Response Cache & Audit Log** | Redis response cache & append-only audit service (`backend/app/core/cache.py`, `app/core/audit.py`) | Redis cache keys, `audit_logs` | **Live** (PH6-12) |
 | **Canonical Context Enrichment** | `ProjectContextBuilder` (`backend/app/context_builder/builder.py`) | Unified `ProjectContext` with human & agent projections | **Live** (PH3-05) |
-| **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline (`backend/app/investigation/`, `POST /api/v1/investigations/{id}/run`) | `investigations`, `evidence` | **Live** (Phase 4; Phase 7 MCP delivery not yet built) |
+| **Change Investigation Engine** | 12-Step Pre-Change Investigation Pipeline (`backend/app/investigation/`, `POST /api/v1/investigations/{id}/run`) | `investigations`, `evidence` | **Live** (Phase 4; Phase 9 MCP delivery not yet built) |
 
 ## 5. Repository Ingestion
 

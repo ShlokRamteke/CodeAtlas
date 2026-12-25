@@ -6,7 +6,7 @@ Measure whether CodeAtlas reliably improves pre-change understanding, validate i
 
 ## Prerequisites
 
-Core MVP workflow complete (Phases 1–6).
+Phases 1–7 complete (Phase 7 grounding & decision-model value in place).
 
 ## Tasks
 

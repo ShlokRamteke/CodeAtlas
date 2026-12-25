@@ -18,8 +18,10 @@ GitHub
 → bounded investigation engine
 → evidence verification
 → Pre-Change Investigation Brief
-→ SaaS UI / MCP
-→ evaluation
+→ SaaS UI
+→ grounding & evidence-selection hardening
+→ evaluation & production hardening
+→ MCP access
 ```
 
 ## Guiding Principles
@@ -95,7 +97,7 @@ Relevant code can be traced into its history and supporting engineering evidence
 Turn current-system, historical, and engineering context into the core **Pre-Change Investigation** workflow.
 
 > **Open item:** the focused "Why Does This Exist?" and "Feature Archaeology"
-> workflows are not implemented yet and are planned alongside the Phase 7 MCP
+> workflows are not implemented yet and are planned alongside the Phase 9 MCP
 > tools, so Phase 4's Definition of Done is not fully met.
 
 ### Structured Tasks
@@ -164,26 +166,32 @@ A developer can select a target, describe a proposed change, run an investigatio
 
 ---
 
-## Phase 7 — MCP Integration
+## Phase 7 — Grounding & Decision-Model Value (Planned)
 
 ### Goal
-Expose pre-change investigation capabilities to external AI coding assistants via Model Context Protocol (MCP).
+Make the optional System One decision-model layer add visible value to the core
+pre-change workflow — surfaced claim grounding, relevance-ranked evidence
+triage, cleaner constraint signal, and reliable hybrid/free operation — without
+replacing deterministic facts or the reasoning LLM's narrative.
 
-### Tools
-- `investigate_change(target, proposed_change)`
-- `get_change_context(target)`
-- `get_dependencies(entity_id)`
-- `trace_feature(feature_name)`
-- `search_history(query)`
-- `get_related_issues(symbol_or_path)`
-- `why_does_this_exist(symbol_or_path)`
+### Structured Tasks
+- **PH7-01 — Visible Claim Grounding & Hybrid Verification** *(Planned)*: Persist and surface per-claim semantic support plus honest `semantic | citation_only` verification state; add a bounded deterministic → local judge → OpenRouter/OpenAI-compatible fallback chain, usage accounting, and degradation reasons.
+- **PH7-02 — Pre-Reasoning Evidence Triage** *(Planned)*: Replace fixed gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`, `gathered_evidence[:6]`) with relevance-ranked/filtered evidence selection using typed decision checks or a local reranker, with deterministic ranking fallback; measure unsupported-claim rate, relevant-evidence recall, tokens, and latency.
+- **PH7-03 — Constraint & Invariant Gate Hardening** *(Planned)*: Turn the semantic invariant check into a real filter over regex-extracted and mined constraints; drop template/comment/quoted-example noise, keep governing vs superseded status correct, and preserve deterministic RFC 2119 extraction as fallback.
+- **PH7-04 — Decision-Model Reliability & Guardrails** *(Planned)*: Add a provider circuit breaker/cooldown for quota (429)/auth/timeout/repeated failures, persisted degradation metrics, and tests enforcing deterministic-layer precedence and LLM-only narrative synthesis.
+- **PH7-05 — Opt-in Indexing Enrichment Evaluation** *(Planned)*: Benchmark commit intent/defect tagging, symbol roles, and C4 container roles against heuristics on fixture repos; enable per-classifier only on measured gain, evaluate role-weighted risk only if precision supports it, and document the free/self-hosted serving path.
+
+### Guardrails
+- Deterministic layers stay authoritative: no decision models for Tree-sitter AST, imports/call graphs, PR/issue link extraction, co-change counts, Kamei metrics, or Shannon entropy.
+- The reasoning LLM alone turns verified evidence into the final narrative brief; decision models return typed `noul`/`choice`/`score` outputs only.
+- No hard provider dependency: offline, low-confidence, or quota-exhausted calls fall back to deterministic heuristics; indexing enrichment stays off by default until PH7-05 proves value.
 
 ### Done when
-External coding agents (Cursor, Claude Desktop, Windsurf) can invoke CodeAtlas to investigate a proposed change or understand code rationale.
+Semantic grounding is persisted, visible, and honest (`citation_only` when no judge ran); evidence triage measurably improves brief quality or cost; constraint noise is reduced by a real gate; and model failures degrade gracefully without slowing or failing indexing — or the layer is trimmed to only what earned its place.
 
 ---
 
-## Phase 8 — Evaluation & Production Hardening
+## Phase 8 — Evaluation & Production Hardening (Planned)
 
 ### Goal
 Measure whether the system reliably improves pre-change understanding and harden the system for real production use.
@@ -203,6 +211,28 @@ The benchmark is repeatable, investigation quality is measurable, model usage is
 
 ---
 
+## Phase 9 — MCP Integration (Planned; deferred until after Phase 8)
+
+### Goal
+Expose pre-change investigation capabilities to external AI coding assistants via Model Context Protocol (MCP). Sequenced after grounding/evaluation so MCP tools inherit verified, relevance-ranked evidence and stable contracts.
+
+### Prerequisites
+Phases 1–8 complete.
+
+### Tools
+- `investigate_change(target, proposed_change)`
+- `get_change_context(target)`
+- `get_dependencies(entity_id)`
+- `trace_feature(feature_name)`
+- `search_history(query)`
+- `get_related_issues(symbol_or_path)`
+- `why_does_this_exist(symbol_or_path)`
+
+### Done when
+External coding agents (Cursor, Claude Desktop, Windsurf) can invoke CodeAtlas to investigate a proposed change or understand code rationale.
+
+---
+
 ## Phase Documents
 
 - `phases/phase-01-foundation.md`
@@ -211,8 +241,9 @@ The benchmark is repeatable, investigation quality is measurable, model usage is
 - `phases/phase-04-change-investigation.md`
 - `phases/phase-05-semantic-indexing-decision-models.md`
 - `phases/phase-06-saas.md`
-- `phases/phase-07-mcp.md`
+- `phases/phase-07-grounding-decision-models.md`
 - `phases/phase-08-evaluation.md`
+- `phases/phase-09-mcp.md`
 
 ## Current Status
 

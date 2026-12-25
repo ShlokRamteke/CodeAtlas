@@ -2,15 +2,15 @@
 
 ## Current Phase
 
-Phase 6 &mdash; SaaS Experience & Core (Complete)
+Phase 6 &mdash; SaaS Experience & Core (Complete); next: Phase 7 &mdash; Grounding & Decision-Model Value
 
 ## Current Task
 
-PH6-12 Complete &mdash; Caching Layer & Security Audit Logging
+Roadmap updated &mdash; Phase 7 (Grounding & Decision-Model Value) planned; MCP deferred to Phase 9
 
 ## Status
 
-PHASE 6 COMPLETE &mdash; SaaS Experience & Core / Ready for Phase 7
+PHASE 6 COMPLETE &mdash; PHASE 7 PLANNED &mdash; MCP deferred to Phase 9
 
 
 
@@ -25,6 +25,11 @@ developer understand a proposed change before implementation.
 
 > Test counts recorded in individual entries below are point-in-time snapshots
 > from the session that logged them. The current full backend suite is 277 tests.
+
+- **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
+  - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
+  - Added `phases/phase-07-grounding-decision-models.md`; renumbered MCP Integration from Phase 7 to **Phase 9**, sequenced after Evaluation & Production Hardening (Phase 8), and updated cross-references in `ROADMAP.md`, `STATUS.md`, `ARCHITECTURE.md`, and Phase 4/8/9 docs.
+  - Guardrails recorded: deterministic layers stay authoritative, the reasoning LLM owns the narrative brief, no hard provider dependency, and indexing enrichment remains off by default until measured.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -420,8 +425,9 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Model Context Protocol (MCP) Integration.
+- **Phase 7**: Grounding & Decision-Model Value (PH7-01–PH7-05).
 - **Phase 8**: Evaluation & Production Hardening.
+- **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
 ## Blockers
 
@@ -429,11 +435,11 @@ None known.
 
 ## Next Action
 
-Begin Phase 7 — Model Context Protocol (MCP) Integration.
+Begin Phase 7 — PH7-01 (Visible Claim Grounding & Hybrid Verification), then PH7-02 (Pre-Reasoning Evidence Triage).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and
-are planned to ship alongside the Phase 7 MCP tools (`why_does_this_exist`,
+are planned to ship alongside the Phase 9 MCP tools (`why_does_this_exist`,
 `trace_feature`). Phase 4's Definition of Done is therefore not yet fully met.
 
 ## Session Rule
@@ -451,7 +457,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-12-07
+2026-12-25
 
 
 
