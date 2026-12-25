@@ -36,7 +36,7 @@ developer understand a proposed change before implementation.
   - Persisted `support_status` (`supported | unsupported | not_checked`) and `support_reason` on claims plus a `claim-grounding-report` evidence record (provider/model, counts, flagged claim IDs, judge attempts, latency, token usage, degradation reason); `_reconstruct_brief_data()` recovers the report and semantic unknown for projections. Unsupported `FACT` claims still downgrade to `INFERENCE` with lowered confidence.
   - Reports now distinguish `semantic` from `citation_only` mode honestly; frontend shows per-claim Supported / Not supported / Not checked badges, mode status, and computes groundedness from semantic support plus citation coverage while labelling citation-only checks `CITATION ONLY`.
   - Judge token usage feeds investigation usage totals and `investigation.run` audit metadata; human Markdown and dense agent JSON projections expose verification mode and per-claim support.
-  - Tests: 8 new tests in `backend/tests/test_claim_grounding.py`; updated `frontend/tests/investigationRisk.test.ts` (19 frontend tests pass); targeted backend tests pass; ruff clean; frontend typecheck, tests, and `next build` clean. Full backend suite verification pending final run.
+  - Tests: 8 new tests in `backend/tests/test_claim_grounding.py`; updated `frontend/tests/investigationRisk.test.ts` (19 frontend tests pass); targeted backend tests pass; full backend suite passed in CI (PR #53); ruff clean; frontend typecheck, tests, and `next build` clean.
   - Docs: `phases/phase-07-grounding-decision-models.md` PH7-01 checked off; `ARCHITECTURE.md` section 21 and `DECISIONS.md` ADR-025 updated.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
