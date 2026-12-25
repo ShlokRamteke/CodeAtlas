@@ -1,4 +1,8 @@
-# Phase 7 — MCP Integration
+# Phase 9 — MCP Integration
+
+> Sequenced after Phase 7 (Grounding & Decision-Model Value) and Phase 8
+> (Evaluation & Production Hardening), so MCP tools inherit verified,
+> relevance-ranked evidence and stable contracts.
 
 ## Goal
 
@@ -6,7 +10,7 @@ Expose pre-change investigation and software archaeology capabilities to AI codi
 
 ## Prerequisites
 
-Phases 4, 5, and 6 complete.
+Phases 1–8 complete (grounding, decision-model reliability, and evaluation/hardening in place).
 
 ## Tasks
 

@@ -95,7 +95,7 @@ Pre-Change Investigation Brief
 ### 2. Specialized Workflows
 
 > **Not implemented yet.** These two focused workflows remain open and are planned
-> to ship alongside the Phase 7 MCP tools (`why_does_this_exist`, `trace_feature`).
+> to ship alongside the Phase 9 MCP tools (`why_does_this_exist`, `trace_feature`).
 
 - [ ] **Pre-Change Investigation Brief** — Core product workflow: investigate a proposed change and generate a comprehensive brief.
 - [ ] **Why Does This Exist?** — Focused investigation: explain why a workaround, pattern, or dependency was introduced.
@@ -126,7 +126,7 @@ The engine produces a structured brief containing:
 
 > PH4-01–PH4-10 are complete, but this Definition of Done is **not yet fully met**:
 > the focused "Why Does This Exist?" and "Feature Archaeology" workflows above are
-> still open, and Phase 7 is sequenced to deliver them as MCP tools.
+> still open, and Phase 9 is sequenced to deliver them as MCP tools.
 
 - [ ] A developer can provide a proposed change and receive a grounded investigation brief covering affected scope, relationships, historical context, constraints, important signals, unknowns, and source evidence.
 - [ ] Quantitative change risk score (Kamei metrics + Shannon entropy + defect pressure) is computed deterministically without LLM calls.
