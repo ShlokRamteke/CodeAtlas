@@ -1100,7 +1100,7 @@ export function PreChangeInvestigationViewer({
           {selectedInv && synthesizedBrief ? (
             <div
               ref={briefRef}
-              className="brief-doc scroll-mt-24 space-y-0 border border-rule bg-panel p-5 sm:p-6"
+              className="brief-doc scroll-mt-[188px] space-y-0 border border-rule bg-panel p-5 sm:p-6 lg:scroll-mt-24"
             >
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}
               <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
@@ -1536,14 +1536,14 @@ export function PreChangeInvestigationViewer({
                   {/* PRIMARY SECTION 0: Unknowns, Risk Alerts & Confidence Meter */}
                   <div
                     data-brief-section="brief-signals"
-                    className="grid divide-y divide-rule border border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+                    className="grid divide-y divide-rule border border-rule xl:grid-cols-3 xl:divide-x xl:divide-y-0"
                   >
                     {!riskAlertsDismissed &&
                       (riskAlerts.length > 0 || knownUnknowns.length > 0) && (
                         <div
                           role="region"
                           aria-label="Unknowns and risk alerts"
-                          className="lg:col-span-2 bg-warn/10 p-5 space-y-3"
+                          className="xl:col-span-2 bg-warn/10 p-5 space-y-3"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
@@ -1646,7 +1646,7 @@ export function PreChangeInvestigationViewer({
                     <div
                       className={`p-5 space-y-4 ${
                         riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
-                          ? "lg:col-span-3"
+                          ? "xl:col-span-3"
                           : ""
                       }`}
                       aria-label="Model confidence and groundedness"
@@ -2694,7 +2694,7 @@ export function PreChangeInvestigationViewer({
                         )}
 
                         {reviewers.length > 0 ? (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3">
                             {reviewers.map((r: any, idx: number) => {
                               const name = r.author_name ?? r.authorName ?? "Unknown";
                               const email = r.author_email ?? r.authorEmail ?? "";
