@@ -149,3 +149,37 @@ def test_typescript_decorators_and_methods() -> None:
     assert any("Controller" in dec for dec in ctrl.decorators)
     assert "getPayments" in ctrl.method_names
     assert "createPayment" in ctrl.method_names
+
+
+def test_typescript_destructuring_skipped_and_symbol_names_capped() -> None:
+    parser = ASTCodeParser()
+    long_name = "VeryLongIdentifierName" * 16  # 368 chars
+    code = f"""
+    import {{ useTerrainState }} from './state';
+
+    export function TerrainCanvas() {{
+      const {{
+        activeSection: sec,
+        flightProgress: targetFlight,
+        serviceSubProgress: subProg,
+        isFlightMode: flightMode,
+        preset: activePreset,
+        motionEnabled: liveMotion,
+        hoverPulse: pulseId,
+        shockTrigger: shockId,
+      }} = useTerrainState();
+      const {long_name} = 1;
+      return null;
+    }}
+    """
+
+    result = parser.parse_code("src/components/TerrainCanvas.tsx", code)
+    names = [s.name for s in result.symbols]
+
+    assert "TerrainCanvas" in names
+    # Destructuring pattern must not become a multiline "symbol name".
+    assert not any("\n" in name for name in names)
+    assert not any(name.lstrip().startswith("{") for name in names)
+    # Even long identifiers stay within the symbols.name VARCHAR(255) contract.
+    assert all(len(name) <= 255 for name in names)
+    assert long_name[:255] in names

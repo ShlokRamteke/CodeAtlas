@@ -39,6 +39,10 @@ developer understand a proposed change before implementation.
   - Tests: 8 new tests in `backend/tests/test_claim_grounding.py`; updated `frontend/tests/investigationRisk.test.ts` (19 frontend tests pass); targeted backend tests pass; full backend suite passed in CI (PR #53); ruff clean; frontend typecheck, tests, and `next build` clean.
   - Docs: `phases/phase-07-grounding-decision-models.md` PH7-01 checked off; `ARCHITECTURE.md` section 21 and `DECISIONS.md` ADR-025 updated.
 
+- **Indexing fix — symbol name length overflow (PH7-01 verification blocker)**:
+  - TypeScript/JS destructuring bindings were emitted as multiline symbol names (e.g., 271-char object pattern in `TerrainCanvas.tsx`), overflowing `symbols.name VARCHAR(255)` and failing reindex jobs with `value too long for type character varying(255)`.
+  - Parser now skips object/array destructuring patterns for lexical declarations, caps any extracted symbol name at 255 characters, and ingestion clamps defensively; regression test added to `backend/tests/test_parser.py`.
+
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
 - **Clean-Room Reference Architecture & Licensing Assessment**:
