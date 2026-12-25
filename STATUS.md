@@ -2,15 +2,15 @@
 
 ## Current Phase
 
-Phase 6 &mdash; SaaS Experience & Core (Complete); next: Phase 7 &mdash; Grounding & Decision-Model Value
+Phase 7 &mdash; Grounding & Decision-Model Value (In Progress)
 
 ## Current Task
 
-Roadmap updated &mdash; Phase 7 (Grounding & Decision-Model Value) planned; MCP deferred to Phase 9
+PH7-01 Complete &mdash; Visible Claim Grounding & Hybrid Verification
 
 ## Status
 
-PHASE 6 COMPLETE &mdash; PHASE 7 PLANNED &mdash; MCP deferred to Phase 9
+IN PROGRESS &mdash; Phase 7 PH7-01 Complete / Ready for PH7-02
 
 
 
@@ -30,6 +30,14 @@ developer understand a proposed change before implementation.
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
   - Added `phases/phase-07-grounding-decision-models.md`; renumbered MCP Integration from Phase 7 to **Phase 9**, sequenced after Evaluation & Production Hardening (Phase 8), and updated cross-references in `ROADMAP.md`, `STATUS.md`, `ARCHITECTURE.md`, and Phase 4/8/9 docs.
   - Guardrails recorded: deterministic layers stay authoritative, the reasoning LLM owns the narrative brief, no hard provider dependency, and indexing enrichment remains off by default until measured.
+
+- **Phase 7 — Task PH7-01 (Visible Claim Grounding & Hybrid Verification)**:
+  - Added `backend/app/investigation/grounding.py`: layered deterministic citation validation → fast System One judge (Kev local or Clef hosted) → one bounded OpenAI-compatible/OpenRouter judge fallback with escaped, capped claim/citation snippets and strict JSON output.
+  - Persisted `support_status` (`supported | unsupported | not_checked`) and `support_reason` on claims plus a `claim-grounding-report` evidence record (provider/model, counts, flagged claim IDs, judge attempts, latency, token usage, degradation reason); `_reconstruct_brief_data()` recovers the report and semantic unknown for projections. Unsupported `FACT` claims still downgrade to `INFERENCE` with lowered confidence.
+  - Reports now distinguish `semantic` from `citation_only` mode honestly; frontend shows per-claim Supported / Not supported / Not checked badges, mode status, and computes groundedness from semantic support plus citation coverage while labelling citation-only checks `CITATION ONLY`.
+  - Judge token usage feeds investigation usage totals and `investigation.run` audit metadata; human Markdown and dense agent JSON projections expose verification mode and per-claim support.
+  - Tests: 8 new tests in `backend/tests/test_claim_grounding.py`; updated `frontend/tests/investigationRisk.test.ts` (19 frontend tests pass); targeted backend tests pass; ruff clean; frontend typecheck, tests, and `next build` clean. Full backend suite verification pending final run.
+  - Docs: `phases/phase-07-grounding-decision-models.md` PH7-01 checked off; `ARCHITECTURE.md` section 21 and `DECISIONS.md` ADR-025 updated.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -439,7 +447,7 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Grounding & Decision-Model Value (PH7-01–PH7-05).
+- **Phase 7**: Grounding & Decision-Model Value — PH7-01 complete; PH7-02 through PH7-05 remaining.
 - **Phase 8**: Evaluation & Production Hardening.
 - **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
@@ -449,7 +457,7 @@ None known.
 
 ## Next Action
 
-Begin Phase 7 — PH7-01 (Visible Claim Grounding & Hybrid Verification), then PH7-02 (Pre-Reasoning Evidence Triage).
+Continue Phase 7 — PH7-02 (Pre-Reasoning Evidence Triage).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and

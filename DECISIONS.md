@@ -578,3 +578,26 @@ Read-heavy architecture/timeline endpoints are repeatedly requested during inves
 **Trade-off**
 
 Audit writes add one insert/commit on repository-scoped requests. Cache invalidation is version-based rather than key deletion, so old entries remain until TTL expiry. Audit log retention/rotation and export are operational concerns for a later phase.
+
+---
+
+## ADR-025 — Layered Semantic Claim Grounding with Honest Citation-Only Mode
+
+**Status:** Accepted
+
+**Date:** 2026-12-25
+
+**Decision**
+
+1. Keep deterministic citation validation as the mandatory first gate in `InvestigationEngine.verify()`. Semantic judging is optional enrichment and must never fail an investigation.
+2. Verify cited claims through a bounded hybrid chain: one batched fast System One judge (`noul` entailment via configured Kev/Clef), then at most one OpenAI-compatible/OpenRouter judge fallback for unresolved cited claims. The fallback receives escaped, capped claim and cited-snippet content and must return strict JSON.
+3. Persist `support_status` (`supported | unsupported | not_checked`) and `support_reason` per claim, and persist a `claim-grounding-report` evidence record with verification mode, provider/model, counts, flagged claim IDs, judge attempts, latency, token usage, and degradation reason. Unsupported `FACT` claims downgrade to `INFERENCE` with lowered confidence.
+4. Report `semantic` mode only when at least one judge verdict was accepted; otherwise report `citation_only`. UI, Markdown, and agent projections must indicate citation-only verification explicitly and derive the groundedness summary from semantic support plus citation coverage rather than citation coverage alone.
+
+**Reason**
+
+The product promise is an evidence-backed pre-change brief. Checking only that cited evidence IDs exist allows a claim to cite a real but irrelevant snippet and still appear as a high-confidence fact. A fast, bounded semantic judge closes that gap without replacing deterministic facts or the reasoning LLM's narrative. An honest `citation_only` fallback keeps the system useful and truthful when no judge is configured or available.
+
+**Trade-off**
+
+Semantic verification adds an optional model dependency and latency when the LLM fallback is invoked. System One token usage is now included in investigation usage totals at configured estimate rates, so cost figures remain approximate. The persisted report adds one evidence row per investigation and legacy investigations without support fields display as citation-only until re-run.

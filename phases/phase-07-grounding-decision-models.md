@@ -28,20 +28,20 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 
 ### PH7-01 — Visible Claim Grounding & Hybrid Verification
 
-- [ ] Persist the claim-grounding report (provider/model, checked count,
+- [x] Persist the claim-grounding report (provider/model, checked count,
   unsupported claim IDs/reasons) alongside claims/evidence so
   `_reconstruct_brief_data()` and projections keep it.
-- [ ] Surface per-claim support (`supported | unsupported | not_checked`) and
+- [x] Surface per-claim support (`supported | unsupported | not_checked`) and
   honest verification mode (`semantic | citation_only`) in the brief and UI;
   base the groundedness summary on semantic support + citation coverage and stop
   labelling citation-only checks as semantic groundedness.
-- [ ] Add a bounded hybrid verification chain: deterministic citation validation
+- [x] Add a bounded hybrid verification chain: deterministic citation validation
   always runs; optional local judge (Kev or a small NLI model) first; existing
   OpenAI-compatible/OpenRouter provider as fallback for uncertain or unavailable
   local calls (one batched call, capped snippets, sanitized input).
-- [ ] Record judge provider, model, latency, token usage, and
+- [x] Record judge provider, model, latency, token usage, and
   failure/degradation reason in usage and audit records.
-- [ ] Keep unsupported `FACT` downgrade behavior and tests; never mark citations
+- [x] Keep unsupported `FACT` downgrade behavior and tests; never mark citations
   as semantically verified when only ID checks ran.
 
 ### PH7-02 — Pre-Reasoning Evidence Triage
