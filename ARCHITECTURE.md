@@ -249,8 +249,9 @@ flowchart LR
 - **Ranked Historical Evidence Synthesis**: Deterministic relevance scoring based on query matching, scope exactness, origin commit bonuses, and recency into structured `HistoricalEvidenceRecord` items.
 
 ### GitHub GraphQL Ingestion Protocol (`GitHubRepoFetcher`)
-- **Primary GraphQL v4 Queries**: When `GITHUB_TOKEN` is configured, repository metadata, commit histories, parent graphs, PRs, and issues are batched into single HTTP requests.
-- **REST v3 Fallback**: Seamless fallback when unauthenticated or for raw file content.
+- **Primary GraphQL v4 Queries**: When `GITHUB_TOKEN` is configured, repository metadata, commit histories, parent graphs, PRs, and issues are fetched via GraphQL. Commit history is paginated up to a default 100-commit window so ownership sees older file changes.
+- **REST Detail Hydration**: GraphQL does not expose per-commit changed file paths, so commit file changes are hydrated from REST commit details with bounded concurrency (8); reindex skips commits whose file changes are already stored.
+- **REST v3 Fallback**: Seamless fallback when unauthenticated or for raw file content; unauthenticated commit fallback stays capped at 30 commits to respect API rate limits.
 
 ## 9. Engineering Context (Phase 3 Implemented)
 

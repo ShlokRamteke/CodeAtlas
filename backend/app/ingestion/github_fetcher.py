@@ -16,6 +16,10 @@ from app.ingestion.engine import IGNORED_DIRS, SUPPORTED_EXTENSIONS
 logger = logging.getLogger(__name__)
 
 GITHUB_GRAPHQL_ENDPOINT = "https://api.github.com/graphql"
+DEFAULT_COMMIT_HISTORY_LIMIT = 100
+GRAPHQL_COMMIT_PAGE_SIZE = 100
+COMMIT_FILE_HYDRATION_CONCURRENCY = 8
+UNAUTHENTICATED_COMMIT_HISTORY_LIMIT = 30
 
 GRAPHQL_REPO_ARCHAEOLOGY_QUERY = """
 query RepoArchaeology(
@@ -33,6 +37,10 @@ query RepoArchaeology(
       target {
         ... on Commit {
           history(first: $numCommits) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
             nodes {
               oid
               message
@@ -115,6 +123,51 @@ query RepoArchaeology(
 }
 """
 
+GRAPHQL_COMMIT_HISTORY_QUERY = """
+query CommitHistory($owner: String!, $name: String!, $numCommits: Int!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef {
+      target {
+        ... on Commit {
+          history(first: $numCommits, after: $cursor) {
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+            nodes {
+              oid
+              message
+              committedDate
+              additions
+              deletions
+              author {
+                name
+                email
+                user {
+                  login
+                }
+              }
+              parents(first: 10) {
+                nodes {
+                  oid
+                }
+              }
+              associatedPullRequests(first: 5) {
+                nodes {
+                  number
+                  title
+                  state
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
 
 class GitHubRepoFetcher:
     """Fetcher for public and authenticated GitHub repositories supporting both GraphQL API v4 and REST API v3."""
@@ -128,6 +181,117 @@ class GitHubRepoFetcher:
         if not match:
             raise ValueError(f"Invalid GitHub repository URL or slug: '{url_or_slug}'")
         return match.group(1), match.group(2)
+
+    @staticmethod
+    def _parse_commit_nodes(commit_nodes: List[Dict[str, Any]]) -> List[ParsedCommit]:
+        parsed_commits: List[ParsedCommit] = []
+        for node in commit_nodes:
+            raw_date = node.get("committedDate")
+            try:
+                committed_at = (
+                    datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                    if raw_date
+                    else datetime.now(timezone.utc)
+                )
+            except Exception:
+                committed_at = datetime.now(timezone.utc)
+
+            author_obj = node.get("author") or {}
+            author_user = author_obj.get("user") or {}
+            author_name = author_obj.get("name") or author_user.get("login") or "Unknown"
+            author_email = author_obj.get("email") or "unknown@domain.com"
+            parent_hashes = [
+                p["oid"] for p in (node.get("parents") or {}).get("nodes", []) if "oid" in p
+            ]
+            parsed_commits.append(
+                ParsedCommit(
+                    commit_hash=node.get("oid", ""),
+                    author_name=author_name,
+                    author_email=author_email,
+                    committed_at=committed_at,
+                    message=node.get("message", ""),
+                    parent_hashes=parent_hashes,
+                    file_changes=[],
+                    insertions=int(node.get("additions", 0) or 0),
+                    deletions=int(node.get("deletions", 0) or 0),
+                )
+            )
+        return parsed_commits
+
+    async def _hydrate_commit_file_changes(
+        self,
+        owner: str,
+        repo: str,
+        commits: List[ParsedCommit],
+        github_token: Optional[str] = None,
+        known_commit_hashes: Optional[set[str]] = None,
+    ) -> None:
+        """Fill commit file changes via REST details with bounded concurrency.
+
+        GraphQL exposes commit stats but not changed file paths, so one REST detail call
+        per commit is still required unless that commit's file changes are already indexed.
+        """
+        known = known_commit_hashes or set()
+        pending = [c for c in commits if c.commit_hash and c.commit_hash not in known]
+        if not pending:
+            return
+
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "CodeAtlas-Agent",
+        }
+        active_token = github_token or os.getenv("GITHUB_TOKEN")
+        if active_token:
+            headers["Authorization"] = f"Bearer {active_token}"
+
+        semaphore = asyncio.Semaphore(COMMIT_FILE_HYDRATION_CONCURRENCY)
+
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+
+            async def fetch_changes(sha: str) -> List[ParsedFileChange]:
+                async with semaphore:
+                    try:
+                        detail_res = await client.get(
+                            f"https://api.github.com/repos/{owner}/{repo}/commits/{sha}",
+                            headers=headers,
+                        )
+                        if detail_res.status_code != 200:
+                            return []
+                        detail_data = detail_res.json()
+                        changes: List[ParsedFileChange] = []
+                        for f in detail_data.get("files", []):
+                            status_str = f.get("status", "modified")
+                            ctype = (
+                                ChangeType.ADDED
+                                if status_str == "added"
+                                else ChangeType.DELETED
+                                if status_str == "removed"
+                                else ChangeType.RENAMED
+                                if status_str == "renamed"
+                                else ChangeType.MODIFIED
+                            )
+                            changes.append(
+                                ParsedFileChange(
+                                    file_path=f.get("filename", ""),
+                                    change_type=ctype,
+                                    insertions=int(f.get("additions", 0) or 0),
+                                    deletions=int(f.get("deletions", 0) or 0),
+                                    old_path=f.get("previous_filename"),
+                                )
+                            )
+                        return changes
+                    except Exception:
+                        return []
+
+            results = await asyncio.gather(
+                *(fetch_changes(c.commit_hash) for c in pending), return_exceptions=True
+            )
+
+        for commit, changes in zip(pending, results):
+            if isinstance(changes, list) and changes:
+                commit.file_changes = changes
+                commit.insertions = sum(fc.insertions for fc in changes)
+                commit.deletions = sum(fc.deletions for fc in changes)
 
     async def execute_graphql_query(
         self,
@@ -179,23 +343,31 @@ class GitHubRepoFetcher:
         self,
         owner: str,
         repo: str,
-        max_commits: int = 30,
+        max_commits: int = DEFAULT_COMMIT_HISTORY_LIMIT,
         max_prs: int = 30,
         max_issues: int = 30,
         github_token: Optional[str] = None,
+        known_commit_hashes: Optional[set[str]] = None,
+        hydrate_commit_files: bool = True,
     ) -> Optional[Tuple[List[ParsedCommit], List[Any], List[Any]]]:
         """
-        Fetch Commits, Pull Requests, and Issues in a single batched GitHub GraphQL v4 query.
-        Returns (commits, pull_requests, issues) or None if GraphQL is unavailable.
+        Fetch Commits, Pull Requests, and Issues via GitHub GraphQL v4.
+
+        Commit history is paginated up to max_commits. Changed file paths are hydrated
+        from REST commit details only for commits not already indexed.
         """
         from app.history.historical_linker import ParsedIssue, ParsedPullRequest
 
+        remaining = max(0, max_commits)
+        if remaining == 0:
+            return [], [], []
+        page_size = min(remaining, GRAPHQL_COMMIT_PAGE_SIZE)
         data = await self.execute_graphql_query(
             GRAPHQL_REPO_ARCHAEOLOGY_QUERY,
             {
                 "owner": owner,
                 "name": repo,
-                "numCommits": max_commits,
+                "numCommits": page_size,
                 "numPRs": max_prs,
                 "numIssues": max_issues,
             },
@@ -208,101 +380,46 @@ class GitHubRepoFetcher:
         repo_data = data["repository"]
 
         # 1. Parse Commits
-        parsed_commits: List[ParsedCommit] = []
         default_branch_ref = repo_data.get("defaultBranchRef") or {}
         target = default_branch_ref.get("target") or {}
         history = target.get("history") or {}
-        commit_nodes = history.get("nodes") or []
+        commit_nodes = list(history.get("nodes") or [])
+        remaining -= len(commit_nodes)
+        page_info = history.get("pageInfo") or {}
 
-        for node in commit_nodes:
-            raw_date = node.get("committedDate")
-            try:
-                committed_at = (
-                    datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-                    if raw_date
-                    else datetime.now(timezone.utc)
-                )
-            except Exception:
-                committed_at = datetime.now(timezone.utc)
-
-            author_obj = node.get("author") or {}
-            author_user = author_obj.get("user") or {}
-            author_name = author_obj.get("name") or author_user.get("login") or "Unknown"
-            author_email = author_obj.get("email") or "unknown@domain.com"
-            parent_hashes = [
-                p["oid"] for p in node.get("parents", {}).get("nodes", []) if "oid" in p
-            ]
-            additions = int(node.get("additions", 0) or 0)
-            deletions = int(node.get("deletions", 0) or 0)
-
-            parsed_commits.append(
-                ParsedCommit(
-                    commit_hash=node.get("oid", ""),
-                    author_name=author_name,
-                    author_email=author_email,
-                    committed_at=committed_at,
-                    message=node.get("message", ""),
-                    parent_hashes=parent_hashes,
-                    file_changes=[],
-                    insertions=additions,
-                    deletions=deletions,
-                )
+        while remaining > 0 and page_info.get("hasNextPage") and page_info.get("endCursor"):
+            next_data = await self.execute_graphql_query(
+                GRAPHQL_COMMIT_HISTORY_QUERY,
+                {
+                    "owner": owner,
+                    "name": repo,
+                    "numCommits": min(remaining, GRAPHQL_COMMIT_PAGE_SIZE),
+                    "cursor": page_info["endCursor"],
+                },
+                github_token=github_token,
             )
+            if not next_data or not next_data.get("repository"):
+                break
+            next_target = (next_data["repository"].get("defaultBranchRef") or {}).get(
+                "target"
+            ) or {}
+            next_history = next_target.get("history") or {}
+            next_nodes = list(next_history.get("nodes") or [])
+            if not next_nodes:
+                break
+            commit_nodes.extend(next_nodes)
+            remaining -= len(next_nodes)
+            page_info = next_history.get("pageInfo") or {}
 
-        # Concurrently fetch commit file changes via GitHub REST
-        rest_headers = {
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "CodeAtlas-Agent",
-        }
-        active_token = github_token or os.getenv("GITHUB_TOKEN")
-        if active_token:
-            rest_headers["Authorization"] = f"Bearer {active_token}"
-
-        async def fetch_commit_file_changes(sha: str) -> List[ParsedFileChange]:
-            if not sha:
-                return []
-            try:
-                async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
-                    detail_res = await client.get(
-                        f"https://api.github.com/repos/{owner}/{repo}/commits/{sha}",
-                        headers=rest_headers,
-                    )
-                    if detail_res.status_code == 200:
-                        detail_data = detail_res.json()
-                        changes: List[ParsedFileChange] = []
-                        for f in detail_data.get("files", []):
-                            status_str = f.get("status", "modified")
-                            ctype = (
-                                ChangeType.ADDED
-                                if status_str == "added"
-                                else ChangeType.DELETED
-                                if status_str == "removed"
-                                else ChangeType.RENAMED
-                                if status_str == "renamed"
-                                else ChangeType.MODIFIED
-                            )
-                            changes.append(
-                                ParsedFileChange(
-                                    file_path=f.get("filename", ""),
-                                    change_type=ctype,
-                                    insertions=int(f.get("additions", 0) or 0),
-                                    deletions=int(f.get("deletions", 0) or 0),
-                                    old_path=f.get("previous_filename"),
-                                )
-                            )
-                        return changes
-            except Exception:
-                pass
-            return []
-
-        if parsed_commits:
-            file_fetch_tasks = [fetch_commit_file_changes(c.commit_hash) for c in parsed_commits]
-            commit_file_results = await asyncio.gather(*file_fetch_tasks, return_exceptions=True)
-            for idx, f_res in enumerate(commit_file_results):
-                if isinstance(f_res, list) and f_res:
-                    parsed_commits[idx].file_changes = f_res
-                    parsed_commits[idx].insertions = sum(fc.insertions for fc in f_res)
-                    parsed_commits[idx].deletions = sum(fc.deletions for fc in f_res)
+        parsed_commits = self._parse_commit_nodes(commit_nodes)
+        if parsed_commits and hydrate_commit_files:
+            await self._hydrate_commit_file_changes(
+                owner,
+                repo,
+                parsed_commits,
+                github_token=github_token,
+                known_commit_hashes=known_commit_hashes,
+            )
 
         # 2. Parse Pull Requests
         parsed_prs: List[ParsedPullRequest] = []
@@ -518,8 +635,9 @@ class GitHubRepoFetcher:
         self,
         owner: str,
         repo: str,
-        max_commits: int = 30,
+        max_commits: int = DEFAULT_COMMIT_HISTORY_LIMIT,
         github_token: Optional[str] = None,
+        known_commit_hashes: Optional[set[str]] = None,
     ) -> List[ParsedCommit]:
         """
         Fetch recent commit history via GitHub GraphQL API v4 (with REST fallback).
@@ -532,11 +650,18 @@ class GitHubRepoFetcher:
                 repo=repo,
                 max_commits=max_commits,
                 github_token=token,
+                known_commit_hashes=known_commit_hashes,
             )
             if bundle and bundle[0]:
                 return bundle[0]
 
-        # 2. Fallback to GitHub REST API
+        # 2. Fallback to GitHub REST API (stay within unauthenticated rate limits)
+        effective_limit = max_commits
+        if not token:
+            effective_limit = min(effective_limit, UNAUTHENTICATED_COMMIT_HISTORY_LIMIT)
+        if effective_limit <= 0:
+            return []
+
         headers = {
             "Accept": "application/vnd.github.v3+json",
             "User-Agent": "CodeAtlas",
@@ -547,78 +672,55 @@ class GitHubRepoFetcher:
         parsed_commits: List[ParsedCommit] = []
 
         async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            res = await client.get(
-                f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={max_commits}",
-                headers=headers,
-            )
-            if res.status_code != 200:
-                return []
-
-            commits_list = res.json()
-            for c in commits_list:
-                sha = c.get("sha", "")
-                commit_info = c.get("commit", {})
-                author_info = commit_info.get("author", {})
-                author_name = author_info.get("name", "Unknown")
-                author_email = author_info.get("email", "unknown@domain.com")
-                raw_date = author_info.get("date")
-                message = commit_info.get("message", "")
-
-                try:
-                    committed_at = (
-                        datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-                        if raw_date
-                        else datetime.now(timezone.utc)
-                    )
-                except Exception:
-                    committed_at = datetime.now(timezone.utc)
-
-                parent_hashes = [p.get("sha", "") for p in c.get("parents", [])]
-
-                # Fetch individual commit details to obtain changed files if needed
-                file_changes: List[ParsedFileChange] = []
-                try:
-                    detail_res = await client.get(
-                        f"https://api.github.com/repos/{owner}/{repo}/commits/{sha}",
-                        headers=headers,
-                    )
-                    if detail_res.status_code == 200:
-                        detail_data = detail_res.json()
-                        for f in detail_data.get("files", []):
-                            status_str = f.get("status", "modified")
-                            ctype = (
-                                ChangeType.ADDED
-                                if status_str == "added"
-                                else ChangeType.DELETED
-                                if status_str == "removed"
-                                else ChangeType.RENAMED
-                                if status_str == "renamed"
-                                else ChangeType.MODIFIED
-                            )
-                            file_changes.append(
-                                ParsedFileChange(
-                                    file_path=f.get("filename", ""),
-                                    change_type=ctype,
-                                    insertions=f.get("additions", 0),
-                                    deletions=f.get("deletions", 0),
-                                    old_path=f.get("previous_filename"),
-                                )
-                            )
-                except Exception:
-                    pass
-
-                parsed_commits.append(
-                    ParsedCommit(
-                        commit_hash=sha,
-                        author_name=author_name,
-                        author_email=author_email,
-                        committed_at=committed_at,
-                        message=message,
-                        parent_hashes=parent_hashes,
-                        file_changes=file_changes,
-                    )
+            page = 1
+            while len(parsed_commits) < effective_limit:
+                per_page = min(100, effective_limit - len(parsed_commits))
+                res = await client.get(
+                    f"https://api.github.com/repos/{owner}/{repo}/commits"
+                    f"?per_page={per_page}&page={page}",
+                    headers=headers,
                 )
+                if res.status_code != 200:
+                    break
+                commits_list = res.json()
+                if not isinstance(commits_list, list) or not commits_list:
+                    break
 
+                for c in commits_list:
+                    commit_info = c.get("commit", {})
+                    author_info = commit_info.get("author", {})
+                    raw_date = author_info.get("date")
+                    try:
+                        committed_at = (
+                            datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
+                            if raw_date
+                            else datetime.now(timezone.utc)
+                        )
+                    except Exception:
+                        committed_at = datetime.now(timezone.utc)
+                    parsed_commits.append(
+                        ParsedCommit(
+                            commit_hash=c.get("sha", ""),
+                            author_name=author_info.get("name", "Unknown"),
+                            author_email=author_info.get("email", "unknown@domain.com"),
+                            committed_at=committed_at,
+                            message=commit_info.get("message", ""),
+                            parent_hashes=[p.get("sha", "") for p in c.get("parents", [])],
+                            file_changes=[],
+                        )
+                    )
+
+                if len(commits_list) < per_page:
+                    break
+                page += 1
+
+        await self._hydrate_commit_file_changes(
+            owner,
+            repo,
+            parsed_commits,
+            github_token=token,
+            known_commit_hashes=known_commit_hashes,
+        )
         return parsed_commits
 
     async def fetch_public_repo_pull_requests(
@@ -635,8 +737,10 @@ class GitHubRepoFetcher:
             bundle = await self.fetch_repo_bundle_graphql(
                 owner=owner,
                 repo=repo,
+                max_commits=1,
                 max_prs=max_prs,
                 github_token=token,
+                hydrate_commit_files=False,
             )
             if bundle and bundle[1]:
                 return bundle[1]
@@ -731,8 +835,10 @@ class GitHubRepoFetcher:
             bundle = await self.fetch_repo_bundle_graphql(
                 owner=owner,
                 repo=repo,
+                max_commits=1,
                 max_issues=max_issues,
                 github_token=token,
+                hydrate_commit_files=False,
             )
             if bundle and bundle[2]:
                 return bundle[2]

@@ -47,6 +47,11 @@ developer understand a proposed change before implementation.
   - TypeScript/JS destructuring bindings were emitted as multiline symbol names (e.g., 271-char object pattern in `TerrainCanvas.tsx`), overflowing `symbols.name VARCHAR(255)` and failing reindex jobs with `value too long for type character varying(255)`.
   - Parser now skips object/array destructuring patterns for lexical declarations, caps any extracted symbol name at 255 characters, and ingestion clamps defensively; regression test added to `backend/tests/test_parser.py`.
 
+- **History indexing fix — full commit window for ownership**:
+  - `GitHubRepoFetcher` now paginates GraphQL commit history and raises the default window from 30 to 100 commits (`GRAPHQL_COMMIT_HISTORY_QUERY` with cursor) while still hydrating changed file paths via REST commit details.
+  - REST detail hydration uses bounded concurrency (8) and skips commits already stored with file changes; connect, worker reindex, and GitHub App sync pass existing commit hashes. Unauthenticated REST fallback stays capped at 30 commits to avoid rate-limit exhaustion; PR/issue-only bundle calls no longer hydrate commit files.
+  - Added fetcher tests for pagination, known-commit hydration skip, and guarded existing GraphQL test. Reindexed `developer-portfolio`: **58 commits** indexed (was 30), `api/help.ts` now has 2 commit-file rows, and ownership analyzer returns `Shlok Prashant Ramteke` / `SHR` (bus factor 2). Saved investigations keep their cached ownership snapshot until re-run.
+
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
 - **Clean-Room Reference Architecture & Licensing Assessment**:

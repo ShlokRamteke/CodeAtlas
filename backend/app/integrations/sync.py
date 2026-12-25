@@ -14,6 +14,7 @@ from app.history.historical_linker import HistoricalLinker
 from app.ingestion.engine import IngestionEngine
 from app.ingestion.github_fetcher import GitHubRepoFetcher
 from app.integrations.github_app import GitHubAppClient, is_read_only_permissions
+from app.models.commit import Commit
 from app.models.github_app import GitHubInstallation, GitHubInstallationRepository
 from app.models.pull_request import PullRequest, PullRequestState
 from app.models.repository import Repository, RepositoryStatus
@@ -248,10 +249,23 @@ async def sync_repository_task(repository_id: uuid.UUID, installation_id: int) -
             try:
                 linker = HistoricalLinker()
                 indexer = GitHistoryIndexer()
+                existing_commit_hashes = set(
+                    (
+                        await db.execute(
+                            select(Commit.commit_hash).where(
+                                Commit.repository_id == repository.id,
+                                Commit.files_changed_count > 0,
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
                 bundle = await fetcher.fetch_repo_bundle_graphql(
                     owner=repository.owner,
                     repo=repository.name,
                     github_token=token,
+                    known_commit_hashes=existing_commit_hashes,
                 )
                 if bundle:
                     commits, prs, issues = bundle
