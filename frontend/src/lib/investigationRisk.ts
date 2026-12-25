@@ -101,12 +101,7 @@ export function extractClaimGroundingReport(
     latencyMs: asNumber(judge?.latency_ms ?? judge?.latencyMs),
     promptTokens: asNumber(judge?.prompt_tokens ?? judge?.promptTokens),
     completionTokens: asNumber(judge?.completion_tokens ?? judge?.completionTokens),
-    submittedCount: asNumber(
-      judge?.submitted_count ??
-        judge?.submittedCount ??
-        judge?.checked_count ??
-        judge?.checkedCount
-    ),
+    submittedCount: asNumber(judge?.submitted_count ?? judge?.submittedCount),
     checkedCount: asNumber(judge?.checked_count ?? judge?.checkedCount),
     degradedReason: judge?.degraded_reason ?? judge?.degradedReason ?? null,
   }));
@@ -197,6 +192,43 @@ function groundednessForCoverage(coverage: number): GroundednessRating {
   if (coverage >= 0.9) return "HIGH";
   if (coverage >= 0.7) return "PARTIAL";
   return "LOW_COVERAGE";
+}
+
+/** Convert persisted grounding reason codes into concise human-readable copy. */
+export function formatGroundingReason(reason?: string | null): string {
+  if (!reason) return "";
+  const parts = reason
+    .split(";")
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const judgeLow = part.match(/^confidence_([0-9.]+)_below_threshold_([0-9.]+)$/);
+      if (judgeLow) {
+        const confidence = Math.round(Number(judgeLow[1]) * 100);
+        const threshold = Math.round(Number(judgeLow[2]) * 100);
+        return `low judge confidence (${confidence}% < ${threshold}%)`;
+      }
+      const fallbackLow = part.match(
+        /^LLM fallback confidence ([0-9.]+) below threshold ([0-9.]+)(?::\s*(.*))?$/
+      );
+      if (fallbackLow) {
+        const confidence = Math.round(Number(fallbackLow[1]) * 100);
+        const threshold = Math.round(Number(fallbackLow[2]) * 100);
+        const detail = fallbackLow[3] ? ` — ${fallbackLow[3]}` : "";
+        return `fallback judge not confident enough (${confidence}% < ${threshold}%)${detail}`;
+      }
+      if (part === "No cited evidence to verify.") return "";
+      if (part.startsWith("LLM fallback returned no verdict")) {
+        return "fallback judge returned no verdict";
+      }
+      if (part === "client_disabled") return "judge disabled";
+      if (part === "cloudflare_credentials_missing") return "judge credentials missing";
+      if (part === "llm_judge_skipped_model_budget_exhausted") return "judge skipped (call budget)";
+      if (part.startsWith("llm_judge_failed")) return "fallback judge failed";
+      if (part.startsWith("llm_judge_")) return "fallback judge unavailable";
+      return part.replace(/_/g, " ");
+    });
+  return Array.from(new Set(parts)).join(" · ");
 }
 
 export function claimSupportStatus(claim: InvestigationClaim): ClaimSupportStatus {

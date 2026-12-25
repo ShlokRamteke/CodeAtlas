@@ -65,6 +65,7 @@ import {
   deriveRoleImpacts,
   deriveUnindexedDependencies,
   extractClaimGroundingReport,
+  formatGroundingReason,
   summarizeClaimConfidence,
 } from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
@@ -810,6 +811,19 @@ export function PreChangeInvestigationViewer({
     confidenceSummary.groundedness !== "UNVERIFIED"
       ? `${groundednessTierLabel} · ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
       : groundednessTierLabel;
+  const verificationSummary =
+    confidenceSummary.verificationMode === "semantic"
+      ? groundingReport
+        ? `${groundingReport.model} · ${groundingReport.checkedCount}/${confidenceSummary.citedClaims} checked`
+        : "semantic judge"
+      : "citation only";
+  const unverifiedReasonText = unresolvedCitedReasons.entries
+    .map(({ reason, count }) => {
+      const formatted = formatGroundingReason(reason);
+      return formatted ? `${count > 1 ? `${count}× ` : ""}${formatted}` : "";
+    })
+    .filter(Boolean)
+    .join("; ");
 
   // Show one brief section at a time; the Contents rail switches it.
   useEffect(() => {
@@ -1685,86 +1699,88 @@ export function PreChangeInvestigationViewer({
 
                       {confidenceSummary.verificationMode === "semantic" &&
                         unresolvedCitedReasons.total > 0 && (
-                          <div className="space-y-1 border-t border-rule-soft pt-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="log-label">Not verified</span>
-                              <span className="font-mono text-2xs text-warn">
-                                {unresolvedCitedReasons.total} cited claim
-                                {unresolvedCitedReasons.total === 1 ? "" : "s"}
-                              </span>
-                            </div>
-                            <ul className="space-y-0.5">
-                              {unresolvedCitedReasons.entries.map(({ reason, count }) => (
-                                <li
-                                  key={reason}
-                                  className="break-words text-2xs leading-snug text-ink-dim"
-                                >
-                                  {count > 1 ? `${count}× ` : ""}
-                                  {reason}
-                                </li>
-                              ))}
-                            </ul>
+                          <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim">
+                            <span>Cited, not verified</span>
+                            <span className="text-warn" title={unverifiedReasonText || undefined}>
+                              {unresolvedCitedReasons.total}
+                            </span>
                           </div>
                         )}
 
-                      <div className="space-y-1.5 border-t border-rule-soft pt-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="log-label">Decision model</span>
-                          <span className="font-mono text-2xs text-ink-dim">
-                            {confidenceSummary.verificationMode === "semantic"
-                              ? groundingReport
-                                ? `${groundingReport.provider}/${groundingReport.model}`
-                                : "semantic judge"
-                              : "none · citation only"}
-                          </span>
-                        </div>
-                        {groundingReport && groundingReport.judges.length > 0 && (
-                          <ul className="space-y-1">
-                            {groundingReport.judges.map((judge, judgeIdx) => {
-                              const stageLabel =
-                                judge.stage === "system_one"
-                                  ? "Fast judge"
-                                  : judge.stage === "llm_fallback"
-                                    ? "LLM fallback"
-                                    : judge.stage;
-                              const tokens = judge.promptTokens + judge.completionTokens;
-                              return (
-                                <li key={`${judge.stage}-${judgeIdx}`} className="space-y-0.5">
-                                  <div className="flex items-start justify-between gap-2 font-mono text-3xs text-ink-dim">
-                                    <span className="break-words leading-snug text-ink">
-                                      {stageLabel} · {judge.model} ({judge.provider})
-                                    </span>
-                                    <span className="shrink-0 whitespace-nowrap">
-                                      {judge.submittedCount > 0
-                                        ? `${judge.checkedCount}/${judge.submittedCount} accepted`
-                                        : `${judge.checkedCount} accepted`}{" "}
-                                      · {judge.latencyMs} ms · {tokens} tok
-                                    </span>
-                                  </div>
-                                  {judge.degradedReason && (
-                                    <p className="break-words text-3xs leading-snug text-warn">
-                                      {judge.degradedReason}
-                                    </p>
-                                  )}
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                        {groundingReport?.degradationReason &&
-                          groundingReport.judges.length === 0 && (
-                            <p className="break-words text-3xs leading-snug text-ink-dim">
-                              {groundingReport.degradationReason}
-                            </p>
-                          )}
-                        {!groundingReport &&
-                          confidenceSummary.verificationMode === "citation_only" && (
-                            <p className="text-3xs leading-snug text-ink-dim">
-                              No semantic judge verdict was recorded; claims are citation-checked
-                              only.
-                            </p>
-                          )}
+                      <div className="flex items-center justify-between gap-2 border-t border-rule-soft pt-1.5 text-2xs font-mono text-ink-dim">
+                        <span>Decision model</span>
+                        <span className="truncate" title={verificationSummary}>
+                          {verificationSummary}
+                        </span>
                       </div>
+
+                      <details className="border-t border-rule-soft pt-1.5 text-2xs">
+                        <summary className="cursor-pointer select-none text-ink-dim hover:text-ink">
+                          Model details
+                        </summary>
+                        <div className="mt-1.5 space-y-1.5">
+                          {unresolvedCitedReasons.total > 0 && unverifiedReasonText && (
+                            <p className="break-words leading-snug text-ink-dim">
+                              <span className="font-mono text-warn">
+                                {unresolvedCitedReasons.total}
+                              </span>{" "}
+                              cited claim
+                              {unresolvedCitedReasons.total === 1 ? "" : "s"} not verified:{" "}
+                              {unverifiedReasonText}
+                            </p>
+                          )}
+                          {groundingReport && groundingReport.judges.length > 0 && (
+                            <ul className="space-y-1">
+                              {groundingReport.judges.map((judge, judgeIdx) => {
+                                const stageLabel =
+                                  judge.stage === "system_one"
+                                    ? "Fast judge"
+                                    : judge.stage === "llm_fallback"
+                                      ? "Fallback"
+                                      : judge.stage;
+                                const totalTokens = judge.promptTokens + judge.completionTokens;
+                                return (
+                                  <li key={`${judge.stage}-${judgeIdx}`} className="space-y-0.5">
+                                    <div className="flex items-start justify-between gap-2 font-mono text-3xs text-ink-dim">
+                                      <span className="break-words leading-snug text-ink">
+                                        {stageLabel} · {judge.model}
+                                        <span className="text-ink-faint"> ({judge.provider})</span>
+                                      </span>
+                                      <span
+                                        className="shrink-0 whitespace-nowrap"
+                                        title={`${totalTokens} tokens`}
+                                      >
+                                        {judge.submittedCount > 0
+                                          ? `${judge.checkedCount}/${judge.submittedCount} accepted`
+                                          : `${judge.checkedCount} accepted`}{" "}
+                                        · {judge.latencyMs} ms
+                                      </span>
+                                    </div>
+                                    {judge.degradedReason && (
+                                      <p className="break-words text-3xs leading-snug text-ink-dim">
+                                        {formatGroundingReason(judge.degradedReason)}
+                                      </p>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                          {groundingReport?.degradationReason &&
+                            groundingReport.judges.length === 0 && (
+                              <p className="break-words leading-snug text-ink-dim">
+                                {formatGroundingReason(groundingReport.degradationReason)}
+                              </p>
+                            )}
+                          {!groundingReport &&
+                            confidenceSummary.verificationMode === "citation_only" && (
+                              <p className="leading-snug text-ink-dim">
+                                No semantic judge verdict was recorded; claims are citation-checked
+                                only.
+                              </p>
+                            )}
+                        </div>
+                      </details>
                     </div>
                   </div>
 
@@ -2868,7 +2884,9 @@ export function PreChangeInvestigationViewer({
                                 <span
                                   className={`text-3xs font-semibold px-1.5 py-0.5 rounded-sm border ${supportBadgeClass}`}
                                   title={
-                                    claim.supportReason ||
+                                    (claim.supportReason
+                                      ? formatGroundingReason(claim.supportReason)
+                                      : "") ||
                                     (supportStatus === "not_checked"
                                       ? "No semantic judge verdict was recorded for this claim."
                                       : undefined)
@@ -2906,7 +2924,7 @@ export function PreChangeInvestigationViewer({
                                 (supportStatus === "unsupported" ||
                                   (claim.evidenceIds?.length || 0) > 0) && (
                                   <p className="break-words text-3xs leading-snug text-ink-dim">
-                                    {claim.supportReason}
+                                    {formatGroundingReason(claim.supportReason)}
                                   </p>
                                 )}
                               {claim.evidenceIds?.length > 0 && (

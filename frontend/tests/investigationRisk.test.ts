@@ -12,6 +12,7 @@ import {
   deriveRoleImpacts,
   deriveUnindexedDependencies,
   extractClaimGroundingReport,
+  formatGroundingReason,
   summarizeClaimConfidence,
 } from "../src/lib/investigationRisk";
 
@@ -437,4 +438,23 @@ test("extractClaimGroundingReport normalizes judges, counts, and claim reasons",
   assert.equal(report!.claimReasons["claim-1"].supportStatus, "supported");
   assert.equal(report!.claimReasons["claim-5"].supportStatus, "not_checked");
   assert.equal(report!.claimReasons["claim-5"].supportReason, "low confidence");
+});
+
+test("formatGroundingReason turns internal reason codes into concise copy", () => {
+  assert.equal(
+    formatGroundingReason("confidence_0.634_below_threshold_0.850"),
+    "low judge confidence (63% < 85%)"
+  );
+  assert.equal(
+    formatGroundingReason("No cited evidence to verify."),
+    ""
+  );
+  assert.equal(
+    formatGroundingReason(
+      "confidence_0.600_below_threshold_0.850; LLM fallback confidence 0.62 below threshold 0.85: cited evidence is ambiguous"
+    ),
+    "low judge confidence (60% < 85%) · fallback judge not confident enough (62% < 85%) — cited evidence is ambiguous"
+  );
+  assert.equal(formatGroundingReason("client_disabled"), "judge disabled");
+  assert.equal(formatGroundingReason(null), "");
 });
