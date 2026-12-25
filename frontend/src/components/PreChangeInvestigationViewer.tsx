@@ -64,6 +64,7 @@ import {
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
   deriveUnindexedDependencies,
+  extractClaimGroundingReport,
   summarizeClaimConfidence,
 } from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
@@ -623,20 +624,10 @@ export function PreChangeInvestigationViewer({
     };
   }, [repository.id, selectedInv?.id, targetFileKey]);
 
-  const groundingReport = useMemo(() => {
-    const ev = (selectedInv?.evidence || []).find(
-      (item) => item.sourceId === "claim-grounding-report"
-    );
-    const meta = (ev?.metadata || {}) as Record<string, unknown>;
-    if (typeof meta.mode !== "string") return null;
-    return {
-      mode: meta.mode,
-      provider: typeof meta.provider === "string" ? meta.provider : undefined,
-      model: typeof meta.model === "string" ? meta.model : undefined,
-      degradation_reason:
-        typeof meta.degradation_reason === "string" ? meta.degradation_reason : null,
-    };
-  }, [selectedInv?.evidence]);
+  const groundingReport = useMemo(
+    () => extractClaimGroundingReport(selectedInv?.evidence),
+    [selectedInv?.evidence]
+  );
 
   const confidenceSummary = useMemo(
     () =>
@@ -647,6 +638,19 @@ export function PreChangeInvestigationViewer({
       ),
     [selectedInv?.claims, selectedInv?.evidence, groundingReport]
   );
+
+  const unresolvedCitedReasons = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const claim of selectedInv?.claims || []) {
+      if (claimSupportStatus(claim) !== "not_checked") continue;
+      if (!claim.evidenceIds || claim.evidenceIds.length === 0) continue;
+      const reason = (claim.supportReason || "Semantic judge returned no verdict.").trim();
+      counts.set(reason, (counts.get(reason) || 0) + 1);
+    }
+    const entries = Array.from(counts.entries()).map(([reason, count]) => ({ reason, count }));
+    const total = entries.reduce((sum, entry) => sum + entry.count, 0);
+    return { entries, total };
+  }, [selectedInv?.claims]);
 
   const claimEvidenceGaps = useMemo(
     () => deriveClaimEvidenceGaps(selectedInv?.claims || [], selectedInv?.evidence || []),
@@ -795,12 +799,17 @@ export function PreChangeInvestigationViewer({
   const groundednessBadgeClass =
     confidenceSummary.groundedness === "HIGH"
       ? "bg-verd/10 text-verd border-verd/30"
-      : confidenceSummary.groundedness === "MODERATE"
+      : confidenceSummary.groundedness === "PARTIAL"
       ? "bg-panel text-warn border-warn/30"
-      : confidenceSummary.groundedness === "LOW"
+      : confidenceSummary.groundedness === "LOW_COVERAGE"
       ? "bg-panel text-iron border-iron/30"
       : "bg-panel-2 text-ink-dim border-rule";
-  const groundednessLabel = confidenceSummary.groundedness.replace("_", " ");
+  const groundednessTierLabel = confidenceSummary.groundedness.replace("_", " ");
+  const groundednessLabel =
+    confidenceSummary.verificationMode === "semantic" &&
+    confidenceSummary.groundedness !== "UNVERIFIED"
+      ? `${groundednessTierLabel} · ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+      : groundednessTierLabel;
 
   // Show one brief section at a time; the Contents rail switches it.
   useEffect(() => {
@@ -1661,7 +1670,7 @@ export function PreChangeInvestigationViewer({
                       <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim">
                         <span>
                           {confidenceSummary.verificationMode === "semantic"
-                            ? `Semantic support ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+                            ? `Supported ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
                             : "Verification: citation only"}
                         </span>
                         {confidenceSummary.verificationMode === "semantic" && (
@@ -1672,6 +1681,89 @@ export function PreChangeInvestigationViewer({
                               : ""}
                           </span>
                         )}
+                      </div>
+
+                      {confidenceSummary.verificationMode === "semantic" &&
+                        unresolvedCitedReasons.total > 0 && (
+                          <div className="space-y-1 border-t border-rule-soft pt-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="log-label">Not verified</span>
+                              <span className="font-mono text-2xs text-warn">
+                                {unresolvedCitedReasons.total} cited claim
+                                {unresolvedCitedReasons.total === 1 ? "" : "s"}
+                              </span>
+                            </div>
+                            <ul className="space-y-0.5">
+                              {unresolvedCitedReasons.entries.map(({ reason, count }) => (
+                                <li
+                                  key={reason}
+                                  className="break-words text-2xs leading-snug text-ink-dim"
+                                >
+                                  {count > 1 ? `${count}× ` : ""}
+                                  {reason}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                      <div className="space-y-1.5 border-t border-rule-soft pt-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="log-label">Decision model</span>
+                          <span className="font-mono text-2xs text-ink-dim">
+                            {confidenceSummary.verificationMode === "semantic"
+                              ? groundingReport
+                                ? `${groundingReport.provider}/${groundingReport.model}`
+                                : "semantic judge"
+                              : "none · citation only"}
+                          </span>
+                        </div>
+                        {groundingReport && groundingReport.judges.length > 0 && (
+                          <ul className="space-y-1">
+                            {groundingReport.judges.map((judge, judgeIdx) => {
+                              const stageLabel =
+                                judge.stage === "system_one"
+                                  ? "Fast judge"
+                                  : judge.stage === "llm_fallback"
+                                    ? "LLM fallback"
+                                    : judge.stage;
+                              const tokens = judge.promptTokens + judge.completionTokens;
+                              return (
+                                <li key={`${judge.stage}-${judgeIdx}`} className="space-y-0.5">
+                                  <div className="flex items-start justify-between gap-2 font-mono text-3xs text-ink-dim">
+                                    <span className="break-words leading-snug text-ink">
+                                      {stageLabel} · {judge.model} ({judge.provider})
+                                    </span>
+                                    <span className="shrink-0 whitespace-nowrap">
+                                      {judge.submittedCount > 0
+                                        ? `${judge.checkedCount}/${judge.submittedCount} accepted`
+                                        : `${judge.checkedCount} accepted`}{" "}
+                                      · {judge.latencyMs} ms · {tokens} tok
+                                    </span>
+                                  </div>
+                                  {judge.degradedReason && (
+                                    <p className="break-words text-3xs leading-snug text-warn">
+                                      {judge.degradedReason}
+                                    </p>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                        {groundingReport?.degradationReason &&
+                          groundingReport.judges.length === 0 && (
+                            <p className="break-words text-3xs leading-snug text-ink-dim">
+                              {groundingReport.degradationReason}
+                            </p>
+                          )}
+                        {!groundingReport &&
+                          confidenceSummary.verificationMode === "citation_only" && (
+                            <p className="text-3xs leading-snug text-ink-dim">
+                              No semantic judge verdict was recorded; claims are citation-checked
+                              only.
+                            </p>
+                          )}
                       </div>
                     </div>
                   </div>
@@ -2809,6 +2901,14 @@ export function PreChangeInvestigationViewer({
                               <p className="text-xs text-ink leading-relaxed font-sans">
                                 {claim.statement}
                               </p>
+                              {supportStatus !== "supported" &&
+                                claim.supportReason &&
+                                (supportStatus === "unsupported" ||
+                                  (claim.evidenceIds?.length || 0) > 0) && (
+                                  <p className="break-words text-3xs leading-snug text-ink-dim">
+                                    {claim.supportReason}
+                                  </p>
+                                )}
                               {claim.evidenceIds?.length > 0 && (
                                 <div
                                   className="flex flex-wrap items-center gap-1 pt-0.5"

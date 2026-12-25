@@ -11,6 +11,7 @@ import {
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
   deriveUnindexedDependencies,
+  extractClaimGroundingReport,
   summarizeClaimConfidence,
 } from "../src/lib/investigationRisk";
 
@@ -117,10 +118,10 @@ test("semantic groundedness tiers combine semantic support with citation coverag
   assert.equal(high.semanticUnsupportedClaims, 1);
 
   const moderate = summarizeClaimConfidence(withStatuses(7, 3), ev);
-  assert.equal(moderate.groundedness, "MODERATE");
+  assert.equal(moderate.groundedness, "PARTIAL");
 
   const low = summarizeClaimConfidence(withStatuses(5, 5), ev);
-  assert.equal(low.groundedness, "LOW");
+  assert.equal(low.groundedness, "LOW_COVERAGE");
 
   const unverified = summarizeClaimConfidence(withStatuses(0, 4), ev);
   assert.equal(unverified.groundedness, "UNVERIFIED");
@@ -132,7 +133,7 @@ test("semantic groundedness tiers combine semantic support with citation coverag
   );
   assert.equal(mixedCitation.citationCoverage, 0.5);
   assert.equal(mixedCitation.semanticSupportCoverage, 0.5);
-  assert.equal(mixedCitation.groundedness, "LOW");
+  assert.equal(mixedCitation.groundedness, "LOW_COVERAGE");
 });
 
 test("grounding report mode is honored and missing support fields count as not checked", () => {
@@ -145,7 +146,7 @@ test("grounding report mode is honored and missing support fields count as not c
   assert.equal(semantic.verificationMode, "semantic");
   assert.equal(semantic.semanticSupportedClaims, 1);
   assert.equal(semantic.semanticNotCheckedClaims, 1);
-  assert.equal(semantic.groundedness, "LOW");
+  assert.equal(semantic.groundedness, "LOW_COVERAGE");
 
   const citationOnly = summarizeClaimConfidence(claims, ev, { mode: "citation_only" });
   assert.equal(citationOnly.verificationMode, "citation_only");
@@ -358,4 +359,82 @@ test("deriveUnindexedDependencies normalizes package names", () => {
   assert.ok(!names.some((n) => n.startsWith("/")));
   // scoped duplicate collapses into a single entry with merged sources
   assert.equal(names.filter((n) => n === "@scope/pkg").length, 1);
+});
+
+// ---------------- extractClaimGroundingReport ----------------
+
+test("extractClaimGroundingReport returns null when no grounding report exists", () => {
+  assert.equal(extractClaimGroundingReport(undefined), null);
+  assert.equal(extractClaimGroundingReport([evidence({ id: "e1" })]), null);
+});
+
+test("extractClaimGroundingReport normalizes judges, counts, and claim reasons", () => {
+  const reportEv = evidence({
+    id: "ground-1",
+    sourceId: "claim-grounding-report",
+    sourceType: "doc",
+    metadata: {
+      mode: "semantic",
+      provider: "cloudflare",
+      model: "clef-flash",
+      checked_count: 4,
+      supported_count: 4,
+      unsupported_count: 0,
+      not_checked_count: 3,
+      flagged_unsupported: [],
+      latency_ms: 27467,
+      prompt_tokens: 1746,
+      completion_tokens: 1497,
+      degradation_reason: "1 cited claim(s) not semantically verified",
+      judges: [
+        {
+          stage: "system_one",
+          provider: "cloudflare",
+          model: "clef-flash",
+          latency_ms: 165,
+          prompt_tokens: 1087,
+          completion_tokens: 0,
+          submitted_count: 5,
+          checked_count: 4,
+          degraded_reason: "confidence_0.634_below_threshold_0.850",
+        },
+        {
+          stage: "llm_fallback",
+          provider: "openrouter",
+          model: "fallback-judge",
+          latency_ms: 27302,
+          prompt_tokens: 659,
+          completion_tokens: 1497,
+          submitted_count: 1,
+          checked_count: 0,
+          degraded_reason: "LLM fallback confidence 0.62 below threshold 0.85",
+        },
+      ],
+      claims: {
+        "claim-1": { support_status: "supported", support_reason: "ok" },
+        "claim-5": { support_status: "not_checked", support_reason: "low confidence" },
+      },
+    },
+  });
+
+  const report = extractClaimGroundingReport([reportEv]);
+  assert.ok(report);
+  assert.equal(report!.mode, "semantic");
+  assert.equal(report!.provider, "cloudflare");
+  assert.equal(report!.model, "clef-flash");
+  assert.equal(report!.checkedCount, 4);
+  assert.equal(report!.supportedCount, 4);
+  assert.equal(report!.unsupportedCount, 0);
+  assert.equal(report!.notCheckedCount, 3);
+  assert.equal(report!.latencyMs, 27467);
+  assert.equal(report!.promptTokens, 1746);
+  assert.equal(report!.completionTokens, 1497);
+  assert.equal(report!.judges.length, 2);
+  assert.equal(report!.judges[0].submittedCount, 5);
+  assert.equal(report!.judges[0].checkedCount, 4);
+  assert.equal(report!.judges[1].stage, "llm_fallback");
+  assert.equal(report!.judges[1].degradedReason, "LLM fallback confidence 0.62 below threshold 0.85");
+  assert.equal(report!.claimReasons["claim-1"].supportStatus, "supported");
+  assert.equal(report!.claimReasons["claim-5"].supportStatus, "not_checked");
+  assert.equal(report!.claimReasons["claim-5"].supportReason, "low confidence");
 });

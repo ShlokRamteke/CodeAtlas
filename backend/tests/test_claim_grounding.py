@@ -422,3 +422,60 @@ async def test_grounding_report_is_persisted_and_reconstructed(db_session):
     assert rebuilt["signals"]["claim_groundedness"]["mode"] == MODE_SEMANTIC
     assert rebuilt["signals"]["claim_groundedness"]["flagged_unsupported"] == ["claim-unsupported"]
     assert any("Semantic groundedness check flagged" in u for u in rebuilt["unknowns"])
+
+
+@pytest.mark.asyncio
+async def test_grounding_records_llm_fallback_outcome_in_claim_and_report():
+    claims = _claims()[:3]
+    system_one = MockSystemOneClient(confidence_threshold=0.85)
+    system_one.set_noul_response("claim_0", 0.96)
+    system_one.set_noul_response("claim_1", 0.96)
+    system_one.set_noul_response("claim_2", 0.60)
+
+    class LowConfidenceFallback:
+        provider_name = "openrouter"
+        model = "fallback-judge"
+
+        async def judge_claims(self, unresolved, evidence_catalog):
+            assert [c.id for c in unresolved] == ["claim-low-confidence"]
+            return (
+                {
+                    "claim-low-confidence": {
+                        "supported": False,
+                        "confidence": 0.62,
+                        "reason": "cited evidence is ambiguous",
+                    }
+                },
+                {
+                    "call_made": True,
+                    "prompt_tokens": 90,
+                    "completion_tokens": 15,
+                    "latency_ms": 25,
+                    "fallback_reason": None,
+                },
+            )
+
+    outcome = await verify_claim_grounding(
+        claims,
+        _evidence(),
+        system_one=system_one,
+        llm=LowConfidenceFallback(),
+        confidence_threshold=0.85,
+    )
+    report = outcome.report
+    low = claims[2]
+
+    assert low.support_status == SUPPORT_NOT_CHECKED
+    assert "confidence_0.600_below_threshold_0.850" in low.support_reason
+    assert "LLM fallback confidence 0.62 below threshold 0.85" in low.support_reason
+    assert "cited evidence is ambiguous" in low.support_reason
+
+    assert report["checked_count"] == 2
+    assert report["not_checked_count"] == 1
+    assert report["degradation_reason"] and "LLM fallback" in report["degradation_reason"]
+    assert report["judges"][0]["submitted_count"] == 3
+    assert report["judges"][0]["checked_count"] == 2
+    assert report["judges"][1]["stage"] == "llm_fallback"
+    assert report["judges"][1]["submitted_count"] == 1
+    assert report["judges"][1]["checked_count"] == 0
+    assert "LLM fallback confidence 0.62" in report["judges"][1]["degraded_reason"]

@@ -56,6 +56,16 @@ class GroundingOutcome:
     llm_latency_ms: int = 0
 
 
+def _append_support_reason(claim: InvestigationClaim, extra: Optional[str]) -> None:
+    extra_text = _truncate_reason(extra)
+    if not extra_text:
+        return
+    if not claim.support_reason:
+        claim.support_reason = extra_text
+    elif extra_text not in claim.support_reason:
+        claim.support_reason = _truncate_reason(f"{claim.support_reason}; {extra_text}")
+
+
 def _apply_verdict(
     claim: InvestigationClaim,
     *,
@@ -193,6 +203,7 @@ async def verify_claim_grounding(
                 "latency_ms": system_one_latency_ms,
                 "prompt_tokens": system_one_prompt_tokens,
                 "completion_tokens": system_one_completion_tokens,
+                "submitted_count": len(questions),
                 "checked_count": system_one_verdicts,
                 "degraded_reason": (
                     first_fallback_reason if system_one_verdicts < len(questions) else None
@@ -240,23 +251,25 @@ async def verify_claim_grounding(
             if fallback_reason:
                 degradation_reasons.append(str(fallback_reason))
 
+            fallback_notes: List[str] = []
             for claim in unresolved:
                 judgment = judgments.get(claim.id) if isinstance(judgments, dict) else None
                 if not judgment:
-                    if claim.support_reason is None:
-                        claim.support_reason = _truncate_reason(
-                            str(fallback_reason or "Semantic judge returned no verdict.")
-                        )
+                    note = "LLM fallback returned no verdict"
+                    if fallback_reason:
+                        note += f" ({fallback_reason})"
+                    _append_support_reason(claim, note)
+                    fallback_notes.append(note)
                     continue
                 supported = judgment.get("supported")
                 confidence = float(judgment.get("confidence") or 0.0)
                 reason = judgment.get("reason")
                 if not isinstance(supported, bool) or confidence < confidence_threshold:
-                    if claim.support_reason is None:
-                        claim.support_reason = _truncate_reason(
-                            reason
-                            or f"LLM judge confidence {confidence:.2f} below threshold {confidence_threshold:.2f}."
-                        )
+                    detail = f"LLM fallback confidence {confidence:.2f} below threshold {confidence_threshold:.2f}"
+                    if reason:
+                        detail += f": {reason}"
+                    _append_support_reason(claim, detail)
+                    fallback_notes.append(detail)
                     continue
                 _apply_verdict(
                     claim,
@@ -268,6 +281,11 @@ async def verify_claim_grounding(
                 llm_verdicts += 1
 
             if llm_call_made:
+                attempt_notes: List[str] = []
+                if llm_verdicts < len(unresolved):
+                    attempt_notes = list(fallback_notes)
+                    if fallback_reason and str(fallback_reason) not in attempt_notes:
+                        attempt_notes.insert(0, str(fallback_reason))
                 llm_attempt = {
                     "stage": "llm_fallback",
                     "provider": provider_name,
@@ -275,8 +293,13 @@ async def verify_claim_grounding(
                     "latency_ms": llm_latency_ms,
                     "prompt_tokens": llm_prompt_tokens,
                     "completion_tokens": llm_completion_tokens,
+                    "submitted_count": len(unresolved),
                     "checked_count": llm_verdicts,
-                    "degraded_reason": fallback_reason,
+                    "degraded_reason": (
+                        _truncate_reason("; ".join(dict.fromkeys(attempt_notes)))
+                        if attempt_notes
+                        else None
+                    ),
                 }
 
     # Finalize unresolved reasons and build the persisted report.

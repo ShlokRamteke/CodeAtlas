@@ -11,8 +11,8 @@ import { resolveClaimEvidence } from "./evidenceLinks";
 
 export type GroundednessRating =
   | "HIGH"
-  | "MODERATE"
-  | "LOW"
+  | "PARTIAL"
+  | "LOW_COVERAGE"
   | "UNVERIFIED"
   | "CITATION_ONLY";
 
@@ -39,6 +39,118 @@ export interface GroundingSignalLike {
   unsupported_count?: number;
   not_checked_count?: number;
   degradation_reason?: string | null;
+}
+
+export interface ClaimGroundingJudge {
+  stage: string;
+  provider: string;
+  model: string;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  submittedCount: number;
+  checkedCount: number;
+  degradedReason?: string | null;
+}
+
+export interface ClaimGroundingReportData {
+  mode: ClaimVerificationMode;
+  provider: string;
+  model: string;
+  checkedCount: number;
+  supportedCount: number;
+  unsupportedCount: number;
+  notCheckedCount: number;
+  flaggedUnsupported: string[];
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  degradationReason?: string | null;
+  judges: ClaimGroundingJudge[];
+  claimReasons: Record<
+    string,
+    { supportStatus: ClaimSupportStatus; supportReason?: string | null }
+  >;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+/** Normalize the persisted `claim-grounding-report` evidence metadata for the UI. */
+export function extractClaimGroundingReport(
+  evidence: EvidenceItem[] | undefined
+): ClaimGroundingReportData | null {
+  const groundingEv = (evidence || []).find(
+    (item) => item.sourceId === "claim-grounding-report"
+  );
+  const meta = (groundingEv?.metadata || {}) as Record<string, any>;
+  const modeRaw = meta.mode;
+  if (modeRaw !== "semantic" && modeRaw !== "citation_only") return null;
+
+  const rawJudges = Array.isArray(meta.judges) ? meta.judges : [];
+  const judges: ClaimGroundingJudge[] = rawJudges.map((judge: any) => ({
+    stage: asString(judge?.stage, "unknown"),
+    provider: asString(judge?.provider, "unknown"),
+    model: asString(judge?.model, "unknown"),
+    latencyMs: asNumber(judge?.latency_ms ?? judge?.latencyMs),
+    promptTokens: asNumber(judge?.prompt_tokens ?? judge?.promptTokens),
+    completionTokens: asNumber(judge?.completion_tokens ?? judge?.completionTokens),
+    submittedCount: asNumber(
+      judge?.submitted_count ??
+        judge?.submittedCount ??
+        judge?.checked_count ??
+        judge?.checkedCount
+    ),
+    checkedCount: asNumber(judge?.checked_count ?? judge?.checkedCount),
+    degradedReason: judge?.degraded_reason ?? judge?.degradedReason ?? null,
+  }));
+
+  const rawClaims =
+    meta.claims && typeof meta.claims === "object"
+      ? (meta.claims as Record<string, any>)
+      : {};
+  const claimReasons: ClaimGroundingReportData["claimReasons"] = {};
+  for (const [claimId, raw] of Object.entries(rawClaims)) {
+    const statusRaw = raw?.support_status ?? raw?.supportStatus;
+    const supportStatus: ClaimSupportStatus =
+      statusRaw === "supported" || statusRaw === "unsupported"
+        ? statusRaw
+        : "not_checked";
+    claimReasons[claimId] = {
+      supportStatus,
+      supportReason: raw?.support_reason ?? raw?.supportReason ?? null,
+    };
+  }
+
+  return {
+    mode: modeRaw,
+    provider: asString(meta.provider, "none"),
+    model: asString(meta.model, "none"),
+    checkedCount: asNumber(meta.checked_count ?? meta.checkedCount),
+    supportedCount: asNumber(meta.supported_count ?? meta.supportedCount),
+    unsupportedCount: asNumber(meta.unsupported_count ?? meta.unsupportedCount),
+    notCheckedCount: asNumber(meta.not_checked_count ?? meta.notCheckedCount),
+    flaggedUnsupported: Array.isArray(meta.flagged_unsupported)
+      ? meta.flagged_unsupported.map(String)
+      : [],
+    latencyMs: asNumber(meta.latency_ms ?? meta.latencyMs),
+    promptTokens: asNumber(meta.prompt_tokens ?? meta.promptTokens),
+    completionTokens: asNumber(meta.completion_tokens ?? meta.completionTokens),
+    degradationReason:
+      typeof meta.degradation_reason === "string"
+        ? meta.degradation_reason
+        : typeof meta.degradationReason === "string"
+          ? meta.degradationReason
+          : null,
+    judges,
+    claimReasons,
+  };
 }
 
 export interface ClaimEvidenceGap {
@@ -83,8 +195,8 @@ function claimConfidence(claim: InvestigationClaim): number {
 function groundednessForCoverage(coverage: number): GroundednessRating {
   if (coverage <= 0) return "UNVERIFIED";
   if (coverage >= 0.9) return "HIGH";
-  if (coverage >= 0.7) return "MODERATE";
-  return "LOW";
+  if (coverage >= 0.7) return "PARTIAL";
+  return "LOW_COVERAGE";
 }
 
 export function claimSupportStatus(claim: InvestigationClaim): ClaimSupportStatus {
