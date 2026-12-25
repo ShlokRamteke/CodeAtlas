@@ -1,5 +1,7 @@
 import type {
   ArchitectureOverview,
+  ClaimSupportStatus,
+  ClaimVerificationMode,
   CodeDependencyItem,
   ComponentOverviewItem,
   EvidenceItem,
@@ -7,7 +9,12 @@ import type {
 } from "@codeatlas/contracts";
 import { resolveClaimEvidence } from "./evidenceLinks";
 
-export type GroundednessRating = "HIGH" | "MODERATE" | "LOW" | "UNVERIFIED";
+export type GroundednessRating =
+  | "HIGH"
+  | "MODERATE"
+  | "LOW"
+  | "UNVERIFIED"
+  | "CITATION_ONLY";
 
 export interface ClaimConfidenceSummary {
   modelConfidence: number;
@@ -15,7 +22,23 @@ export interface ClaimConfidenceSummary {
   groundedness: GroundednessRating;
   totalClaims: number;
   citedClaims: number;
-  unsupportedClaims: number;
+  uncitedClaims: number;
+  semanticSupportedClaims: number;
+  semanticUnsupportedClaims: number;
+  semanticNotCheckedClaims: number;
+  semanticSupportCoverage: number;
+  verificationMode: ClaimVerificationMode;
+}
+
+export interface GroundingSignalLike {
+  mode?: string;
+  provider?: string;
+  model?: string;
+  checked_count?: number;
+  supported_count?: number;
+  unsupported_count?: number;
+  not_checked_count?: number;
+  degradation_reason?: string | null;
 }
 
 export interface ClaimEvidenceGap {
@@ -57,11 +80,19 @@ function claimConfidence(claim: InvestigationClaim): number {
   return 0.4;
 }
 
-function groundednessForCoverage(coverage: number, totalClaims: number): GroundednessRating {
-  if (totalClaims === 0 || coverage <= 0) return "UNVERIFIED";
+function groundednessForCoverage(coverage: number): GroundednessRating {
+  if (coverage <= 0) return "UNVERIFIED";
   if (coverage >= 0.9) return "HIGH";
   if (coverage >= 0.7) return "MODERATE";
   return "LOW";
+}
+
+export function claimSupportStatus(claim: InvestigationClaim): ClaimSupportStatus {
+  if (!claim.evidenceIds || claim.evidenceIds.length === 0) return "not_checked";
+  if (claim.supportStatus === "supported" || claim.supportStatus === "unsupported") {
+    return claim.supportStatus;
+  }
+  return "not_checked";
 }
 
 function componentRole(component: ComponentOverviewItem): string | null {
@@ -91,10 +122,11 @@ function dependencyPackageName(targetPath: string): string | null {
   return target.split("/")[0];
 }
 
-/** Aggregate claim confidence and evidence-citation coverage for the confidence meter. */
+/** Aggregate claim confidence, citation coverage, and semantic support for the confidence meter. */
 export function summarizeClaimConfidence(
   claims: InvestigationClaim[],
-  evidence: EvidenceItem[]
+  evidence: EvidenceItem[],
+  grounding?: GroundingSignalLike | null
 ): ClaimConfidenceSummary {
   const totalClaims = claims.length;
   if (totalClaims === 0) {
@@ -104,7 +136,12 @@ export function summarizeClaimConfidence(
       groundedness: "UNVERIFIED",
       totalClaims: 0,
       citedClaims: 0,
-      unsupportedClaims: 0,
+      uncitedClaims: 0,
+      semanticSupportedClaims: 0,
+      semanticUnsupportedClaims: 0,
+      semanticNotCheckedClaims: 0,
+      semanticSupportCoverage: 0,
+      verificationMode: "citation_only",
     };
   }
 
@@ -115,13 +152,49 @@ export function summarizeClaimConfidence(
   ).length;
   const citationCoverage = citedClaims / totalClaims;
 
+  let semanticSupportedClaims = 0;
+  let semanticUnsupportedClaims = 0;
+  for (const claim of claims) {
+    const status = claimSupportStatus(claim);
+    if (status === "supported") semanticSupportedClaims += 1;
+    else if (status === "unsupported") semanticUnsupportedClaims += 1;
+  }
+  const semanticNotCheckedClaims =
+    totalClaims - semanticSupportedClaims - semanticUnsupportedClaims;
+  const semanticSupportCoverage = semanticSupportedClaims / totalClaims;
+
+  const hasSemanticVerdicts =
+    semanticSupportedClaims + semanticUnsupportedClaims > 0;
+  const verificationMode: ClaimVerificationMode =
+    grounding?.mode === "citation_only"
+      ? "citation_only"
+      : grounding?.mode === "semantic" || hasSemanticVerdicts
+        ? "semantic"
+        : "citation_only";
+
+  let groundedness: GroundednessRating;
+  if (verificationMode === "semantic") {
+    // Semantic groundedness requires both valid citations and positive support;
+    // unsupported / not-checked claims pull the rating down.
+    groundedness = groundednessForCoverage(
+      Math.min(citationCoverage, semanticSupportCoverage)
+    );
+  } else {
+    groundedness = "CITATION_ONLY";
+  }
+
   return {
     modelConfidence: clamp01(modelConfidence),
     citationCoverage,
-    groundedness: groundednessForCoverage(citationCoverage, totalClaims),
+    groundedness,
     totalClaims,
     citedClaims,
-    unsupportedClaims: totalClaims - citedClaims,
+    uncitedClaims: totalClaims - citedClaims,
+    semanticSupportedClaims,
+    semanticUnsupportedClaims,
+    semanticNotCheckedClaims,
+    semanticSupportCoverage,
+    verificationMode,
   };
 }
 

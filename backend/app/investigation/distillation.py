@@ -509,13 +509,27 @@ class TokenBudgetDistiller:
             )
 
         # Verified Findings & Claims
+        grounding_sig = signals.get("claim_groundedness", {})
         if claims and shed_tier < 5:
             claim_lines = []
+            if grounding_sig:
+                g_mode = grounding_sig.get("mode", "citation_only")
+                claim_lines.append(
+                    f"> Claim verification: **{str(g_mode).replace('_', ' ')}** — "
+                    f"{grounding_sig.get('supported_count', 0)} supported, "
+                    f"{grounding_sig.get('unsupported_count', 0)} unsupported, "
+                    f"{grounding_sig.get('not_checked_count', 0)} not checked."
+                )
             for c in claims[:4] if shed_tier >= 2 else claims:
                 st = c.get("statement", "") if isinstance(c, dict) else c.statement
                 cl = c.get("classification", "fact") if isinstance(c, dict) else c.classification
                 cl_val = cl.value if hasattr(cl, "value") else str(cl)
-                claim_lines.append(f"- `[{cl_val.upper()}]` {st}")
+                support = (
+                    c.get("support_status", "not_checked")
+                    if isinstance(c, dict)
+                    else getattr(c, "support_status", "not_checked")
+                )
+                claim_lines.append(f"- `[{cl_val.upper()}]` {st} _(support: {support})_")
             sections.append("### 💡 Verified Claims\n" + "\n".join(claim_lines))
 
         # Evidence Records (Tier 1 priority shedding - shed first)
@@ -711,7 +725,12 @@ class TokenBudgetDistiller:
                 st = c.get("statement", "") if isinstance(c, dict) else c.statement
                 cl = c.get("classification", "fact") if isinstance(c, dict) else c.classification
                 cl_val = cl.value if hasattr(cl, "value") else str(cl)
-                claims_data.append({"type": cl_val, "statement": st})
+                support = (
+                    c.get("support_status", "not_checked")
+                    if isinstance(c, dict)
+                    else getattr(c, "support_status", "not_checked")
+                )
+                claims_data.append({"type": cl_val, "statement": st, "support_status": support})
 
         # Concurrent overlaps block
         overlap_sig = signals.get("concurrent_overlaps", {})
@@ -849,6 +868,23 @@ class TokenBudgetDistiller:
         else:
             ownership_block = {}
 
+        grounding_sig = signals.get("claim_groundedness", {})
+        grounding_block = (
+            {
+                "mode": grounding_sig.get("mode", "citation_only"),
+                "provider": grounding_sig.get("provider", "none"),
+                "model": grounding_sig.get("model", "none"),
+                "checked_count": grounding_sig.get("checked_count", 0),
+                "supported_count": grounding_sig.get("supported_count", 0),
+                "unsupported_count": grounding_sig.get("unsupported_count", 0),
+                "not_checked_count": grounding_sig.get("not_checked_count", 0),
+                "flagged_unsupported": grounding_sig.get("flagged_unsupported", []),
+                "degradation_reason": grounding_sig.get("degradation_reason"),
+            }
+            if grounding_sig
+            else None
+        )
+
         # Assemble dense JSON
         dense = {
             "_schema": "codeatlas.pre_change_brief.v1",
@@ -866,6 +902,7 @@ class TokenBudgetDistiller:
             "constraints": constraints_block,
             "checks": (recommended_checks if shed_tier < 4 else recommended_checks[:3]),
             "claims": claims_data,
+            "claim_grounding": grounding_block,
             "evidence_refs": evidence_block,
             "unknowns": unknowns if shed_tier < 3 else unknowns[:2],
         }

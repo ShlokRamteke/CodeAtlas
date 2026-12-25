@@ -7,6 +7,7 @@ import type {
   InvestigationClaim,
 } from "@codeatlas/contracts";
 import {
+  claimSupportStatus,
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
   deriveUnindexedDependencies,
@@ -39,8 +40,10 @@ test("summarizeClaimConfidence returns UNVERIFIED for zero claims", () => {
   const summary = summarizeClaimConfidence([], []);
   assert.equal(summary.totalClaims, 0);
   assert.equal(summary.groundedness, "UNVERIFIED");
+  assert.equal(summary.verificationMode, "citation_only");
   assert.equal(summary.modelConfidence, 0);
   assert.equal(summary.citationCoverage, 0);
+  assert.equal(summary.uncitedClaims, 0);
 });
 
 test("summarizeClaimConfidence averages claim confidence and clamps to [0,1]", () => {
@@ -53,9 +56,11 @@ test("summarizeClaimConfidence averages claim confidence and clamps to [0,1]", (
   assert.equal(summary.modelConfidence, 0.5);
   assert.equal(summary.totalClaims, 3);
   assert.equal(summary.citedClaims, 2);
-  assert.equal(summary.unsupportedClaims, 1);
+  assert.equal(summary.uncitedClaims, 1);
   assert.ok(Math.abs(summary.citationCoverage - 2 / 3) < 1e-9);
-  assert.equal(summary.groundedness, "LOW");
+  // Without semantic support fields, the summary is honestly citation-only.
+  assert.equal(summary.verificationMode, "citation_only");
+  assert.equal(summary.groundedness, "CITATION_ONLY");
 });
 
 test("summarizeClaimConfidence applies conservative fallbacks when confidence is absent", () => {
@@ -67,25 +72,114 @@ test("summarizeClaimConfidence applies conservative fallbacks when confidence is
   const summary = summarizeClaimConfidence(claims, [evidence({ id: "e1" })]);
   // fact=0.9, inference=0.7, unknown=0.4 -> mean 2/3
   assert.ok(Math.abs(summary.modelConfidence - 2 / 3) < 1e-9);
-  assert.equal(summary.groundedness, "HIGH");
+  assert.equal(summary.verificationMode, "citation_only");
+  assert.equal(summary.groundedness, "CITATION_ONLY");
 });
 
-test("groundedness tiers map citation coverage thresholds", () => {
+test("citation-only checks are never labelled as semantic groundedness", () => {
   const ev = [evidence({ id: "e1" })];
-  const cited = (n: number, total: number) =>
-    Array.from({ length: total }, (_, i) =>
-      claim({ id: `c${i}`, evidenceIds: i < n ? ["e1"] : [] })
+  const claims = [
+    claim({ id: "c1", evidenceIds: ["e1"] }),
+    claim({ id: "c2", evidenceIds: ["e1"] }),
+  ];
+  const summary = summarizeClaimConfidence(claims, ev);
+  assert.equal(summary.citationCoverage, 1);
+  assert.equal(summary.verificationMode, "citation_only");
+  assert.equal(summary.groundedness, "CITATION_ONLY");
+});
+
+test("semantic groundedness tiers combine semantic support with citation coverage", () => {
+  const ev = [evidence({ id: "e1" })];
+  const withStatuses = (
+    supported: number,
+    unsupported: number,
+    notChecked = 0,
+    cited: boolean[] = []
+  ) => {
+    const statuses = [
+      ...Array(supported).fill("supported"),
+      ...Array(unsupported).fill("unsupported"),
+      ...Array(notChecked).fill("not_checked"),
+    ];
+    return statuses.map((status, i) =>
+      claim({
+        id: `c${i}`,
+        evidenceIds: cited[i] === false ? [] : ["e1"],
+        supportStatus: status,
+      })
     );
-  assert.equal(summarizeClaimConfidence(cited(9, 10), ev).groundedness, "HIGH");
-  assert.equal(summarizeClaimConfidence(cited(7, 10), ev).groundedness, "MODERATE");
-  assert.equal(summarizeClaimConfidence(cited(5, 10), ev).groundedness, "LOW");
-  assert.equal(summarizeClaimConfidence(cited(0, 4), ev).groundedness, "UNVERIFIED");
+  };
+
+  const high = summarizeClaimConfidence(withStatuses(9, 1), ev);
+  assert.equal(high.verificationMode, "semantic");
+  assert.equal(high.groundedness, "HIGH");
+  assert.equal(high.semanticSupportedClaims, 9);
+  assert.equal(high.semanticUnsupportedClaims, 1);
+
+  const moderate = summarizeClaimConfidence(withStatuses(7, 3), ev);
+  assert.equal(moderate.groundedness, "MODERATE");
+
+  const low = summarizeClaimConfidence(withStatuses(5, 5), ev);
+  assert.equal(low.groundedness, "LOW");
+
+  const unverified = summarizeClaimConfidence(withStatuses(0, 4), ev);
+  assert.equal(unverified.groundedness, "UNVERIFIED");
+
+  // Uncited claims reduce effective groundedness even when other claims are supported.
+  const mixedCitation = summarizeClaimConfidence(
+    withStatuses(2, 0, 0, [true, true]).concat(withStatuses(0, 0, 2, [false, false])),
+    ev
+  );
+  assert.equal(mixedCitation.citationCoverage, 0.5);
+  assert.equal(mixedCitation.semanticSupportCoverage, 0.5);
+  assert.equal(mixedCitation.groundedness, "LOW");
+});
+
+test("grounding report mode is honored and missing support fields count as not checked", () => {
+  const ev = [evidence({ id: "e1" })];
+  const claims = [
+    claim({ id: "a", evidenceIds: ["e1"], supportStatus: "supported" }),
+    claim({ id: "b", evidenceIds: ["e1"] }),
+  ];
+  const semantic = summarizeClaimConfidence(claims, ev, { mode: "semantic" });
+  assert.equal(semantic.verificationMode, "semantic");
+  assert.equal(semantic.semanticSupportedClaims, 1);
+  assert.equal(semantic.semanticNotCheckedClaims, 1);
+  assert.equal(semantic.groundedness, "LOW");
+
+  const citationOnly = summarizeClaimConfidence(claims, ev, { mode: "citation_only" });
+  assert.equal(citationOnly.verificationMode, "citation_only");
+  assert.equal(citationOnly.groundedness, "CITATION_ONLY");
+});
+
+test("claimSupportStatus requires cited evidence and preserves semantic verdicts", () => {
+  assert.equal(claimSupportStatus(claim({ id: "a", evidenceIds: [] })), "not_checked");
+  assert.equal(
+    claimSupportStatus(
+      claim({ id: "a", evidenceIds: [], supportStatus: "supported" })
+    ),
+    "not_checked"
+  );
+  assert.equal(
+    claimSupportStatus(
+      claim({ id: "a", evidenceIds: ["e1"], supportStatus: "supported" })
+    ),
+    "supported"
+  );
+  assert.equal(
+    claimSupportStatus(
+      claim({ id: "a", evidenceIds: ["e1"], supportStatus: "unsupported" })
+    ),
+    "unsupported"
+  );
 });
 
 test("citation resolution supports legacy logical evidence IDs", () => {
   const claims = [claim({ id: "x", evidenceIds: ["ev-code-1"] })];
   const summary = summarizeClaimConfidence(claims, [evidence({ id: "uuid-123" })]);
   assert.equal(summary.citedClaims, 1);
+  assert.equal(summary.uncitedClaims, 0);
+  assert.equal(summary.verificationMode, "citation_only");
 });
 
 // ---------------- deriveClaimEvidenceGaps ----------------

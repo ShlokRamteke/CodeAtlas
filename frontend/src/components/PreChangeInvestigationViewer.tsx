@@ -60,6 +60,7 @@ import { InvestigationEntryFlow } from "./InvestigationEntryFlow";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { claimProvenance, evidenceLink } from "@/lib/evidenceLinks";
 import {
+  claimSupportStatus,
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
   deriveUnindexedDependencies,
@@ -622,9 +623,29 @@ export function PreChangeInvestigationViewer({
     };
   }, [repository.id, selectedInv?.id, targetFileKey]);
 
+  const groundingReport = useMemo(() => {
+    const ev = (selectedInv?.evidence || []).find(
+      (item) => item.sourceId === "claim-grounding-report"
+    );
+    const meta = (ev?.metadata || {}) as Record<string, unknown>;
+    if (typeof meta.mode !== "string") return null;
+    return {
+      mode: meta.mode,
+      provider: typeof meta.provider === "string" ? meta.provider : undefined,
+      model: typeof meta.model === "string" ? meta.model : undefined,
+      degradation_reason:
+        typeof meta.degradation_reason === "string" ? meta.degradation_reason : null,
+    };
+  }, [selectedInv?.evidence]);
+
   const confidenceSummary = useMemo(
-    () => summarizeClaimConfidence(selectedInv?.claims || [], selectedInv?.evidence || []),
-    [selectedInv?.claims, selectedInv?.evidence]
+    () =>
+      summarizeClaimConfidence(
+        selectedInv?.claims || [],
+        selectedInv?.evidence || [],
+        groundingReport
+      ),
+    [selectedInv?.claims, selectedInv?.evidence, groundingReport]
   );
 
   const claimEvidenceGaps = useMemo(
@@ -779,6 +800,7 @@ export function PreChangeInvestigationViewer({
       : confidenceSummary.groundedness === "LOW"
       ? "bg-panel text-iron border-iron/30"
       : "bg-panel-2 text-ink-dim border-rule";
+  const groundednessLabel = confidenceSummary.groundedness.replace("_", " ");
 
   // Show one brief section at a time; the Contents rail switches it.
   useEffect(() => {
@@ -1573,9 +1595,13 @@ export function PreChangeInvestigationViewer({
                         </div>
                         <span
                           className={`text-3xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm border ${groundednessBadgeClass}`}
-                          title="Groundedness is derived from the share of claims backed by cited evidence."
+                          title={
+                            confidenceSummary.verificationMode === "semantic"
+                              ? "Groundedness combines semantic claim support with citation coverage."
+                              : "Citation-only verification: no semantic judge verdict was recorded for these claims."
+                          }
                         >
-                          {confidenceSummary.groundedness}
+                          {groundednessLabel}
                         </span>
                       </div>
 
@@ -1625,14 +1651,27 @@ export function PreChangeInvestigationViewer({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-2xs font-mono text-ink-dim pt-1 border-t border-rule-soft">
+                      <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim pt-1 border-t border-rule-soft">
                         <span>
                           {confidenceSummary.citedClaims}/{confidenceSummary.totalClaims} claims
                           cited
                         </span>
+                        <span>{confidenceSummary.uncitedClaims} uncited</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-2xs font-mono text-ink-dim">
                         <span>
-                          {confidenceSummary.unsupportedClaims} unsupported
+                          {confidenceSummary.verificationMode === "semantic"
+                            ? `Semantic support ${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+                            : "Verification: citation only"}
                         </span>
+                        {confidenceSummary.verificationMode === "semantic" && (
+                          <span>
+                            {confidenceSummary.semanticUnsupportedClaims} unsupported
+                            {confidenceSummary.semanticNotCheckedClaims > 0
+                              ? ` · ${confidenceSummary.semanticNotCheckedClaims} not checked`
+                              : ""}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -2688,7 +2727,9 @@ export function PreChangeInvestigationViewer({
                       <span className="text-xs text-ink-faint">
                         {isFallbackInvestigation(selectedInv)
                           ? "Deterministic Analysis"
-                          : "Verified via Bounded Engine"}
+                          : confidenceSummary.verificationMode === "semantic"
+                          ? "Semantically checked"
+                          : "Citation check only"}
                       </span>
                     </div>
 
@@ -2698,6 +2739,19 @@ export function PreChangeInvestigationViewer({
                           const isFact = claim.classification === "fact";
                           const isInf = claim.classification === "inference";
                           const gap = claimGapById.get(claim.id);
+                          const supportStatus = claimSupportStatus(claim);
+                          const supportLabel =
+                            supportStatus === "supported"
+                              ? "Supported"
+                              : supportStatus === "unsupported"
+                              ? "Not supported"
+                              : "Not checked";
+                          const supportBadgeClass =
+                            supportStatus === "supported"
+                              ? "bg-verd/10 text-verd border-verd/20"
+                              : supportStatus === "unsupported"
+                              ? "bg-panel text-iron border-iron/30"
+                              : "bg-panel-2 text-ink-dim border-rule";
                           const claimConfidencePct =
                             typeof claim.confidence === "number"
                               ? Math.round(Math.min(1, Math.max(0, claim.confidence)) * 100)
@@ -2719,7 +2773,18 @@ export function PreChangeInvestigationViewer({
                                 >
                                   {claim.classification}
                                 </span>
-                                <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`text-3xs font-semibold px-1.5 py-0.5 rounded-sm border ${supportBadgeClass}`}
+                                  title={
+                                    claim.supportReason ||
+                                    (supportStatus === "not_checked"
+                                      ? "No semantic judge verdict was recorded for this claim."
+                                      : undefined)
+                                  }
+                                >
+                                  {supportLabel}
+                                </span>
+                                <div className="ml-auto flex items-center gap-1.5">
                                   {gap && (
                                     <span
                                       className="text-3xs font-semibold uppercase px-1.5 py-0.5 rounded-sm bg-panel text-warn border border-warn/30"

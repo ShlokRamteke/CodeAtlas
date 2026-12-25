@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 import httpx
@@ -8,8 +9,10 @@ import httpx
 from app.core.config import settings
 from app.investigation.intent import NormalizedChangeIntent
 from app.investigation.prompts import (
+    ClaimGroundingLLMOutput,
     PlannerLLMOutput,
     ReasonerLLMOutput,
+    build_claim_grounding_prompt,
     build_planner_prompt,
     build_reasoner_prompt,
 )
@@ -35,9 +38,20 @@ class LLMProvider(Protocol):
         self, claims: List[InvestigationClaim], evidence_catalog: List[Dict[str, Any]]
     ) -> Tuple[List[InvestigationClaim], Dict[str, int]]: ...
 
+    async def judge_claims(
+        self, claims: List[InvestigationClaim], evidence_catalog: List[Dict[str, Any]]
+    ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]: ...
+
+
+MAX_JUDGE_CLAIMS = 20
+MAX_JUDGE_EVIDENCE_PER_CLAIM = 3
+MAX_JUDGE_SNIPPET_CHARS = 600
+
 
 class MockLLMProvider:
     """Deterministic offline mock LLM provider for unit and integration testing."""
+
+    provider_name = "mock"
 
     def __init__(
         self,
@@ -144,6 +158,17 @@ class MockLLMProvider:
 
         return verified_claims, {"prompt_tokens": 80, "completion_tokens": 30}
 
+    async def judge_claims(
+        self, claims: List[InvestigationClaim], evidence_catalog: List[Dict[str, Any]]
+    ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
+        return {}, {
+            "call_made": False,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": 0,
+            "fallback_reason": "mock_provider_has_no_remote_judge",
+        }
+
 
 def extract_json_payload(raw_text: str) -> str:
     """Extract clean JSON string from raw model output, stripping markdown fences."""
@@ -164,6 +189,8 @@ def extract_json_payload(raw_text: str) -> str:
 
 class OpenRouterLLMProvider:
     """Production provider connecting to OpenRouter API with prompt formatting and schema validation."""
+
+    provider_name = "openrouter"
 
     def __init__(
         self,
@@ -442,9 +469,113 @@ class OpenRouterLLMProvider:
             )
         return verified, {"prompt_tokens": 0, "completion_tokens": 0}
 
+    async def judge_claims(
+        self, claims: List[InvestigationClaim], evidence_catalog: List[Dict[str, Any]]
+    ) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Any]]:
+        """Bounded single-call LLM fallback judge for claims unresolved by the fast judge.
+
+        Returns (judgments_by_claim_id, info). Each judgment has:
+        {"supported": bool, "confidence": float, "reason": str}.
+        """
+        started = time.perf_counter()
+        info: Dict[str, Any] = {
+            "call_made": False,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": 0,
+            "fallback_reason": None,
+        }
+        cited_claims = [c for c in claims if c.evidence_ids]
+        if not cited_claims:
+            info["fallback_reason"] = "no_cited_claims"
+            return {}, info
+        if not self.api_key:
+            info["fallback_reason"] = "llm_judge_missing_api_key"
+            return {}, info
+
+        lookup: Dict[str, Dict[str, Any]] = {}
+        for ev in evidence_catalog:
+            for key in (str(ev.get("id") or ""), str(ev.get("source_id") or "")):
+                if key and key not in lookup:
+                    lookup[key] = ev
+
+        selected = cited_claims[:MAX_JUDGE_CLAIMS]
+        if len(cited_claims) > MAX_JUDGE_CLAIMS:
+            info["fallback_reason"] = "llm_judge_claim_limit_exceeded"
+
+        payload: List[Dict[str, Any]] = []
+        for claim in selected:
+            citations: List[Dict[str, Any]] = []
+            for eid in claim.evidence_ids[:MAX_JUDGE_EVIDENCE_PER_CLAIM]:
+                ev = lookup.get(str(eid))
+                if ev is None:
+                    continue
+                citations.append(
+                    {
+                        "id": str(eid),
+                        "source": str(ev.get("source_id") or ev.get("path") or ""),
+                        "title": str(ev.get("title") or ""),
+                        "snippet": str(ev.get("content") or ev.get("snippet") or "")[
+                            :MAX_JUDGE_SNIPPET_CHARS
+                        ],
+                    }
+                )
+            if citations:
+                payload.append(
+                    {
+                        "claim_id": str(claim.id),
+                        "statement": str(claim.statement)[:1000],
+                        "citations": citations,
+                    }
+                )
+
+        if not payload:
+            info["fallback_reason"] = "llm_judge_no_citable_evidence"
+            return {}, info
+
+        sys_prompt, user_msg = build_claim_grounding_prompt(payload)
+        requested_ids = {item["claim_id"] for item in payload}
+
+        try:
+            info["call_made"] = True
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                data = await self._post_chat_completion(
+                    client,
+                    [
+                        {"role": "system", "content": sys_prompt},
+                        {"role": "user", "content": user_msg},
+                    ],
+                )
+            usage = data.get("usage") or {}
+            info["prompt_tokens"] = int(usage.get("prompt_tokens") or 0)
+            info["completion_tokens"] = int(usage.get("completion_tokens") or 0)
+
+            raw_text = data["choices"][0]["message"]["content"]
+            parsed = ClaimGroundingLLMOutput.model_validate_json(extract_json_payload(raw_text))
+            judgments: Dict[str, Dict[str, Any]] = {}
+            for j in parsed.judgments:
+                if j.claim_id not in requested_ids:
+                    continue
+                judgments[j.claim_id] = {
+                    "supported": bool(j.supported),
+                    "confidence": max(0.0, min(1.0, float(j.confidence))),
+                    "reason": (j.reason or "")[:240],
+                }
+            if not judgments and info["fallback_reason"] is None:
+                info["fallback_reason"] = "llm_judge_empty_output"
+            return judgments, info
+        except Exception as exc:  # noqa: BLE001 - grounding must never fail investigation
+            logger.warning("LLM claim grounding fallback failed: %s", exc)
+            info["fallback_reason"] = f"llm_judge_failed:{type(exc).__name__}"
+            return {}, info
+        finally:
+            info["latency_ms"] = int((time.perf_counter() - started) * 1000)
+
 
 class OpenAILLMProvider(OpenRouterLLMProvider):
     """OpenAI compatibility subclass defaulting to OpenAI API base URL."""
+
+    provider_name = "openai"
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None):
         super().__init__(

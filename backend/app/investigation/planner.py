@@ -31,6 +31,7 @@ from app.history.guarding_tests import (
 from app.investigation.blast_radius import BlastRadiusAnalyzer
 from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.decomposition import ChangeDecomposer
+from app.investigation.grounding import verify_claim_grounding
 from app.investigation.intent import (
     ACTION_VERBS,
     COMMON_STOPWORDS,
@@ -57,7 +58,6 @@ from app.models.investigation import Investigation, InvestigationStatus
 from app.models.source_file import SourceFile
 from app.models.symbol import Symbol
 from app.semantic.client import SystemOneClient
-from app.semantic.systemone import NoulQuestion, SystemOneQuestion
 
 logger = logging.getLogger(__name__)
 
@@ -953,8 +953,10 @@ class InvestigationEngine:
     async def verify(self, state: InvestigationState) -> List[InvestigationClaim]:
         """Step 5: Claim Verification against Gathered Evidence.
 
-        Combines deterministic citation-ID checking with optional System One (Clef)
-        semantic entailment gating so hallucinated citations are downgraded.
+        Deterministic citation-ID validation always runs first. Optional semantic
+        grounding then tries the configured fast System One judge (local Kev/Clef)
+        and falls back to one bounded LLM judge call for unresolved claims. When no
+        semantic verdict is accepted, the report honestly records citation_only.
         """
         state.step = InvestigationStep.VERIFY
 
@@ -969,64 +971,36 @@ class InvestigationEngine:
                     completion_tokens=tokens.get("completion_tokens", 0),
                 )
 
-        if verified_claims and self.system_one._unavailable_reason() is None:
-            evidence_lookup = {
-                str(e.get("id") or e.get("source_id")): e for e in state.gathered_evidence
-            }
-            questions: Dict[str, SystemOneQuestion] = {}
-            fallbacks: Dict[str, bool] = {}
-            claim_index_by_qid: Dict[str, int] = {}
-            cited_ids_used: Set[str] = set()
+        outcome = await verify_claim_grounding(
+            verified_claims,
+            state.gathered_evidence,
+            system_one=self.system_one,
+            llm=self.llm,
+            allow_llm_fallback=state.can_call_model,
+            confidence_threshold=getattr(self.system_one, "confidence_threshold", 0.85),
+        )
 
-            for idx, claim in enumerate(verified_claims):
-                if not claim.evidence_ids:
-                    continue
-                q_id = f"claim_{idx}"
-                questions[q_id] = NoulQuestion(
-                    instructions=(
-                        f"Does the cited evidence ({', '.join(claim.evidence_ids)}) "
-                        f"support this claim: {claim.statement}"
-                    )
-                )
-                fallbacks[q_id] = True
-                claim_index_by_qid[q_id] = idx
-                cited_ids_used.update(str(eid) for eid in claim.evidence_ids)
+        if outcome.llm_call_made and state.can_call_model:
+            state.record_model_call(
+                prompt_tokens=outcome.llm_prompt_tokens,
+                completion_tokens=outcome.llm_completion_tokens,
+            )
+        elif outcome.llm_call_made:
+            # Budget changed between check and call is not expected; still account tokens.
+            state.token_usage["prompt_tokens"] += outcome.llm_prompt_tokens
+            state.token_usage["completion_tokens"] += outcome.llm_completion_tokens
+            state.token_usage["total_tokens"] += (
+                outcome.llm_prompt_tokens + outcome.llm_completion_tokens
+            )
 
-            if questions:
-                cited_evidence_state = {}
-                for eid in sorted(cited_ids_used):
-                    ev = evidence_lookup.get(eid)
-                    if ev is not None:
-                        cited_evidence_state[eid] = {
-                            "source": ev.get("source_id"),
-                            "title": ev.get("title"),
-                            "snippet": str(ev.get("content") or ev.get("snippet") or "")[:1200],
-                        }
+        if outcome.system_one_prompt_tokens or outcome.system_one_completion_tokens:
+            state.token_usage["prompt_tokens"] += outcome.system_one_prompt_tokens
+            state.token_usage["completion_tokens"] += outcome.system_one_completion_tokens
+            state.token_usage["total_tokens"] += (
+                outcome.system_one_prompt_tokens + outcome.system_one_completion_tokens
+            )
 
-                entailment = await self.system_one.evaluate_batch(
-                    state={"cited_evidence": cited_evidence_state},
-                    questions=questions,
-                    fallbacks=fallbacks,
-                )
-                flagged_unsupported: List[str] = []
-                for q_id, idx in claim_index_by_qid.items():
-                    res = entailment.get(q_id)
-                    if res is not None and res.accepted and res.value is False:
-                        claim = verified_claims[idx]
-                        flagged_unsupported.append(claim.id)
-                        if claim.classification == ClaimClassification.FACT:
-                            claim.classification = ClaimClassification.INFERENCE
-                        claim.confidence = min(
-                            claim.confidence, round(max(0.2, 1.0 - res.confidence), 3)
-                        )
-
-                state.gathered_signals["claim_groundedness"] = {
-                    "provider": self.system_one.provider,
-                    "model": self.system_one.model,
-                    "checked_count": len(questions),
-                    "flagged_unsupported": flagged_unsupported,
-                }
-
+        state.gathered_signals["claim_groundedness"] = outcome.report
         state.claims = verified_claims
         return verified_claims
 
@@ -1226,6 +1200,38 @@ class InvestigationEngine:
                 }
                 state.gathered_evidence.append(ev_changes)
 
+            grounding_report = state.gathered_signals.get("claim_groundedness")
+            if grounding_report:
+                g_mode = grounding_report.get("mode", "citation_only")
+                g_title = (
+                    f"Claim Grounding ({g_mode.replace('_', ' ')}): "
+                    f"{grounding_report.get('supported_count', 0)} supported, "
+                    f"{grounding_report.get('unsupported_count', 0)} unsupported, "
+                    f"{grounding_report.get('not_checked_count', 0)} not checked"
+                )
+                g_snippet = (
+                    f"Verification mode: {g_mode}. "
+                    f"Provider: {grounding_report.get('provider', 'none')}/"
+                    f"{grounding_report.get('model', 'none')}. "
+                    f"Checked {grounding_report.get('checked_count', 0)} claims semantically."
+                )
+                if grounding_report.get("flagged_unsupported"):
+                    g_snippet += " Flagged unsupported: " + ", ".join(
+                        str(x) for x in grounding_report["flagged_unsupported"][:5]
+                    )
+                if grounding_report.get("degradation_reason"):
+                    g_snippet += f" Degradation: {grounding_report['degradation_reason']}"
+                ev_grounding = {
+                    "id": f"ev-grounding-{len(state.gathered_evidence) + 1}",
+                    "source_type": EvidenceSourceType.DOC,
+                    "source_id": "claim-grounding-report",
+                    "title": g_title[:510],
+                    "snippet": g_snippet[:1000],
+                    "confidence": 1.0,
+                    "extra_metadata": grounding_report,
+                }
+                state.gathered_evidence.append(ev_grounding)
+
             # Persist Evidence records and align claim citations with persisted IDs.
             logical_to_persisted_ids: Dict[str, str] = {}
             for ev_data in state.gathered_evidence:
@@ -1256,6 +1262,8 @@ class InvestigationEngine:
                         logical_to_persisted_ids.get(eid, eid) for eid in c.evidence_ids
                     ],
                     "confidence": c.confidence,
+                    "support_status": getattr(c, "support_status", "not_checked"),
+                    "support_reason": getattr(c, "support_reason", None),
                 }
                 for c in state.claims
             ]
