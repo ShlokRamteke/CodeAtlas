@@ -201,7 +201,7 @@ The investigation brief is one paper panel, not a card stack. Header, key metric
 
 When a brief exists, it takes 9 columns and the 3-column rail carries a **Mission** summary — target, status, risk, affected files, guarding tests, open PRs, confidence — above the **Contents** index, in one panel. The plan form returns only from **New investigation**; the top bar keeps the Recent investigations selector. Prose inside the document is capped at 75ch.
 
-On wide screens the Contents rail **switches** one section at a time — Signals, Blueprint & blast radius, Guarding tests, Ownership, Claims, Statistics — instead of stacking the whole report into one endless page. Only the selected section renders; the active item is underlined and the brief scrolls back to its top. On mobile the rail is hidden and the Plan/Brief switch takes over.
+On wide screens the Contents rail **switches** one section at a time — Signals, Blueprint & blast radius, Guarding tests, Invariants & overlaps, Ownership, Claims — instead of stacking the whole report into one endless page. Only the selected section renders; the active item is underlined and the brief scrolls back to its top. On mobile the sidebar rail is hidden and a horizontal Contents strip above the brief carries the same section switch; the Plan/Brief switch still swaps panes.
 
 The reading view shows only decision-relevant evidence: status, title, summary, target, blast radius, risk, guarding tests, and signals. Run telemetry, token budgets, the projection switcher, code-change specifications, blame breakdown, and statistical drawers are hidden; a single Export action remains. Internal claim IDs are never printed — the claim section carries them.
 

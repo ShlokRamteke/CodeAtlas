@@ -107,6 +107,7 @@ const BRIEF_SECTIONS = [
   { id: "brief-signals", label: "Signals" },
   { id: "brief-blueprint", label: "Blueprint & blast radius" },
   { id: "brief-tests", label: "Guarding tests" },
+  { id: "brief-invariants", label: "Invariants & overlaps" },
   { id: "brief-ownership", label: "Ownership" },
   { id: "brief-claims", label: "Claims" },
 ] as const;
@@ -832,21 +833,20 @@ export function PreChangeInvestigationViewer({
     if (!selectedInv || editingPlan || activeTab !== "visual") return;
     const root = briefRef.current;
     if (!root) return;
-    BRIEF_SECTIONS.forEach(({ id }) => {
-      const heading = root.querySelector<HTMLElement>(`#${id}`);
-      if (!heading) return;
-      let node: HTMLElement = heading;
-      while (
-        node.parentElement &&
-        node.parentElement !== root &&
-        node.parentElement.id !== "panel-visual" &&
-        !node.parentElement.classList.contains("brief-doc")
-      ) {
-        node = node.parentElement;
-      }
-      node.style.display = id === activeBriefSection ? "" : "none";
+    root.querySelectorAll<HTMLElement>("[data-brief-section]").forEach((section) => {
+      section.style.display =
+        section.dataset.briefSection === activeBriefSection ? "" : "none";
     });
-  }, [selectedInv?.id, editingPlan, activeBriefSection, activeTab, projection]);
+  }, [
+    selectedInv?.id,
+    selectedInv?.evidence,
+    editingPlan,
+    activeBriefSection,
+    activeTab,
+    projection,
+    loadingOwnership,
+    ownershipReport,
+  ]);
 
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
@@ -1062,6 +1062,41 @@ export function PreChangeInvestigationViewer({
             selectedInv && !editingPlan ? "lg:col-span-9" : "lg:col-span-7"
           }`}
         >
+          {selectedInv && synthesizedBrief && !editingPlan && activeTab === "visual" && (
+            <nav
+              aria-label="Brief sections"
+              className="mb-3 border border-rule bg-panel p-3 lg:hidden"
+            >
+              <p className="log-label mb-2">Contents</p>
+              <ul className="flex gap-1.5 overflow-x-auto pb-1">
+                {BRIEF_SECTIONS.map((section) => {
+                  const active = activeBriefSection === section.id;
+                  return (
+                    <li key={section.id} className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveBriefSection(section.id);
+                          briefRef.current?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          });
+                        }}
+                        aria-current={active ? "true" : undefined}
+                        className={`px-2 py-1.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
+                          active
+                            ? "font-semibold text-ochre underline decoration-ochre decoration-2 underline-offset-4"
+                            : "text-ink-dim hover:text-ink"
+                        }`}
+                      >
+                        {section.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          )}
           {selectedInv && synthesizedBrief ? (
             <div
               ref={briefRef}
@@ -1499,7 +1534,10 @@ export function PreChangeInvestigationViewer({
               {activeTab === "visual" && (
                 <div id="panel-visual" role="tabpanel" className="brief-doc space-y-0">
                   {/* PRIMARY SECTION 0: Unknowns, Risk Alerts & Confidence Meter */}
-                  <div className="grid divide-y divide-rule border border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                  <div
+                    data-brief-section="brief-signals"
+                    className="grid divide-y divide-rule border border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0"
+                  >
                     {!riskAlertsDismissed &&
                       (riskAlerts.length > 0 || knownUnknowns.length > 0) && (
                         <div
@@ -1823,7 +1861,10 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION A: Actionable Blueprint, Checklist & Blast Radius Callers */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
+                  <div
+                    data-brief-section="brief-blueprint"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-5"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Code2 className="w-4 h-4 text-silt" />
@@ -2140,7 +2181,10 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION B: Guarding Tests & Verification Gaps */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                  <div
+                    data-brief-section="brief-tests"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <ListChecks className="w-4 h-4 text-silt" />
@@ -2298,7 +2342,10 @@ export function PreChangeInvestigationViewer({
                   {/* PRIMARY SECTION C: Governing Invariants & Concurrent PR Overlaps */}
                   {(synthesizedBrief.invariants.length > 0 ||
                     synthesizedBrief.overlappingPrs.length > 0) && (
-                    <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
+                    <div
+                      data-brief-section="brief-invariants"
+                      className="p-6 rounded-none bg-panel border border-rule space-y-5"
+                    >
                       {/* Invariants */}
                       {synthesizedBrief.invariants.length > 0 && (
                         <div className="space-y-3">
@@ -2561,7 +2608,10 @@ export function PreChangeInvestigationViewer({
                   {(() => {
                     if (loadingOwnership && !ownershipReport) {
                       return (
-                        <div className="p-6 rounded-none bg-panel border border-rule space-y-3 animate-pulse">
+                        <div
+                          data-brief-section="brief-ownership"
+                          className="p-6 rounded-none bg-panel border border-rule space-y-3 animate-pulse"
+                        >
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-silt" />
                             <h4 className="text-sm font-bold text-ink">
@@ -2597,7 +2647,10 @@ export function PreChangeInvestigationViewer({
                       [];
 
                     return (
-                      <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                      <div
+                        data-brief-section="brief-ownership"
+                        className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-silt" />
@@ -2860,7 +2913,10 @@ export function PreChangeInvestigationViewer({
                   })()}
 
                   {/* PRIMARY SECTION E: Synthesized Claims */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                  <div
+                    data-brief-section="brief-claims"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                  >
                     <div className="flex items-center justify-between">
                       <h4
                         id="brief-claims"
