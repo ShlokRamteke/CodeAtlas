@@ -1,5 +1,7 @@
 import type {
   ArchitectureOverview,
+  ClaimSupportStatus,
+  ClaimVerificationMode,
   CodeDependencyItem,
   ComponentOverviewItem,
   EvidenceItem,
@@ -7,7 +9,12 @@ import type {
 } from "@codeatlas/contracts";
 import { resolveClaimEvidence } from "./evidenceLinks";
 
-export type GroundednessRating = "HIGH" | "MODERATE" | "LOW" | "UNVERIFIED";
+export type GroundednessRating =
+  | "HIGH"
+  | "PARTIAL"
+  | "LOW_COVERAGE"
+  | "UNVERIFIED"
+  | "CITATION_ONLY";
 
 export interface ClaimConfidenceSummary {
   modelConfidence: number;
@@ -15,7 +22,130 @@ export interface ClaimConfidenceSummary {
   groundedness: GroundednessRating;
   totalClaims: number;
   citedClaims: number;
-  unsupportedClaims: number;
+  uncitedClaims: number;
+  semanticSupportedClaims: number;
+  semanticUnsupportedClaims: number;
+  semanticNotCheckedClaims: number;
+  semanticSupportCoverage: number;
+  verificationMode: ClaimVerificationMode;
+}
+
+export interface GroundingSignalLike {
+  mode?: string;
+  provider?: string;
+  model?: string;
+  checked_count?: number;
+  supported_count?: number;
+  unsupported_count?: number;
+  not_checked_count?: number;
+  degradation_reason?: string | null;
+}
+
+export interface ClaimGroundingJudge {
+  stage: string;
+  provider: string;
+  model: string;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  submittedCount: number;
+  checkedCount: number;
+  degradedReason?: string | null;
+}
+
+export interface ClaimGroundingReportData {
+  mode: ClaimVerificationMode;
+  provider: string;
+  model: string;
+  checkedCount: number;
+  supportedCount: number;
+  unsupportedCount: number;
+  notCheckedCount: number;
+  flaggedUnsupported: string[];
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  degradationReason?: string | null;
+  judges: ClaimGroundingJudge[];
+  claimReasons: Record<
+    string,
+    { supportStatus: ClaimSupportStatus; supportReason?: string | null }
+  >;
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+}
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+/** Normalize the persisted `claim-grounding-report` evidence metadata for the UI. */
+export function extractClaimGroundingReport(
+  evidence: EvidenceItem[] | undefined
+): ClaimGroundingReportData | null {
+  const groundingEv = (evidence || []).find(
+    (item) => item.sourceId === "claim-grounding-report"
+  );
+  const meta = (groundingEv?.metadata || {}) as Record<string, any>;
+  const modeRaw = meta.mode;
+  if (modeRaw !== "semantic" && modeRaw !== "citation_only") return null;
+
+  const rawJudges = Array.isArray(meta.judges) ? meta.judges : [];
+  const judges: ClaimGroundingJudge[] = rawJudges.map((judge: any) => ({
+    stage: asString(judge?.stage, "unknown"),
+    provider: asString(judge?.provider, "unknown"),
+    model: asString(judge?.model, "unknown"),
+    latencyMs: asNumber(judge?.latency_ms ?? judge?.latencyMs),
+    promptTokens: asNumber(judge?.prompt_tokens ?? judge?.promptTokens),
+    completionTokens: asNumber(judge?.completion_tokens ?? judge?.completionTokens),
+    submittedCount: asNumber(judge?.submitted_count ?? judge?.submittedCount),
+    checkedCount: asNumber(judge?.checked_count ?? judge?.checkedCount),
+    degradedReason: judge?.degraded_reason ?? judge?.degradedReason ?? null,
+  }));
+
+  const rawClaims =
+    meta.claims && typeof meta.claims === "object"
+      ? (meta.claims as Record<string, any>)
+      : {};
+  const claimReasons: ClaimGroundingReportData["claimReasons"] = {};
+  for (const [claimId, raw] of Object.entries(rawClaims)) {
+    const statusRaw = raw?.support_status ?? raw?.supportStatus;
+    const supportStatus: ClaimSupportStatus =
+      statusRaw === "supported" || statusRaw === "unsupported"
+        ? statusRaw
+        : "not_checked";
+    claimReasons[claimId] = {
+      supportStatus,
+      supportReason: raw?.support_reason ?? raw?.supportReason ?? null,
+    };
+  }
+
+  return {
+    mode: modeRaw,
+    provider: asString(meta.provider, "none"),
+    model: asString(meta.model, "none"),
+    checkedCount: asNumber(meta.checked_count ?? meta.checkedCount),
+    supportedCount: asNumber(meta.supported_count ?? meta.supportedCount),
+    unsupportedCount: asNumber(meta.unsupported_count ?? meta.unsupportedCount),
+    notCheckedCount: asNumber(meta.not_checked_count ?? meta.notCheckedCount),
+    flaggedUnsupported: Array.isArray(meta.flagged_unsupported)
+      ? meta.flagged_unsupported.map(String)
+      : [],
+    latencyMs: asNumber(meta.latency_ms ?? meta.latencyMs),
+    promptTokens: asNumber(meta.prompt_tokens ?? meta.promptTokens),
+    completionTokens: asNumber(meta.completion_tokens ?? meta.completionTokens),
+    degradationReason:
+      typeof meta.degradation_reason === "string"
+        ? meta.degradation_reason
+        : typeof meta.degradationReason === "string"
+          ? meta.degradationReason
+          : null,
+    judges,
+    claimReasons,
+  };
 }
 
 export interface ClaimEvidenceGap {
@@ -57,11 +187,56 @@ function claimConfidence(claim: InvestigationClaim): number {
   return 0.4;
 }
 
-function groundednessForCoverage(coverage: number, totalClaims: number): GroundednessRating {
-  if (totalClaims === 0 || coverage <= 0) return "UNVERIFIED";
+function groundednessForCoverage(coverage: number): GroundednessRating {
+  if (coverage <= 0) return "UNVERIFIED";
   if (coverage >= 0.9) return "HIGH";
-  if (coverage >= 0.7) return "MODERATE";
-  return "LOW";
+  if (coverage >= 0.7) return "PARTIAL";
+  return "LOW_COVERAGE";
+}
+
+/** Convert persisted grounding reason codes into concise human-readable copy. */
+export function formatGroundingReason(reason?: string | null): string {
+  if (!reason) return "";
+  const parts = reason
+    .split(";")
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const judgeLow = part.match(/^confidence_([0-9.]+)_below_threshold_([0-9.]+)$/);
+      if (judgeLow) {
+        const confidence = Math.round(Number(judgeLow[1]) * 100);
+        const threshold = Math.round(Number(judgeLow[2]) * 100);
+        return `low judge confidence (${confidence}% < ${threshold}%)`;
+      }
+      const fallbackLow = part.match(
+        /^LLM fallback confidence ([0-9.]+) below threshold ([0-9.]+)(?::\s*(.*))?$/
+      );
+      if (fallbackLow) {
+        const confidence = Math.round(Number(fallbackLow[1]) * 100);
+        const threshold = Math.round(Number(fallbackLow[2]) * 100);
+        const detail = fallbackLow[3] ? ` — ${fallbackLow[3]}` : "";
+        return `fallback judge not confident enough (${confidence}% < ${threshold}%)${detail}`;
+      }
+      if (part === "No cited evidence to verify.") return "";
+      if (part.startsWith("LLM fallback returned no verdict")) {
+        return "fallback judge returned no verdict";
+      }
+      if (part === "client_disabled") return "judge disabled";
+      if (part === "cloudflare_credentials_missing") return "judge credentials missing";
+      if (part === "llm_judge_skipped_model_budget_exhausted") return "judge skipped (call budget)";
+      if (part.startsWith("llm_judge_failed")) return "fallback judge failed";
+      if (part.startsWith("llm_judge_")) return "fallback judge unavailable";
+      return part.replace(/_/g, " ");
+    });
+  return Array.from(new Set(parts)).join(" · ");
+}
+
+export function claimSupportStatus(claim: InvestigationClaim): ClaimSupportStatus {
+  if (!claim.evidenceIds || claim.evidenceIds.length === 0) return "not_checked";
+  if (claim.supportStatus === "supported" || claim.supportStatus === "unsupported") {
+    return claim.supportStatus;
+  }
+  return "not_checked";
 }
 
 function componentRole(component: ComponentOverviewItem): string | null {
@@ -91,10 +266,11 @@ function dependencyPackageName(targetPath: string): string | null {
   return target.split("/")[0];
 }
 
-/** Aggregate claim confidence and evidence-citation coverage for the confidence meter. */
+/** Aggregate claim confidence, citation coverage, and semantic support for the confidence meter. */
 export function summarizeClaimConfidence(
   claims: InvestigationClaim[],
-  evidence: EvidenceItem[]
+  evidence: EvidenceItem[],
+  grounding?: GroundingSignalLike | null
 ): ClaimConfidenceSummary {
   const totalClaims = claims.length;
   if (totalClaims === 0) {
@@ -104,7 +280,12 @@ export function summarizeClaimConfidence(
       groundedness: "UNVERIFIED",
       totalClaims: 0,
       citedClaims: 0,
-      unsupportedClaims: 0,
+      uncitedClaims: 0,
+      semanticSupportedClaims: 0,
+      semanticUnsupportedClaims: 0,
+      semanticNotCheckedClaims: 0,
+      semanticSupportCoverage: 0,
+      verificationMode: "citation_only",
     };
   }
 
@@ -115,13 +296,49 @@ export function summarizeClaimConfidence(
   ).length;
   const citationCoverage = citedClaims / totalClaims;
 
+  let semanticSupportedClaims = 0;
+  let semanticUnsupportedClaims = 0;
+  for (const claim of claims) {
+    const status = claimSupportStatus(claim);
+    if (status === "supported") semanticSupportedClaims += 1;
+    else if (status === "unsupported") semanticUnsupportedClaims += 1;
+  }
+  const semanticNotCheckedClaims =
+    totalClaims - semanticSupportedClaims - semanticUnsupportedClaims;
+  const semanticSupportCoverage = semanticSupportedClaims / totalClaims;
+
+  const hasSemanticVerdicts =
+    semanticSupportedClaims + semanticUnsupportedClaims > 0;
+  const verificationMode: ClaimVerificationMode =
+    grounding?.mode === "citation_only"
+      ? "citation_only"
+      : grounding?.mode === "semantic" || hasSemanticVerdicts
+        ? "semantic"
+        : "citation_only";
+
+  let groundedness: GroundednessRating;
+  if (verificationMode === "semantic") {
+    // Semantic groundedness requires both valid citations and positive support;
+    // unsupported / not-checked claims pull the rating down.
+    groundedness = groundednessForCoverage(
+      Math.min(citationCoverage, semanticSupportCoverage)
+    );
+  } else {
+    groundedness = "CITATION_ONLY";
+  }
+
   return {
     modelConfidence: clamp01(modelConfidence),
     citationCoverage,
-    groundedness: groundednessForCoverage(citationCoverage, totalClaims),
+    groundedness,
     totalClaims,
     citedClaims,
-    unsupportedClaims: totalClaims - citedClaims,
+    uncitedClaims: totalClaims - citedClaims,
+    semanticSupportedClaims,
+    semanticUnsupportedClaims,
+    semanticNotCheckedClaims,
+    semanticSupportCoverage,
+    verificationMode,
   };
 }
 

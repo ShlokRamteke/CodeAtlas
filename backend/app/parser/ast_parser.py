@@ -9,6 +9,8 @@ import tree_sitter_python
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
 
+MAX_SYMBOL_NAME_LENGTH = 255
+
 
 @dataclass
 class ExtractedSymbol:
@@ -114,6 +116,10 @@ class ASTCodeParser:
             self._extract_js_ts(root_node, code, symbols, dependencies)
         elif lang == "python":
             self._extract_python(root_node, code, symbols, dependencies)
+
+        for sym in symbols:
+            if len(sym.name) > MAX_SYMBOL_NAME_LENGTH:
+                sym.name = sym.name[:MAX_SYMBOL_NAME_LENGTH]
 
         return ParsedFileResult(
             path=file_path,
@@ -334,6 +340,13 @@ class ASTCodeParser:
                 for declarator in node.named_children:
                     if declarator.type == "variable_declarator":
                         name_node = declarator.child_by_field_name("name")
+                        if name_node is not None and name_node.type in (
+                            "object_pattern",
+                            "array_pattern",
+                        ):
+                            # Destructuring binds multiple variables; never persist the
+                            # multiline pattern itself as one symbol name.
+                            name_node = None
                         if not name_node:
                             for child in declarator.named_children:
                                 if child.type in ["identifier", "property_identifier"]:

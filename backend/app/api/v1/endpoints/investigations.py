@@ -209,6 +209,7 @@ async def run_investigation(
         provider=provider,
         latency_ms=state.latency_ms,
     )
+    grounding_sig = getattr(state, "gathered_signals", {}).get("claim_groundedness", {}) or {}
     await record_audit(
         db,
         action="investigation.run",
@@ -222,6 +223,19 @@ async def run_investigation(
             "latency_ms": state.latency_ms,
             "provider": provider,
             "model": model,
+            "claim_grounding": {
+                "mode": grounding_sig.get("mode"),
+                "provider": grounding_sig.get("provider"),
+                "model": grounding_sig.get("model"),
+                "checked_count": grounding_sig.get("checked_count", 0),
+                "supported_count": grounding_sig.get("supported_count", 0),
+                "unsupported_count": grounding_sig.get("unsupported_count", 0),
+                "not_checked_count": grounding_sig.get("not_checked_count", 0),
+                "latency_ms": grounding_sig.get("latency_ms", 0),
+                "prompt_tokens": grounding_sig.get("prompt_tokens", 0),
+                "completion_tokens": grounding_sig.get("completion_tokens", 0),
+                "degradation_reason": grounding_sig.get("degradation_reason"),
+            },
         },
     )
     return updated_inv
@@ -266,6 +280,8 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
             signals["decomposition"] = meta
         elif e.source_id in ("code-ownership", "code-ownership-report"):
             signals["ownership"] = meta
+        elif e.source_id == "claim-grounding-report":
+            signals["claim_groundedness"] = meta
         elif e.source_id == "synthesized-invariants":
             signals["invariants"] = meta
             if not constraints and isinstance(meta.get("invariants"), list):
@@ -318,6 +334,14 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
             "target_files"
         ):
             target_files.extend(signals["change_risk"]["kamei_metrics"]["target_files"])
+
+    grounding_sig = signals.get("claim_groundedness", {})
+    flagged_claims = grounding_sig.get("flagged_unsupported", [])
+    if flagged_claims:
+        unknowns.append(
+            f"Semantic groundedness check flagged {len(flagged_claims)} claim(s) "
+            f"({', '.join(flagged_claims[:3])}) whose cited evidence may not fully support the statement."
+        )
 
     guarding_sig = signals.get("guarding_tests", {})
     if guarding_sig.get("untested_files"):

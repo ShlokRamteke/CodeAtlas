@@ -650,6 +650,17 @@ function mapInvestigation(data: any): InvestigationResponse {
       statement: c.statement,
       evidenceIds: c.evidence_ids || [],
       confidence: typeof c.confidence === "number" ? c.confidence : undefined,
+      supportStatus:
+        c.support_status === "supported" ||
+        c.support_status === "unsupported" ||
+        c.support_status === "not_checked"
+          ? c.support_status
+          : c.supportStatus === "supported" ||
+              c.supportStatus === "unsupported" ||
+              c.supportStatus === "not_checked"
+            ? c.supportStatus
+            : "not_checked",
+      supportReason: c.support_reason ?? c.supportReason ?? null,
     })),
     tokenUsage: data.token_usage ? {
       promptTokens: data.token_usage.prompt_tokens || 0,

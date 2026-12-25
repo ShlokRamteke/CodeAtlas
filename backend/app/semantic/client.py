@@ -88,6 +88,11 @@ class SystemOneClient:
             )
         )
         self._http_client = http_client
+        self.last_usage: dict[str, int] = {
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": 0,
+        }
 
     @classmethod
     def for_indexing(cls) -> SystemOneClient:
@@ -417,6 +422,9 @@ class SystemOneClient:
         """Evaluate a batch of heterogeneous questions in a single forward pass."""
         target_threshold = threshold if threshold is not None else self.confidence_threshold
         results: dict[str, DecisionResult[Any]] = {}
+        accumulated_prompt = 0
+        accumulated_completion = 0
+        accumulated_latency = 0.0
 
         if reason := self._unavailable_reason():
             for q_id, fb in fallbacks.items():
@@ -427,9 +435,19 @@ class SystemOneClient:
                     source="fallback",
                     fallback_reason=reason,
                 )
+            self.last_usage = {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "latency_ms": 0,
+            }
             return results
 
         if not questions:
+            self.last_usage = {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "latency_ms": 0,
+            }
             return results
 
         items = list(questions.items())
@@ -445,6 +463,11 @@ class SystemOneClient:
 
             try:
                 response = await self.ask(request)
+                if response.usage is not None:
+                    accumulated_prompt += int(response.usage.input_tokens or 0)
+                    accumulated_completion += int(response.usage.output_tokens or 0)
+                if response.latency_ms is not None:
+                    accumulated_latency += float(response.latency_ms)
                 for q_id, q_spec in chunk_questions.items():
                     fb = fallbacks.get(q_id)
                     ans = response.answers.get(q_id)
@@ -541,6 +564,17 @@ class SystemOneClient:
                         source="fallback",
                         fallback_reason=f"error_{type(exc).__name__}: {exc}",
                     )
+            finally:
+                self.last_usage = {
+                    "prompt_tokens": accumulated_prompt,
+                    "completion_tokens": accumulated_completion,
+                    "latency_ms": int(accumulated_latency),
+                }
+        self.last_usage = {
+            "prompt_tokens": accumulated_prompt,
+            "completion_tokens": accumulated_completion,
+            "latency_ms": int(accumulated_latency),
+        }
         return results
 
 

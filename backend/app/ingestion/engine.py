@@ -219,7 +219,7 @@ class IngestionEngine:
                     id=uuid.uuid4(),
                     file_id=source_file.id,
                     repository_id=repository_id,
-                    name=sym.name,
+                    name=(sym.name or "")[:255],
                     kind=kind_val,
                     line_start=sym.line_start,
                     line_end=sym.line_end,

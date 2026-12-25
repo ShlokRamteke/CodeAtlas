@@ -32,6 +32,8 @@ class InvestigationClaim:
     statement: str
     evidence_ids: List[str] = field(default_factory=list)
     confidence: float = 1.0
+    support_status: str = "not_checked"  # supported | unsupported | not_checked
+    support_reason: Optional[str] = None
 
 
 @dataclass
@@ -75,6 +77,8 @@ class PreChangeBrief:
                     "statement": c.statement,
                     "evidence_ids": c.evidence_ids,
                     "confidence": c.confidence,
+                    "support_status": c.support_status,
+                    "support_reason": c.support_reason,
                 }
                 for c in self.claims
             ],

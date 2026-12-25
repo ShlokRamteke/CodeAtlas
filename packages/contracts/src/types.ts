@@ -543,12 +543,17 @@ export interface EvidenceItem {
   metadata?: Record<string, unknown>;
 }
 
+export type ClaimSupportStatus = 'supported' | 'unsupported' | 'not_checked';
+export type ClaimVerificationMode = 'semantic' | 'citation_only';
+
 export interface InvestigationClaim {
   id: string;
   classification: ClaimClassification;
   statement: string;
   evidenceIds: string[];
   confidence?: number;
+  supportStatus?: ClaimSupportStatus;
+  supportReason?: string | null;
 }
 
 export interface KameiMetrics {

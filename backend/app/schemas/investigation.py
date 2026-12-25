@@ -31,6 +31,8 @@ class InvestigationClaimSchema(BaseModel):
     statement: str
     evidence_ids: List[str] = Field(default_factory=list)
     confidence: float = 1.0
+    support_status: str = "not_checked"  # 'supported' | 'unsupported' | 'not_checked'
+    support_reason: Optional[str] = None
 
 
 class ReachableNodeSchema(BaseModel):
