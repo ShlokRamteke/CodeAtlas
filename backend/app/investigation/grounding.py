@@ -102,9 +102,23 @@ async def verify_claim_grounding(
     """
     for claim in claims:
         claim.support_status = SUPPORT_NOT_CHECKED
-        claim.support_reason = "No cited evidence to verify." if not claim.evidence_ids else None
+        if not claim.evidence_ids:
+            claim.support_reason = "No cited evidence to verify."
+        elif claim.classification != ClaimClassification.FACT:
+            claim_type = (
+                claim.classification.value
+                if hasattr(claim.classification, "value")
+                else str(claim.classification)
+            )
+            claim.support_reason = (
+                f"Not semantically scored ({claim_type} claim; semantic check applies to facts)."
+            )
+        else:
+            claim.support_reason = None
 
-    cited_claims = [c for c in claims if c.evidence_ids]
+    cited_claims = [
+        c for c in claims if c.evidence_ids and c.classification == ClaimClassification.FACT
+    ]
     degradation_reasons: List[str] = []
 
     system_one_attempt: Optional[Dict[str, Any]] = None
@@ -127,7 +141,7 @@ async def verify_claim_grounding(
             first_fallback_reason: Optional[str] = None
 
             for idx, claim in enumerate(claims):
-                if not claim.evidence_ids:
+                if not claim.evidence_ids or claim.classification != ClaimClassification.FACT:
                     continue
                 q_id = f"claim_{idx}"
                 questions[q_id] = NoulQuestion(

@@ -479,3 +479,61 @@ async def test_grounding_records_llm_fallback_outcome_in_claim_and_report():
     assert report["judges"][1]["submitted_count"] == 1
     assert report["judges"][1]["checked_count"] == 0
     assert "LLM fallback confidence 0.62" in report["judges"][1]["degraded_reason"]
+
+
+@pytest.mark.asyncio
+async def test_grounding_only_scores_fact_claims_and_skips_inferences():
+    claims = [
+        InvestigationClaim(
+            id="fact-supported",
+            classification=ClaimClassification.FACT,
+            statement="The file defines five card components.",
+            evidence_ids=["ev-1"],
+            confidence=0.95,
+        ),
+        InvestigationClaim(
+            id="inference-untouched",
+            classification=ClaimClassification.INFERENCE,
+            statement="Adding validation may introduce new heading text.",
+            evidence_ids=["ev-1"],
+            confidence=0.85,
+        ),
+        InvestigationClaim(
+            id="unknown-untouched",
+            classification=ClaimClassification.UNKNOWN,
+            statement="Runtime behavior is unknown.",
+            evidence_ids=[],
+            confidence=0.5,
+        ),
+    ]
+    system_one = MockSystemOneClient(confidence_threshold=0.85)
+    system_one.set_noul_response("claim_0", 0.96)
+
+    outcome = await verify_claim_grounding(
+        claims,
+        _evidence(),
+        system_one=system_one,
+        llm=MockLLMProvider(),
+        confidence_threshold=0.85,
+    )
+    report = outcome.report
+
+    assert claims[0].support_status == SUPPORT_SUPPORTED
+    assert claims[1].support_status == SUPPORT_NOT_CHECKED
+    assert "Not semantically scored" in claims[1].support_reason
+    assert "inference" in claims[1].support_reason
+    assert claims[1].classification == ClaimClassification.INFERENCE
+    assert claims[1].confidence == 0.85
+    assert claims[2].support_status == SUPPORT_NOT_CHECKED
+    assert claims[2].support_reason == "No cited evidence to verify."
+
+    assert report["mode"] == MODE_SEMANTIC
+    assert report["checked_count"] == 1
+    assert report["supported_count"] == 1
+    assert report["unsupported_count"] == 0
+    assert report["not_checked_count"] == 2
+    assert report["degradation_reason"] is None
+    assert len(report["judges"]) == 1
+    assert report["judges"][0]["submitted_count"] == 1
+    assert report["judges"][0]["checked_count"] == 1
+    assert outcome.llm_call_made is False

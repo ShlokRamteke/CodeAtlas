@@ -643,6 +643,7 @@ export function PreChangeInvestigationViewer({
   const unresolvedCitedReasons = useMemo(() => {
     const counts = new Map<string, number>();
     for (const claim of selectedInv?.claims || []) {
+      if (claim.classification !== "fact") continue;
       if (claimSupportStatus(claim) !== "not_checked") continue;
       if (!claim.evidenceIds || claim.evidenceIds.length === 0) continue;
       const reason = (claim.supportReason || "Semantic judge returned no verdict.").trim();
@@ -808,11 +809,12 @@ export function PreChangeInvestigationViewer({
   const groundednessTierLabel = confidenceSummary.groundedness.replace("_", " ");
   const showGroundednessFraction =
     confidenceSummary.verificationMode === "semantic" &&
-    confidenceSummary.groundedness !== "UNVERIFIED";
+    confidenceSummary.groundedness !== "UNVERIFIED" &&
+    confidenceSummary.factClaims > 0;
   const verificationSummary =
     confidenceSummary.verificationMode === "semantic"
       ? groundingReport
-        ? `${groundingReport.model} · ${groundingReport.checkedCount}/${confidenceSummary.citedClaims} checked`
+        ? `${groundingReport.model} · ${groundingReport.checkedCount}/${confidenceSummary.factClaims} facts checked`
         : "semantic judge"
       : "citation only";
   const unverifiedReasonText = unresolvedCitedReasons.entries
@@ -1628,7 +1630,7 @@ export function PreChangeInvestigationViewer({
                           {showGroundednessFraction && (
                             <span className="font-mono font-medium tabular-nums opacity-80">
                               {confidenceSummary.semanticSupportedClaims}/
-                              {confidenceSummary.totalClaims}
+                              {confidenceSummary.factClaims}
                             </span>
                           )}
                         </span>
@@ -1696,7 +1698,7 @@ export function PreChangeInvestigationViewer({
                             {confidenceSummary.uncitedClaims} uncited
                           </dd>
                         </div>
-                        <div className="px-3 py-2">
+                        <div className="px-3 py-2" title="Fact claims with semantic support">
                           <dt className="log-label">Supported</dt>
                           <dd
                             className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
@@ -1707,17 +1709,24 @@ export function PreChangeInvestigationViewer({
                             }`}
                           >
                             {confidenceSummary.verificationMode === "semantic"
-                              ? `${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+                              ? confidenceSummary.factClaims > 0
+                                ? `${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.factClaims}`
+                                : "—"
                               : "—"}
                           </dd>
                           <dd className="mt-0.5 text-2xs text-ink-dim">
                             {confidenceSummary.verificationMode === "semantic"
-                              ? `${confidenceSummary.semanticUnsupportedClaims} unsupported`
+                              ? confidenceSummary.factClaims > 0
+                                ? `${confidenceSummary.semanticUnsupportedClaims} unsupported`
+                                : "no fact claims"
                               : "citation only"}
                           </dd>
                         </div>
                         {confidenceSummary.verificationMode === "semantic" && (
-                          <div className="py-2 pl-3">
+                          <div
+                            className="py-2 pl-3"
+                            title="Cited fact claims without an accepted semantic verdict"
+                          >
                             <dt className="log-label">Unverified</dt>
                             <dd
                               className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
@@ -1728,7 +1737,7 @@ export function PreChangeInvestigationViewer({
                               {unresolvedCitedReasons.total}
                             </dd>
                             <dd className="mt-0.5 text-2xs text-ink-dim">
-                              cited {unresolvedCitedReasons.total === 1 ? "claim" : "claims"}
+                              cited {unresolvedCitedReasons.total === 1 ? "fact" : "facts"}
                             </dd>
                           </div>
                         )}
@@ -1785,7 +1794,7 @@ export function PreChangeInvestigationViewer({
                                         {acceptedLabel} · {formatJudgeLatency(judge.latencyMs)}
                                       </span>
                                     </div>
-                                    {judge.degradedReason && (
+                                    {judge.degradedReason && unresolvedCitedReasons.total > 0 && (
                                       <p className="break-words text-2xs leading-snug text-ink-dim">
                                         {formatGroundingReason(judge.degradedReason)}
                                       </p>
@@ -2882,7 +2891,9 @@ export function PreChangeInvestigationViewer({
                               ? "Supported"
                               : supportStatus === "unsupported"
                               ? "Not supported"
-                              : "Not checked";
+                              : isFact
+                              ? "Not checked"
+                              : "Not scored";
                           const supportBadgeClass =
                             supportStatus === "supported"
                               ? "bg-verd/10 text-verd border-verd/20"
@@ -2917,7 +2928,9 @@ export function PreChangeInvestigationViewer({
                                       ? formatGroundingReason(claim.supportReason)
                                       : "") ||
                                     (supportStatus === "not_checked"
-                                      ? "No semantic judge verdict was recorded for this claim."
+                                      ? isFact
+                                        ? "No semantic judge verdict was recorded for this fact claim."
+                                        : "Semantic scoring applies to fact claims."
                                       : undefined)
                                   }
                                 >
@@ -2951,7 +2964,7 @@ export function PreChangeInvestigationViewer({
                               {supportStatus !== "supported" &&
                                 claim.supportReason &&
                                 (supportStatus === "unsupported" ||
-                                  (claim.evidenceIds?.length || 0) > 0) && (
+                                  (isFact && (claim.evidenceIds?.length || 0) > 0)) && (
                                   <p className="break-words text-3xs leading-snug text-ink-dim">
                                     {formatGroundingReason(claim.supportReason)}
                                   </p>

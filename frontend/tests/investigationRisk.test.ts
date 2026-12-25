@@ -458,3 +458,70 @@ test("formatGroundingReason turns internal reason codes into concise copy", () =
   assert.equal(formatGroundingReason("client_disabled"), "judge disabled");
   assert.equal(formatGroundingReason(null), "");
 });
+
+test("semantic support counts fact claims only and ignores inference/unknown", () => {
+  const ev = [evidence({ id: "e1" })];
+  const claims = [
+    claim({ id: "f1", classification: "fact", evidenceIds: ["e1"], supportStatus: "supported" }),
+    claim({ id: "f2", classification: "fact", evidenceIds: ["e1"], supportStatus: "supported" }),
+    claim({ id: "f3", classification: "fact", evidenceIds: ["e1"], supportStatus: "supported" }),
+    claim({ id: "f4", classification: "fact", evidenceIds: ["e1"], supportStatus: "supported" }),
+    claim({
+      id: "i1",
+      classification: "inference",
+      evidenceIds: ["e1"],
+      supportStatus: "not_checked",
+    }),
+    claim({
+      id: "u1",
+      classification: "unknown",
+      evidenceIds: ["e1"],
+      supportStatus: "not_checked",
+    }),
+    claim({
+      id: "u2",
+      classification: "unknown",
+      evidenceIds: ["e1"],
+      supportStatus: "not_checked",
+    }),
+  ];
+  const summary = summarizeClaimConfidence(claims, ev, { mode: "semantic" });
+
+  assert.equal(summary.totalClaims, 7);
+  assert.equal(summary.factClaims, 4);
+  assert.equal(summary.semanticSupportedClaims, 4);
+  assert.equal(summary.semanticUnsupportedClaims, 0);
+  assert.equal(summary.semanticNotCheckedClaims, 0);
+  assert.equal(summary.semanticSupportCoverage, 1);
+  assert.equal(summary.citationCoverage, 1);
+  assert.equal(summary.groundedness, "HIGH");
+});
+
+test("inference-only claims do not pull down the fact support ratio", () => {
+  const ev = [evidence({ id: "e1" })];
+  const claims = [
+    ...Array.from({ length: 4 }, (_, i) =>
+      claim({
+        id: `f${i}`,
+        classification: "fact",
+        evidenceIds: ["e1"],
+        supportStatus: "supported",
+      })
+    ),
+    claim({
+      id: "i1",
+      classification: "inference",
+      evidenceIds: ["e1"],
+      supportStatus: "not_checked",
+    }),
+    claim({ id: "u1", classification: "unknown", evidenceIds: [] }),
+    claim({ id: "u2", classification: "unknown", evidenceIds: [] }),
+  ];
+  const summary = summarizeClaimConfidence(claims, ev, { mode: "semantic" });
+
+  assert.equal(summary.factClaims, 4);
+  assert.equal(summary.semanticSupportCoverage, 1);
+  assert.equal(summary.citationCoverage, 5 / 7);
+  // Groundedness is min(citation coverage, fact support) => 5/7 = PARTIAL.
+  assert.equal(summary.groundedness, "PARTIAL");
+});
