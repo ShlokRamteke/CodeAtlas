@@ -672,3 +672,27 @@ A single outage or quota exhaustion must not trigger repeated per-file/per-batch
 **Trade-off**
 
 An open circuit temporarily skips optional semantic enrichment even if the provider recovers before cooldown expiry; the half-open probe restores enrichment after at most one cooldown. Breaker state is process-local (per backend/worker process), so multi-process deployments may observe separate cooldown windows per process.
+
+---
+
+## ADR-029 — Opt-In Indexing Enrichment Evaluation & Self-Hosted Serving Policy
+
+**Status:** Accepted
+
+**Date:** 2026-12-26
+
+**Decision**
+
+1. Keep `DECISION_MODEL_INDEXING_ENABLED=false` as the master off-by-default switch. Add per-classifier opt-in gates (`DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED`, `DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED`, `DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED`) scoped through `SystemOneClient.for_indexing(classifier)`. Disabled classifiers return deterministic heuristics without network calls.
+2. Evaluate the three indexing classifiers with `app/semantic/enrichment_benchmark.py` over labeled fixture commits, symbols, and containers. Report accuracy, precision, recall, macro-F1, latency, model acceptance, and fallback reasons. Recommend enabling a classifier only when its primary macro-F1 improves by at least `0.05` over heuristics with no subtask F1 regression. In the fixture run, all three cleared the gate against `clef-flash` (commit intent `0.5822 -> 0.7267`; symbol roles `0.7048 -> 0.8159`; container roles `0.6297 -> 0.6945`), so per-classifier defaults reflect the approved winners while the master switch remains off.
+3. Gate role-weighted blast-radius/risk separately at symbol-role precision `>= 0.90`. Measured `clef-flash` fixture precision was `0.8611` (heuristic `0.7944`), so no role-weighted risk logic was added. Revisit only if a rerun proves the precision threshold.
+4. Choose local **Kev 0.8B** as the free/self-hosted serving path over `/v1/systemone`: `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` with `DECISION_MODEL_PROVIDER=kev` and `DECISION_MODEL_URL` set to `http://localhost:8009` (host) or `http://host.docker.internal:8009` (containers). No separate NLI service is introduced; Kev `noul` handles local verification/triage/gate checks and the existing OpenAI-compatible/OpenRouter fallback remains optional. Cloudflare Clef-flash remains the default hosted configuration.
+5. Fallback policy: master switch or classifier flag off, missing credentials, provider unavailable, low confidence, quota/auth failures, timeouts, or open circuit breakers all return deterministic heuristics. Per-file/per-batch enrichment stops once the shared circuit opens (ADR-028) and never fails indexing. Rerun the fixture benchmark whenever the provider/model changes; symbol-role classification currently issues one batch per file (13 calls / ~4.0s on Cloudflare fixtures), so use local Kev or keep symbol roles off when hosted per-file latency matters.
+
+**Reason**
+
+Indexing models only earn their operational cost when they measurably beat the deterministic heuristics they replace. Synthetic fixture benchmarks make per-classifier decisions reproducible offline, while the master switch keeps default indexing at 0ms and zero Neurons.
+
+**Trade-off**
+
+A small synthetic fixture set can overstate gains on real repositories, and hosted model latency accumulates for per-file symbol classification. Defaults therefore remain opt-in, the harness should be rerun on representative repositories, and low-value or latency-heavy classifiers can be disabled independently. Confidence above 0.85 is still required; below-threshold model answers fall back to heuristics and are counted in benchmark fallback reasons.

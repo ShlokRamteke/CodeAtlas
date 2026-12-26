@@ -509,10 +509,10 @@ Investigation & Indexing Consumers
       │     └── Batch Noul entailment: checks if cited evidence supports each FACT claim
       ├── Future Phases 6–8 (PR webhook triage, MCP relevance filtering, groundedness eval)
       └── Repository Indexing (Opt-in: DECISION_MODEL_INDEXING_ENABLED=false by default)
-            ├── PH5-02: Symbol Architectural Role (defaults to 0ms AST/path heuristics)
+            ├── PH5-02: Symbol Architectural Role (per-classifier flag; defaults to 0ms AST/path heuristics)
             ├── PH5-03: Semantic Invariant Mining (defaults to RFC 2119 doc heuristics)
-            ├── PH5-04: Commit Intent & Defect Mining (defaults to commit message heuristics)
-            └── PH5-05: C4 Container Boundary Classification (deterministic manifest heuristics)
+            ├── PH5-04: Commit Intent & Defect Mining (per-classifier flag; defaults to commit message heuristics)
+            └── PH5-05: C4 Container Boundary Classification (per-classifier flag; defaults to manifest heuristics)
 ```
 
 ### Protocol Primitives
@@ -523,7 +523,7 @@ Investigation & Indexing Consumers
 ### Calibration & Deterministic Fallback
 - **Strict Gating**: Decisions require calibrated confidence $\ge 0.85$ to be accepted.
 - **Graceful Fallback**: If credentials are missing, the endpoint is unavailable/offline, or confidence is $< 0.85$, the engine falls back immediately to deterministic rules without failing investigations or ingestion.
-- **High-ROI Routing**: Bulk repository indexing defaults to `DECISION_MODEL_INDEXING_ENABLED=false` (0ms heuristics, 0 Neurons) while keeping `DECISION_MODEL_ENABLED=true` active for `InvestigationEngine.verify()` semantic claim groundedness checking.
+- **High-ROI Routing**: Bulk repository indexing defaults to `DECISION_MODEL_INDEXING_ENABLED=false` (0ms heuristics, 0 Neurons); even when opted in, `DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED`, `DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED`, and `DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED` gate classifiers individually. `DECISION_MODEL_ENABLED=true` stays active for `InvestigationEngine.verify()` semantic claim groundedness checking.
 
 ### Layered Claim Grounding (Phase 7 — PH7-01)
 - **Deterministic First**: `LLMProvider.verify_claims()` validates citations (strips unknown evidence IDs, lowers confidence on uncited `FACT` claims) before any model judge runs.
@@ -548,7 +548,13 @@ Investigation & Indexing Consumers
 - **Degradation Visibility**: breaker open/recovery and failure details are logged with provider key, failure kind/status, failure counts, and cooldown; `/api/v1/health` exposes `provider_circuits` snapshots (state, opened/rejected counts, last failure, cooldown remaining) for metrics/ops.
 - **Guardrails Under Test**: deterministic gather/history/risk/co-change paths make zero decision-model calls; `InvestigationEngine.synthesize()` makes zero LLM or decision-model calls; provider failures/outages never fail ingestion or investigations and stop network calls once the circuit opens.
 
+### Opt-in Indexing Enrichment Evaluation (Phase 7 — PH7-05)
+- **Per-Classifier Opt-In**: `DECISION_MODEL_INDEXING_ENABLED` remains the master off-by-default switch; per-classifier flags scope `SystemOneClient.for_indexing(classifier)` for symbol roles, commit intent/defect tags, and C4 container roles. A disabled classifier returns deterministic heuristics with zero provider calls.
+- **Fixture Benchmark & Gates**: `app/semantic/enrichment_benchmark.py` runs labeled commit, symbol, and container fixtures (`python -m app.semantic.enrichment_benchmark [--model]`) and records precision/recall/F1, latency, accepted vs confidence-gated fallbacks, fallback reasons, and quota/failure behavior. A classifier is recommended only when its primary macro-F1 beats heuristics by at least `0.05` with no subtask F1 regression; role-weighted blast-radius/risk requires symbol-role precision `>= 0.90`.
+- **Measured Results**: offline heuristic baseline: commit intent macro-F1 `0.5822` / defect recall `0.3333`; symbol roles F1 `0.7048` (precision `0.7944`); container roles F1 `0.6297`. A fixture run against hosted `clef-flash` scored: commit intent `0.7267` (+`0.1445`, defect F1 `0.8`), symbol roles `0.8159` (+`0.1111`, precision `0.8611`), container roles `0.6945` (+`0.0648`); model latencies `556ms` / `4029ms` (13 per-file symbol batches) / `362ms`, with confidence-gated fallbacks to heuristics. All three clear the F1 gate; symbol precision `0.8611 < 0.90` keeps role-weighted risk disabled. CI/offline runs stay heuristic-only.
+- **Serving & Fallback Policy**: Hosted Clef remains the default configured provider; the chosen free/self-hosted path for indexing enrichment is local **Kev 0.8B** over `/v1/systemone` (`uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009`; set `DECISION_MODEL_PROVIDER=kev` and `DECISION_MODEL_URL=http://host.docker.internal:8009` in containers or `http://localhost:8009` on the host). No separate NLI service is added because Kev `noul` covers local judge/triage/gate checks with the existing LLM fallback. Disabled, unavailable, low-confidence, quota/auth, timeout, or circuit-open calls fall back to deterministic heuristics without failing indexing; rerun the benchmark after switching provider/model, especially before enabling symbol roles (one batch per file).
+
 ### Hosted & Local Serving (Cloudflare Clef & Kev)
 - **Cloudflare Workers AI (Default)**: `DECISION_MODEL_PROVIDER=cloudflare` targets `https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/cloudflare/{clef-flash|clef}` with `CLOUDFLARE_AUTH_TOKEN` Bearer auth, unwraps the Workers AI `result` envelope, and automatically chunks batches to Cloudflare's 64-question limit.
 - **Local Serving Fallback (Kev)**: Set `DECISION_MODEL_PROVIDER=kev` and `DECISION_MODEL_URL=http://localhost:8009` (or `http://host.docker.internal:8009` from containers) to run `uv run --extra serve python -m kev.serve --run jaredpalmer/kev-0.8b --host 0.0.0.0 --port 8009` locally.
-- **Health & Models**: Probes Cloudflare's `/ai/models/search?search=clef` (or `/v1/models` with `/health` fallback for local servers) and configures `DECISION_MODEL_NAME`, `DECISION_MODEL_ENABLED`, `DECISION_MODEL_INDEXING_ENABLED`, and `DECISION_MODEL_TIMEOUT`.
+- **Health & Models**: Probes Cloudflare's `/ai/models/search?search=clef` (or `/v1/models` with `/health` fallback for local servers) and configures `DECISION_MODEL_NAME`, `DECISION_MODEL_ENABLED`, `DECISION_MODEL_INDEXING_ENABLED`, the per-classifier indexing flags, and `DECISION_MODEL_TIMEOUT`.

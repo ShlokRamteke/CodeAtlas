@@ -75,7 +75,12 @@ class Settings(BaseSettings):
     CLOUDFLARE_ACCOUNT_ID: str | None = None
     CLOUDFLARE_AUTH_TOKEN: str | None = None
     DECISION_MODEL_ENABLED: bool = True
+    # Master indexing switch stays off by default; per-classifier defaults below
+    # reflect the PH7-05 fixture benchmark winners once the master switch is enabled.
     DECISION_MODEL_INDEXING_ENABLED: bool = False
+    DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED: bool = True
+    DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED: bool = True
+    DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED: bool = True
     DECISION_MODEL_TIMEOUT: float = 10.0
     DECISION_CONFIDENCE_THRESHOLD: float = 0.85
     PROVIDER_CIRCUIT_FAILURE_THRESHOLD: int = 3

@@ -38,6 +38,11 @@ logger = logging.getLogger(__name__)
 
 CLOUDFLARE_MAX_QUESTIONS = 64
 MAX_SYSTEMONE_TIMEOUT_SECONDS = 30.0
+INDEXING_CLASSIFIER_FLAGS = {
+    "symbol_roles": "DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED",
+    "commit_intent": "DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED",
+    "container_roles": "DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED",
+}
 
 
 class SystemOneClient:
@@ -107,11 +112,16 @@ class SystemOneClient:
         }
 
     @classmethod
-    def for_indexing(cls) -> SystemOneClient:
-        """Return a SystemOneClient scoped by DECISION_MODEL_INDEXING_ENABLED."""
-        return cls(
-            enabled=settings.DECISION_MODEL_ENABLED and settings.DECISION_MODEL_INDEXING_ENABLED
-        )
+    def for_indexing(cls, classifier: str | None = None) -> SystemOneClient:
+        """Return a client scoped by the master indexing flag and optional classifier flag."""
+        enabled = settings.DECISION_MODEL_ENABLED and settings.DECISION_MODEL_INDEXING_ENABLED
+        if classifier is not None:
+            try:
+                flag_name = INDEXING_CLASSIFIER_FLAGS[classifier]
+            except KeyError as exc:
+                raise ValueError(f"Unknown indexing classifier: {classifier}") from exc
+            enabled = enabled and bool(getattr(settings, flag_name))
+        return cls(enabled=enabled)
 
     @property
     def circuit_status(self) -> dict[str, Any]:

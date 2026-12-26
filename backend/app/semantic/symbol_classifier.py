@@ -24,7 +24,7 @@ class SymbolRoleClassifier:
     """Classifies architectural roles of code symbols using System One with heuristic fallback."""
 
     def __init__(self, client: Optional[SystemOneClient] = None) -> None:
-        self.client = client or SystemOneClient.for_indexing()
+        self.client = client or SystemOneClient.for_indexing("symbol_roles")
 
     @staticmethod
     def heuristic_classify(
