@@ -288,6 +288,8 @@ class CurrentSystemContextBuilder:
                         constraint_text=str(dc.get("constraint_text", "")),
                         source_doc_path=str(dc.get("source_doc_path", "")),
                         priority=str(dc.get("priority", "MUST")),
+                        confidence=float(dc.get("confidence", 1.0) or 1.0),
+                        source=str(dc.get("source") or "rfc2119"),
                     )
                 )
 
@@ -396,8 +398,8 @@ class CurrentSystemContextBuilder:
                     source_path=dc.source_doc_path,
                     kind="design_constraint",
                     content=f"[{dc.domain.upper()}] {dc.priority}: {dc.constraint_text}",
-                    confidence=1.0,
-                    provenance="rfc2119_parser",
+                    confidence=dc.confidence,
+                    provenance=dc.source,
                 )
             )
 

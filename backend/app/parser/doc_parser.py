@@ -77,6 +77,17 @@ class ParsedEngineeringDoc:
     extra_metadata: Dict[str, Any] = field(default_factory=dict)
 
 
+TEMPLATE_NOISE_PATTERNS = [
+    re.compile(r"\{\{[^{}]*\}\}"),
+    re.compile(r"\$\{[^{}]*\}"),
+    re.compile(r"<%.*?%>"),
+    re.compile(r"\[(?:insert|your|todo|placeholder)[^\]]*\]", re.IGNORECASE),
+    re.compile(r"<(?:your|todo|placeholder)[^>]*>", re.IGNORECASE),
+    re.compile(r"\b(?:TODO|FIXME|TBD)\b"),
+    re.compile(r"^\s*(?:add|insert|replace)\s+your\s+own\b", re.IGNORECASE),
+]
+QUOTED_LINE_PATTERN = re.compile(r"^(?:\"[^\"]+\"|'[^']+'|“[^”]+”|‘[^’]+’)$")
+
 # RFC 2119 / Invariant regex trigger patterns
 MUST_NOT_PATTERNS = [
     re.compile(r"\b(?:must not|shall not|never|do not|cannot)\b", re.IGNORECASE),
@@ -238,39 +249,88 @@ class EngineeringContextParser:
         return sections
 
     @classmethod
-    def extract_constraints(cls, path: str, content: str) -> List[ParsedConstraint]:
-        """
-        Deterministically extract architectural invariants and design constraints
-        using RFC 2119 rules and bulleted/numbered imperative directives.
-        """
+    def _iter_prose_lines(cls, content: str):
+        """Yield markdown prose lines with fences, comments, quotes, and templates stripped."""
         lines = content.splitlines()
-        constraints: List[ParsedConstraint] = []
+        in_fence = False
+        fence_marker: Optional[str] = None
+        in_html_comment = False
 
         for idx, raw_line in enumerate(lines, start=1):
             line = raw_line.strip()
-            if not line:
+            if in_html_comment:
+                if "-->" in line:
+                    in_html_comment = False
+                continue
+            if "<!--" in line:
+                after_open = line.split("<!--", 1)[1]
+                if "-->" not in after_open:
+                    in_html_comment = True
+                continue
+            if line.startswith("```") or line.startswith("~~~"):
+                marker = line[:3]
+                if in_fence:
+                    if marker == fence_marker:
+                        in_fence = False
+                        fence_marker = None
+                else:
+                    in_fence = True
+                    fence_marker = marker
+                continue
+            if in_fence or not line:
+                continue
+            if line.startswith("#"):
+                continue
+            if line.startswith(">") or (line.startswith("|") and line.endswith("|")):
+                continue
+            if line.startswith(("//", "/*", "*/")):
                 continue
 
-            # Strip list markdown markers
             is_list_item = False
             clean_line = line
             list_match = re.match(r"^(?:[-*+]|\d+\.)\s+(.*)$", line)
             if list_match:
                 is_list_item = True
                 clean_line = list_match.group(1).strip()
-
-            # Skip trivial or heading lines unless they explicitly say "Constraint:" or "Invariant:"
-            if clean_line.startswith("#"):
+            clean_line = clean_line.replace("**", "").strip()
+            if not clean_line:
                 continue
+            if any(pattern.search(clean_line) for pattern in TEMPLATE_NOISE_PATTERNS):
+                continue
+            if QUOTED_LINE_PATTERN.match(clean_line):
+                continue
+            if re.match(r"^(?:for\s+example|e\.g\.|example)\b", clean_line, re.IGNORECASE):
+                continue
+            yield idx, clean_line, is_list_item
 
+    @classmethod
+    def is_line_suppressed(cls, content: str, line_number: Optional[int]) -> bool:
+        """True when a source line is code, HTML comment, quote, template, table, or heading."""
+        if not content or line_number is None:
+            return False
+        return not any(idx == line_number for idx, _, _ in cls._iter_prose_lines(content))
+
+    @classmethod
+    def extract_constraints(cls, path: str, content: str) -> List[ParsedConstraint]:
+        """
+        Deterministically extract architectural invariants and design constraints
+        using RFC 2119 rules and bulleted/numbered imperative directives.
+        """
+        constraints: List[ParsedConstraint] = []
+
+        for idx, clean_line, is_list_item in cls._iter_prose_lines(content):
             # Determine constraint level
             level: Optional[ParsedConstraintLevel] = None
+            matched_rfc2119 = False
             if any(p.search(clean_line) for p in MUST_NOT_PATTERNS):
                 level = ParsedConstraintLevel.MUST_NOT
+                matched_rfc2119 = True
             elif any(p.search(clean_line) for p in MUST_PATTERNS):
                 level = ParsedConstraintLevel.MUST
+                matched_rfc2119 = True
             elif is_list_item and any(p.search(clean_line) for p in SHOULD_PATTERNS):
                 level = ParsedConstraintLevel.SHOULD
+                matched_rfc2119 = True
 
             # Only treat as constraint if it matches an imperative trigger or explicit prefix
             has_explicit_prefix = bool(
@@ -300,6 +360,8 @@ class EngineeringContextParser:
                 title_part = " ".join(title_part.split()[:8]) + "..."
             title = title_part if len(title_part) >= 5 else clean_line[:80]
 
+            confidence = 1.0 if has_explicit_prefix else 0.9
+            source = "rfc2119" if matched_rfc2119 else "explicit_invariant"
             constraints.append(
                 ParsedConstraint(
                     category=category,
@@ -309,7 +371,12 @@ class EngineeringContextParser:
                     source_path=path,
                     line_start=idx,
                     line_end=idx,
-                    confidence=1.0 if has_explicit_prefix else 0.9,
+                    confidence=confidence,
+                    extra_metadata={
+                        "source": source,
+                        "confidence": confidence,
+                        "extraction": "regex",
+                    },
                 )
             )
 
@@ -319,56 +386,17 @@ class EngineeringContextParser:
     def extract_candidate_sentences(cls, content: str) -> List[Tuple[int, int, str]]:
         """
         Extract candidate directive sentences from markdown content,
-        excluding code blocks, headers, table rows, and trivial lines.
-        Returns list of (line_start, line_end, text).
+        excluding code blocks, comments, blockquotes, templates, quoted examples,
+        headers, and table rows. Returns list of (line_start, line_end, text).
         """
-        lines = content.splitlines()
         candidates: List[Tuple[int, int, str]] = []
-        in_code_block = False
-
-        for idx, raw_line in enumerate(lines, start=1):
-            line = raw_line.strip()
-            if not line:
-                continue
-
-            # Toggle code block state
-            if line.startswith("```"):
-                in_code_block = not in_code_block
-                continue
-
-            if in_code_block:
-                continue
-
-            # Skip headers
-            if line.startswith("#"):
-                continue
-
-            # Skip markdown table rows
-            if line.startswith("|") and line.endswith("|"):
-                continue
-
-            # Skip HTML comments
-            if line.startswith("<!--"):
-                continue
-
-            # Clean bullet lists and numbered lists
-            clean_line = line
-            list_match = re.match(r"^(?:[-*+]|\d+\.)\s+(.*)$", line)
-            if list_match:
-                clean_line = list_match.group(1).strip()
-
-            # Strip markdown formatting like bold/italics at borders
-            clean_text = clean_line.strip("`*_ ")
-
-            # Skip very short lines (< 20 chars) or lines that look like links/images only
+        for idx, clean_text, _ in cls._iter_prose_lines(content):
             if len(clean_text) < 20 or len(clean_text) > 400:
                 continue
             if clean_text.startswith("![") or clean_text.startswith("["):
                 if re.match(r"^\[.*?\]\(.*?\)$", clean_text):
                     continue
-
             candidates.append((idx, idx, clean_text))
-
         return candidates
 
     @classmethod

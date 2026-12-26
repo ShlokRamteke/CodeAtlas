@@ -164,6 +164,8 @@ export interface ContextDesignConstraint {
   constraintText: string;
   sourceDocPath: string;
   priority?: string;
+  confidence?: number;
+  source?: string;
 }
 
 export interface ProjectContext {

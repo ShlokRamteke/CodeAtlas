@@ -2385,6 +2385,11 @@ export function PreChangeInvestigationViewer({
                               const prNumber = inv.origin_pr_number || inv.originPrNumber;
                               const docTitle = inv.source_doc_title || inv.sourceDocTitle;
                               const docPath = inv.source_doc_path || inv.sourceDocPath;
+                              const source = inv.source || inv.extra_metadata?.source || "rfc2119";
+                              const confidenceValue =
+                                typeof inv.confidence === "number"
+                                  ? inv.confidence
+                                  : null;
                               const isGoverning = govStatus === "governing";
                               const isSuperseded = govStatus === "superseded";
 
@@ -2433,6 +2438,15 @@ export function PreChangeInvestigationViewer({
                                       </span>
                                       <span className="text-3xs font-medium px-2 py-0.5 rounded-sm bg-panel-2 text-silt font-mono">
                                         {category}
+                                      </span>
+                                      <span
+                                        className="text-3xs font-medium px-2 py-0.5 rounded-sm bg-panel border border-rule text-ink-dim font-mono"
+                                        title="Constraint extraction source and confidence"
+                                      >
+                                        {source}
+                                        {confidenceValue !== null
+                                          ? ` · ${Math.round(confidenceValue * 100)}%`
+                                          : ""}
                                       </span>
                                     </div>
                                     {docTitle && (

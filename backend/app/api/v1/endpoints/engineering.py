@@ -113,6 +113,7 @@ async def get_engineering_overview(
             line_start=c.line_start,
             line_end=c.line_end,
             confidence=c.confidence,
+            source=str((c.extra_metadata or {}).get("source", "rfc2119")),
             extra_metadata=c.extra_metadata or {},
             created_at=c.created_at,
         )
@@ -236,6 +237,7 @@ async def get_engineering_doc_detail(
                 line_start=c.line_start,
                 line_end=c.line_end,
                 confidence=c.confidence,
+                source=str((c.extra_metadata or {}).get("source", "rfc2119")),
                 extra_metadata=c.extra_metadata or {},
                 created_at=c.created_at,
             )
@@ -345,6 +347,7 @@ async def get_design_constraints(
             line_start=c.line_start,
             line_end=c.line_end,
             confidence=c.confidence,
+            source=str((c.extra_metadata or {}).get("source", "rfc2119")),
             extra_metadata=c.extra_metadata or {},
             created_at=c.created_at,
         )

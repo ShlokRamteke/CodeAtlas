@@ -20,8 +20,12 @@ from app.models.engineering_doc import (
 )
 from app.models.historical_link import CommitPullRequestLink
 from app.parser.doc_parser import (
+    MUST_NOT_PATTERNS,
+    MUST_PATTERNS,
+    SHOULD_PATTERNS,
     EngineeringContextParser,
 )
+from app.semantic.invariant_miner import SemanticInvariantMiner
 
 
 @dataclass
@@ -32,6 +36,8 @@ class SynthesizedInvariant:
     level: str  # "must" | "should" | "must_not"
     category: str  # "security" | "architecture" | "performance" | "testing" | "data_integrity" | "general"
     governing_status: str  # "governing" | "superseded" | "proposed" | "deprecated"
+    source: str = "rfc2119"
+    confidence: float = 0.9
     superseded_by: Optional[str] = None
     source_doc_title: str = ""
     source_doc_path: str = ""
@@ -52,6 +58,8 @@ class SynthesizedInvariant:
             "statement": self.statement,
             "level": self.level,
             "category": self.category,
+            "source": self.source,
+            "confidence": self.confidence,
             "governing_status": self.governing_status,
             "superseded_by": self.superseded_by,
             "source_doc_title": self.source_doc_title,
@@ -319,6 +327,40 @@ class InvariantSynthesizer:
             if not stmt_clean or stmt_clean in seen_statements:
                 continue
 
+            constraint_extra = getattr(c, "extra_metadata", {}) or {}
+            constraint_doc = getattr(c, "document", None)
+            raw_doc_content = (
+                getattr(constraint_doc, "raw_content", "")
+                if constraint_doc is not None
+                else constraint_extra.get("raw_content", "")
+            )
+            line_start = getattr(c, "line_start", None)
+            if raw_doc_content and EngineeringContextParser.is_line_suppressed(
+                raw_doc_content, line_start
+            ):
+                seen_statements.add(stmt_clean)
+                continue
+            if SemanticInvariantMiner.is_noise_statement(statement):
+                seen_statements.add(stmt_clean)
+                continue
+
+            source = str(constraint_extra.get("source") or "")
+            if constraint_extra.get("semantic_mined") and source != "model":
+                # Older heuristic-mined rows may lack the stricter gate; recheck them here.
+                if not SemanticInvariantMiner.heuristic_classify(statement)[0]:
+                    seen_statements.add(stmt_clean)
+                    continue
+            if not source:
+                has_rfc = (
+                    any(p.search(statement) for p in MUST_NOT_PATTERNS)
+                    or any(p.search(statement) for p in MUST_PATTERNS)
+                    or any(p.search(statement) for p in SHOULD_PATTERNS)
+                )
+                source = "rfc2119" if has_rfc else "explicit_invariant"
+            confidence = float(
+                getattr(c, "confidence", constraint_extra.get("confidence", 1.0)) or 1.0
+            )
+
             level_obj = getattr(c, "level", None)
             level_str = (
                 level_obj.value if hasattr(level_obj, "value") else str(level_obj or "must").lower()
@@ -428,6 +470,8 @@ class InvariantSynthesizer:
                 statement=statement,
                 level=level_str,
                 category=cat_str,
+                source=source,
+                confidence=confidence,
                 governing_status=gov_status,
                 superseded_by=superseded_by,
                 source_doc_title=doc_title,
