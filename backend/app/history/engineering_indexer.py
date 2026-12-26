@@ -55,18 +55,25 @@ class EngineeringContextIndexer:
         content_hash = self.compute_hash(sanitized)
 
         parsed: ParsedEngineeringDoc = self.parser.parse_doc(path, sanitized, content_hash)
+        raw_regex_constraints = list(parsed.constraints)
 
-        # Mine semantic natural-language invariants with System One / heuristic fallback
+        # Gate deterministic regex candidates and mine/gate natural-language candidates
+        gated_regex_constraints = await self.miner.gate_constraints(
+            raw_regex_constraints,
+            path=path,
+            raw_content=sanitized,
+        )
         semantic_constraints = await self.miner.mine_document(
             path=path,
             content=sanitized,
-            existing_constraints=parsed.constraints,
+            existing_constraints=raw_regex_constraints,
         )
-        all_constraints = list(parsed.constraints) + list(semantic_constraints)
+        all_constraints = gated_regex_constraints + list(semantic_constraints)
         parsed.constraints = all_constraints
         if parsed.extra_metadata is not None:
             parsed.extra_metadata["constraint_count"] = len(all_constraints)
             parsed.extra_metadata["semantic_constraint_count"] = len(semantic_constraints)
+            parsed.extra_metadata["regex_constraint_count"] = len(gated_regex_constraints)
 
         # Check existing document for upsert
         stmt = select(EngineeringDocument).where(
@@ -309,6 +316,7 @@ class EngineeringContextIndexer:
                         "line_start": c.line_start,
                         "line_end": c.line_end,
                         "confidence": c.confidence,
+                        "source": str((c.extra_metadata or {}).get("source", "rfc2119")),
                         "relevance_score": score,
                     }
                 )

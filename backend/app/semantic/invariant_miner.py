@@ -86,17 +86,41 @@ EXPLICIT_RULE_PREFIX = re.compile(
     re.IGNORECASE,
 )
 
-# Strong imperative obligation verbs
+# Strong obligation words. Topical words like "encryption" or "validation" are
+# not sufficient on their own; they appear in descriptive marketing prose too.
 IMPERATIVE_VERBS = re.compile(
-    r"\b(?:ensure\w*|enforce\w*|requir\w*|prohibit\w*|disallow\w*|reject\w*|guarantee\w*|prevent\w*|restrict\w*|isolate\w*|bound\w*|strictly|mandatory|always|never|forbidden|sanitiz\w*|validat\w*|encrypt\w*)\b",
+    r"\b(?:ensure\w*|enforce\w*|require[sd]?|prohibit\w*|disallow\w*|forbidden|forbid\w*|guarantee\w*|prevent\w*|restrict\w*|isolate\w*|bound|strictly|mandatory|always|never|must|shall|should|cannot|may not|do not)\b",
+    re.IGNORECASE,
+)
+
+# Imperative sentence starts (e.g. "Sanitize ...", "Reject ...").
+IMPERATIVE_START = re.compile(
+    r"^(?:sanitize|validate|encrypt|decrypt|reject|refuse|keep|use|avoid|store|log|hash|sign|verify|escape|limit|rotate|lock|enforce|ensure|require|never|always|do not|must|shall|should|all|every|each|no)\b",
     re.IGNORECASE,
 )
 
 # Prescriptive universal directives (e.g. "all endpoints require", "every change must")
 UNIVERSAL_DIRECTIVES = re.compile(
-    r"\b(?:all|every|each|no)\s+[\w\-]+(?:\s+[\w\-]+)?\s+(?:must|shall|should|need to|are required to|have to|cannot|may not)\b",
+    r"\b(?:all|every|each|no)\s+[\w\-]+(?:\s+[\w\-]+)?\s+(?:must|shall|should|need to|require[sd]?|are required to|have to|cannot|may not)\b",
     re.IGNORECASE,
 )
+
+# Template, comment, quoted-example, and markdown-fragment noise.
+NOISE_STATEMENT_PATTERNS = [
+    re.compile(
+        r"^(?:tip|note|example|for example|e\.g\.|usage|rules for how|system guidelines|general guidelines)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\{\{[^{}]*\}\}|\$\{[^{}]*\}|<%.*?%>|<(?:your|todo|placeholder)[^>]*>", re.IGNORECASE
+    ),
+    re.compile(r"\b(?:TODO|FIXME|TBD)\b"),
+    re.compile(r"^(?://|/\*|\*/|<!--|-->)"),
+    re.compile(r"^(?:or|and|but|which|that|where|while|because)\b", re.IGNORECASE),
+    re.compile(r"^(?:add|insert|replace)\s+your\s+own\b", re.IGNORECASE),
+    re.compile(r"^#{1,6}\s+"),
+]
+QUOTED_STATEMENT_PATTERN = re.compile(r'^(?:"[^"]+"|\'[^\']+\'|“[^”]+”|‘[^’]+’)$')
 
 # Category pattern overrides with plural and negative tolerance
 SECURITY_PATTERN = re.compile(
@@ -138,6 +162,18 @@ class SemanticInvariantMiner:
         return statement[:80]
 
     @classmethod
+    def is_noise_statement(cls, statement: str) -> bool:
+        """Reject template, comment, quoted-example, heading, and fragment noise."""
+        text = " ".join(str(statement or "").split()).strip()
+        if len(text) < 12:
+            return True
+        if any(pattern.search(text) for pattern in NOISE_STATEMENT_PATTERNS):
+            return True
+        if QUOTED_STATEMENT_PATTERN.match(text):
+            return True
+        return False
+
+    @classmethod
     def heuristic_classify(
         cls, statement: str
     ) -> Tuple[bool, ParsedConstraintCategory, ParsedConstraintLevel, str]:
@@ -147,6 +183,14 @@ class SemanticInvariantMiner:
         """
         text = statement.strip()
         lower = text.lower()
+
+        if cls.is_noise_statement(text):
+            return (
+                False,
+                ParsedConstraintCategory.GENERAL,
+                ParsedConstraintLevel.SHOULD,
+                "general",
+            )
 
         # Check negative filters
         for pat in NON_INVARIANT_PATTERNS:
@@ -165,7 +209,7 @@ class SemanticInvariantMiner:
             or any(p.search(text) for p in MUST_PATTERNS)
             or any(p.search(text) for p in SHOULD_PATTERNS)
         )
-        has_imperative = bool(IMPERATIVE_VERBS.search(text))
+        has_imperative = bool(IMPERATIVE_VERBS.search(text)) or bool(IMPERATIVE_START.search(text))
         has_universal = bool(UNIVERSAL_DIRECTIVES.search(text))
         has_prohibition = bool(
             re.search(
@@ -237,6 +281,9 @@ class SemanticInvariantMiner:
         Deduplicates against already extracted constraints.
         """
         candidates = EngineeringContextParser.extract_candidate_sentences(content)
+        candidates = [
+            candidate for candidate in candidates if not self.is_noise_statement(candidate[2])
+        ]
         if not candidates:
             return []
 
@@ -338,8 +385,12 @@ class SemanticInvariantMiner:
                         confidence=confidence,
                         extra_metadata={
                             "semantic_mined": True,
+                            "extraction": "semantic_miner",
                             "domain": cat_str,
                             "source": inv_res.source,
+                            "confidence": confidence,
+                            "gate_source": inv_res.source,
+                            "gate_confidence": round(float(inv_res.confidence or 0.0), 4),
                             "is_invariant_confidence": inv_res.confidence,
                             "category_source": cat_res.source if cat_res else "fallback",
                             "level_source": lvl_res.source if lvl_res else "fallback",
@@ -348,3 +399,100 @@ class SemanticInvariantMiner:
                 )
 
         return mined_constraints
+
+    async def gate_constraints(
+        self,
+        constraints: List[ParsedConstraint],
+        path: str = "",
+        raw_content: Optional[str] = None,
+    ) -> List[ParsedConstraint]:
+        """Filter regex-extracted and candidate constraints through noise + semantic checks.
+
+        Deterministic RFC 2119 extraction remains the fallback source of truth when
+        the decision model is disabled, offline, or low-confidence.
+        """
+        cleaned: List[ParsedConstraint] = []
+        seen: Set[str] = set()
+        for constraint in constraints or []:
+            statement = " ".join(str(getattr(constraint, "statement", "") or "").split())
+            if not statement or self.is_noise_statement(statement):
+                continue
+            if raw_content and EngineeringContextParser.is_line_suppressed(
+                raw_content, getattr(constraint, "line_start", None)
+            ):
+                continue
+            marker = statement.lower()
+            if marker in seen:
+                continue
+            seen.add(marker)
+
+            extra = dict(getattr(constraint, "extra_metadata", {}) or {})
+            inferred_source = extra.get("source")
+            if not inferred_source:
+                has_rfc = (
+                    any(p.search(statement) for p in MUST_NOT_PATTERNS)
+                    or any(p.search(statement) for p in MUST_PATTERNS)
+                    or any(p.search(statement) for p in SHOULD_PATTERNS)
+                )
+                inferred_source = "rfc2119" if has_rfc else "explicit_invariant"
+            extra["source"] = inferred_source
+            extra.setdefault("extraction", "regex")
+            extra["confidence"] = float(getattr(constraint, "confidence", 1.0) or 1.0)
+            constraint.extra_metadata = extra
+            cleaned.append(constraint)
+
+        if not cleaned:
+            return []
+
+        questions: Dict[str, SystemOneQuestion] = {}
+        fallbacks: Dict[str, Any] = {}
+        for idx, constraint in enumerate(cleaned):
+            q_id = f"gate_{idx}"
+            statement = str(constraint.statement)[:500]
+            questions[q_id] = NoulQuestion(
+                instructions=(
+                    "Is this statement a normative engineering invariant or rule that should "
+                    "constrain future code changes, rather than marketing/descriptive text, a "
+                    f"code/comment fragment, template placeholder, or quoted example? '{statement}'"
+                )
+            )
+            source = str((constraint.extra_metadata or {}).get("source", ""))
+            is_regex = (
+                source in ("rfc2119", "explicit_invariant")
+                or str((constraint.extra_metadata or {}).get("extraction", "")) == "regex"
+            )
+            fallbacks[q_id] = (
+                True if is_regex else self.heuristic_classify(str(constraint.statement))[0]
+            )
+
+        try:
+            results = await self.client.evaluate_batch(
+                state={"path": path, "candidate_count": len(cleaned)},
+                questions=questions,
+                fallbacks=fallbacks,
+            )
+        except Exception:  # noqa: BLE001 - indexing never fails on gate outage
+            results = {}
+
+        kept: List[ParsedConstraint] = []
+        for idx, constraint in enumerate(cleaned):
+            q_id = f"gate_{idx}"
+            result = results.get(q_id)
+            fallback_keep = bool(fallbacks.get(q_id, False))
+            if result is not None and getattr(result, "accepted", False):
+                should_keep = bool(result.value)
+                gate_source = "model"
+                gate_confidence = float(result.confidence or 0.0)
+            else:
+                should_keep = fallback_keep
+                gate_source = "fallback"
+                gate_confidence = float(getattr(result, "confidence", 0.0) or 0.0)
+            if not should_keep:
+                continue
+            extra = dict(constraint.extra_metadata or {})
+            extra["gate_source"] = gate_source
+            extra["gate_confidence"] = round(gate_confidence, 4)
+            constraint.extra_metadata = extra
+            kept.append(constraint)
+
+        return kept

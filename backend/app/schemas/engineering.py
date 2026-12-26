@@ -21,6 +21,7 @@ class DesignConstraintRead(BaseModel):
     line_start: Optional[int] = None
     line_end: Optional[int] = None
     confidence: float = 1.0
+    source: str = "rfc2119"
     extra_metadata: Dict[str, Any] = {}
     created_at: datetime
 

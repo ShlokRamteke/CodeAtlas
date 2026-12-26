@@ -243,6 +243,8 @@ class ContextDesignConstraintSchema(BaseModel):
     constraint_text: str
     source_doc_path: str
     priority: str = "MUST"
+    confidence: float = 1.0
+    source: str = "rfc2119"
 
 
 class ProjectContextRead(BaseModel):

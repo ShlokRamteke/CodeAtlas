@@ -383,6 +383,8 @@ export async function fetchProjectContext(
         constraintText: dc.constraint_text,
         sourceDocPath: dc.source_doc_path,
         priority: dc.priority,
+        confidence: dc.confidence,
+        source: dc.source,
       })),
       humanMarkdown: data.human_markdown,
       llmPromptContext: data.llm_prompt_context,

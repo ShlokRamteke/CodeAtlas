@@ -502,7 +502,9 @@ class TokenBudgetDistiller:
                     )
                     inv_lines.append(f"- **[{lvl}]** {title}: {marker.to_markdown_tag()}")
                 else:
-                    inv_lines.append(f"- **[{lvl}]** {title}: {stmt}")
+                    src = inv.get("source", "rfc2119")
+                    conf = int(float(inv.get("confidence", 0.9) or 0.9) * 100)
+                    inv_lines.append(f"- **[{lvl}]** {title}: {stmt} (`{src}`, {conf}% conf)")
 
             sections.append(
                 "### 📜 Governing Invariants & ADR Constraints\n" + "\n".join(inv_lines)
@@ -690,6 +692,8 @@ class TokenBudgetDistiller:
                         "level": inv.get("level", "must"),
                         "statement": inv.get("statement"),
                         "status": gov,
+                        "source": inv.get("source", "rfc2119"),
+                        "confidence": inv.get("confidence", 0.9),
                     }
                 )
 
@@ -1146,7 +1150,9 @@ class TokenBudgetDistiller:
                     )
                     c_lines.append(f"- [{dom}] **{lvl}**: {marker.to_markdown_tag()}")
                 else:
-                    c_lines.append(f"- [{dom}] **{lvl}**: {txt}")
+                    src = c.get("source", "rfc2119")
+                    conf = int(float(c.get("confidence", 1.0) or 1.0) * 100)
+                    c_lines.append(f"- [{dom}] **{lvl}**: {txt} ({src}, {conf}% conf)")
             sections.append("### 📐 Architectural Invariants\n" + "\n".join(c_lines))
 
         # Evidence records
@@ -1245,6 +1251,8 @@ class TokenBudgetDistiller:
                     "domain": c.get("domain"),
                     "priority": c.get("priority"),
                     "text": c.get("constraint_text"),
+                    "confidence": c.get("confidence", 1.0),
+                    "source": c.get("source", "rfc2119"),
                 }
                 for c in (constraints[:4] if shed_tier >= 4 else constraints)
             ],

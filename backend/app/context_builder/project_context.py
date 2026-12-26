@@ -106,6 +106,8 @@ class ContextDesignConstraint:
     constraint_text: str
     source_doc_path: str
     priority: str = "MUST"  # MUST, MUST_NOT, SHOULD, RECOMMENDED
+    confidence: float = 1.0
+    source: str = "rfc2119"
 
 
 @dataclass
@@ -241,7 +243,7 @@ class ProjectContext:
         # Design Constraints breakdown
         constraints_md = (
             "\n".join(
-                f"- [{c.domain.upper()}] **{c.priority}**: {c.constraint_text} (`{c.source_doc_path}`)"
+                f"- [{c.domain.upper()}] **{c.priority}**: {c.constraint_text} (`{c.source_doc_path}`, {c.source}, {int(c.confidence * 100)}% conf)"
                 for c in self.design_constraints[:8]
             )
             or "- *No architectural invariants declared*"
@@ -334,7 +336,7 @@ class ProjectContext:
         issue_strs = [f"Issue#{i.issue_number}({i.title[:40]})" for i in self.related_issues[:4]]
         adr_strs = [f"ADR:{d.title[:40]}[{d.status or 'active'}]" for d in self.documents[:4]]
         constraint_strs = [
-            f"[{c.domain[:4].upper()}]{c.priority}:{c.constraint_text[:60]}"
+            f"[{c.domain[:4].upper()}]{c.priority}({c.source}):{c.constraint_text[:60]}"
             for c in self.design_constraints[:5]
         ]
         unknown_strs = [f"{u.target}({u.kind})" for u in self.unknowns[:6]]
@@ -482,6 +484,8 @@ EVIDENCE_RECORDS ({len(self.evidence)}): [{", ".join(evidence_ids)}]
                     "constraint_text": dc.constraint_text,
                     "source_doc_path": dc.source_doc_path,
                     "priority": dc.priority,
+                    "confidence": dc.confidence,
+                    "source": dc.source,
                 }
                 for dc in self.design_constraints
             ],

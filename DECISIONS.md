@@ -625,3 +625,27 @@ Gather order reflected when evidence was discovered, not whether it mattered to 
 **Trade-off**
 
 System One triage adds one bounded batch call and token usage when enabled; deterministic mode remains free. The default selected cap is 10, so investigating very broad changes still relies on signal summaries and structured blocks for details outside the selected evidence slice.
+
+---
+
+## ADR-027 — Constraint & Invariant Gate with Deterministic RFC 2119 Fallback
+
+**Status:** Accepted
+
+**Date:** 2026-12-26
+
+**Decision**
+
+1. Clean Markdown prose before extraction: skip fenced code blocks, multi-line HTML comments, blockquotes, whole-line quoted examples, table/heading rows, and template placeholders (including `{{...}}`, `${...}`, `<%...%>`, TODO/FIXME). Bold markers are stripped from statements so display/title cleanup is consistent.
+2. Apply a semantic `noul` gate over both regex-extracted constraints and mined candidates. `gate_constraints()` filters regex candidates and attaches source/gate provenance; `mine_document()` filters noise before its existing `noul` mining check and uses stricter obligation heuristics.
+3. Keep deterministic RFC 2119 extraction as the fallback source of truth: when the gate model is disabled, offline, or low-confidence, regex constraints survive (unless deterministic noise/suppressed-line rules reject them) and are tagged `source=rfc2119|explicit_invariant`. Mined candidates use the stricter deterministic obligation heuristic.
+4. Reapply deterministic raw-line/noise checks in `InvariantSynthesizer` so legacy noisy `design_constraints` rows cannot leak into briefs before reindexing. Preserve governing vs superseded status resolution.
+5. Surface `source` and `confidence` through API schemas, ProjectContext constraints/evidence, distilled brief projections, and the invariants card. Gate is enabled by default; benchmark fixture precision rises from 0.40 to 1.00 at recall 1.0 and ProjectContext noise shrinks.
+
+**Reason**
+
+Regex keywords like "never", "always", and "encryption/validation" matched marketing prose, template comments, and design-system examples in real repositories. A gate over both extraction paths removes that noise while preserving deterministic RFC obligations when the optional decision model cannot answer.
+
+**Trade-off**
+
+When semantic indexing is enabled, one extra batched `noul` call is made per document for regex candidates (mined candidates already use the miner call). The default cap and heuristic filters may drop borderline stylistic recommendations; they remain intentionally excluded from governing invariants.

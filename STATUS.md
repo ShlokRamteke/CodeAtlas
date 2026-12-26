@@ -6,11 +6,11 @@ Phase 7 &mdash; Grounding & Decision-Model Value (In Progress)
 
 ## Current Task
 
-PH7-02 Complete &mdash; Pre-Reasoning Evidence Triage
+PH7-03 Complete &mdash; Constraint & Invariant Gate Hardening
 
 ## Status
 
-IN PROGRESS &mdash; Phase 7 PH7-01–PH7-02 Complete / Ready for PH7-03
+IN PROGRESS &mdash; Phase 7 PH7-01–PH7-03 Complete / Ready for PH7-04
 
 
 
@@ -24,7 +24,7 @@ developer understand a proposed change before implementation.
 ## Completed
 
 > Test counts recorded in individual entries below are point-in-time snapshots
-> from the session that logged them. The current full backend suite is 303 tests.
+> from the session that logged them. The current full backend suite is 309 tests.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
@@ -60,6 +60,15 @@ developer understand a proposed change before implementation.
   - `GitHubRepoFetcher` now paginates GraphQL commit history and raises the default window from 30 to 100 commits (`GRAPHQL_COMMIT_HISTORY_QUERY` with cursor) while still hydrating changed file paths via REST commit details.
   - REST detail hydration uses bounded concurrency (8) and skips commits already stored with file changes; connect, worker reindex, and GitHub App sync pass existing commit hashes. Unauthenticated REST fallback stays capped at 30 commits to avoid rate-limit exhaustion; PR/issue-only bundle calls no longer hydrate commit files.
   - Added fetcher tests for pagination, known-commit hydration skip, and guarded existing GraphQL test. Reindexed `developer-portfolio`: **58 commits** indexed (was 30), `api/help.ts` now has 2 commit-file rows, and ownership analyzer returns `Shlok Prashant Ramteke` / `SHR` (bus factor 2). Saved investigations keep their cached ownership snapshot until re-run.
+
+- **Phase 7 — Task PH7-03 (Constraint & Invariant Gate Hardening)**:
+  - `EngineeringContextParser` now skips fenced code, multi-line HTML comments, blockquotes, whole-line quoted examples, table/heading rows, and template placeholders before regex/candidate extraction; strips bold markers and annotates regex constraints with `source` (`rfc2119 | explicit_invariant`) + `confidence`.
+  - `SemanticInvariantMiner.gate_constraints()` runs a batched `noul` gate over regex-extracted constraints, keeps strong deterministic RFC fallback when offline/low-confidence, annotates gate model/fallback provenance + gate confidence, and uses the stricter obligation heuristic for mined candidates. `mine_document()` filters template/comment noise before mining; broad topical words like `encryption`/`validation` no longer count as obligations.
+  - `InvariantSynthesizer` re-applies raw-line suppression and noise checks to legacy DB/inline doc constraints, preserving governing vs superseded status resolution and surfacing `source` + `confidence` on `SynthesizedInvariant`.
+  - Source/confidence surfaced through `DesignConstraintRead`, `ContextDesignConstraintSchema`, `ProjectContext` constraints/evidence/Markdown, distilled brief JSON/Markdown, shared contracts, frontend API mapping, and the invariant card UI.
+  - Benchmark fixture: constraint precision `0.40 → 1.00` at recall `1.0`; labeled noise (`Showcases`, `Precision over hype`, `Web3Forms`, `TIP`) dropped; `ProjectContext` fixture markdown shrinks. Local `developer-portfolio` legacy rows now synthesize from 9 invariants down to 1 governing Zero-Eyebrow Rule at investigation time.
+  - Tests: `backend/tests/test_invariant_gate.py` (6 gate/status/benchmark tests); full backend suite **309 passed in 12.53s**; backend ruff clean, contracts build, frontend typecheck/build, 24 frontend tests pass.
+  - Docs: phase 7 PH7-03 checked off; `ARCHITECTURE.md`, `DECISIONS.md` ADR-027, `ROADMAP.md`.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -469,7 +478,7 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Grounding & Decision-Model Value — PH7-01 and PH7-02 complete; PH7-03 through PH7-05 remaining.
+- **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-03 complete; PH7-04 and PH7-05 remaining.
 - **Phase 8**: Evaluation & Production Hardening.
 - **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
@@ -479,7 +488,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 7 — PH7-03 (Constraint & Invariant Gate Hardening).
+Continue Phase 7 — PH7-04 (Decision-Model Reliability & Guardrails).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and

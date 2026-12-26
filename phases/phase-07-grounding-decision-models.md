@@ -61,12 +61,12 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 
 ### PH7-03 — Constraint & Invariant Gate Hardening
 
-- [ ] Turn the semantic invariant check into a filter/gate over both
+- [x] Turn the semantic invariant check into a filter/gate over both
   regex-extracted constraints and mined candidates; drop template/comment/
   quoted-example noise and keep governing vs superseded status correct.
-- [ ] Preserve deterministic RFC 2119 extraction as the fallback source of truth;
+- [x] Preserve deterministic RFC 2119 extraction as the fallback source of truth;
   surface source and confidence on constraints.
-- [ ] Benchmark `ProjectContext` / constraint precision and brief quality before
+- [x] Benchmark `ProjectContext` / constraint precision and brief quality before
   enabling the gate by default.
 
 ### PH7-04 — Decision-Model Reliability & Guardrails

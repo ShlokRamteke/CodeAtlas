@@ -1056,6 +1056,8 @@ async def _fetch_context_enrichments(
             "constraint_text": dc.statement,
             "source_doc_path": dc.source_path,
             "priority": dc.level.value if hasattr(dc.level, "value") else str(dc.level),
+            "confidence": dc.confidence,
+            "source": str((dc.extra_metadata or {}).get("source", "rfc2119")),
         }
         for dc in db_constraints
     ]
