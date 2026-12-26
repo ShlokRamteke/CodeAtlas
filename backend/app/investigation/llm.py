@@ -7,6 +7,12 @@ from typing import Any, Dict, List, Optional, Protocol, Tuple
 import httpx
 
 from app.core.config import settings
+from app.core.provider_circuit import (
+    ProviderCircuitBreaker,
+    ProviderCircuitOpenError,
+    classify_provider_failure,
+    get_provider_circuit,
+)
 from app.investigation.intent import NormalizedChangeIntent
 from app.investigation.prompts import (
     ClaimGroundingLLMOutput,
@@ -46,6 +52,7 @@ class LLMProvider(Protocol):
 MAX_JUDGE_CLAIMS = 20
 MAX_JUDGE_EVIDENCE_PER_CLAIM = 3
 MAX_JUDGE_SNIPPET_CHARS = 600
+MAX_LLM_TIMEOUT_SECONDS = 120.0
 
 
 class MockLLMProvider:
@@ -198,11 +205,16 @@ class OpenRouterLLMProvider:
         model: Optional[str] = None,
         base_url: Optional[str] = None,
         timeout: Optional[float] = None,
+        circuit_breaker: Optional[ProviderCircuitBreaker] = None,
     ):
         self.api_key = api_key or settings.OPENROUTER_API_KEY or settings.OPENAI_API_KEY
         self.model = model or settings.OPENROUTER_MODEL or settings.OPENAI_MODEL
         self.base_url = (base_url or settings.OPENROUTER_BASE_URL).rstrip("/")
-        self.timeout = timeout or settings.OPENROUTER_TIMEOUT
+        raw_timeout = timeout or settings.OPENROUTER_TIMEOUT
+        self.timeout = max(0.1, min(float(raw_timeout), MAX_LLM_TIMEOUT_SECONDS))
+        self._circuit = circuit_breaker or get_provider_circuit(
+            f"llm:{self.provider_name}:{self.base_url}:{self.model}"
+        )
 
     @property
     def headers(self) -> Dict[str, str]:
@@ -212,36 +224,52 @@ class OpenRouterLLMProvider:
             "X-Title": "CodeAtlas",
         }
 
+    @property
+    def circuit_status(self) -> Dict[str, Any]:
+        return self._circuit.snapshot()
+
     async def _post_chat_completion(
         self, client: httpx.AsyncClient, messages: List[Dict[str, str]]
     ) -> Dict[str, Any]:
-        """Send chat completion, falling back gracefully if response_format is unsupported by provider."""
+        """Send chat completion through the provider circuit breaker."""
+        denial = self._circuit.acquire()
+        if denial:
+            raise ProviderCircuitOpenError(denial)
         payload: Dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             "response_format": {"type": "json_object"},
         }
-        resp = await client.post(
-            f"{self.base_url}/chat/completions",
-            headers=self.headers,
-            json=payload,
-        )
-        if resp.status_code == 400:
-            err_msg = resp.text.lower()
-            if (
-                "structured-outputs" in err_msg
-                or "response_format" in err_msg
-                or "invalid_request_body" in err_msg
-                or "not support" in err_msg
-            ):
-                payload.pop("response_format", None)
-                resp = await client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=self.headers,
-                    json=payload,
-                )
-        resp.raise_for_status()
-        return resp.json()
+        try:
+            resp = await client.post(
+                f"{self.base_url}/chat/completions",
+                headers=self.headers,
+                json=payload,
+            )
+            if resp.status_code == 400:
+                err_msg = resp.text.lower()
+                if (
+                    "structured-outputs" in err_msg
+                    or "response_format" in err_msg
+                    or "invalid_request_body" in err_msg
+                    or "not support" in err_msg
+                ):
+                    payload.pop("response_format", None)
+                    resp = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers=self.headers,
+                        json=payload,
+                    )
+            resp.raise_for_status()
+            data = resp.json()
+        except Exception as exc:
+            self._circuit.record_failure(
+                **classify_provider_failure(exc),
+                error=f"{type(exc).__name__}: {exc}",
+            )
+            raise
+        self._circuit.record_success()
+        return data
 
     async def plan_investigation(
         self, intent: NormalizedChangeIntent, context_preview: str
@@ -565,8 +593,12 @@ class OpenRouterLLMProvider:
                 info["fallback_reason"] = "llm_judge_empty_output"
             return judgments, info
         except Exception as exc:  # noqa: BLE001 - grounding must never fail investigation
-            logger.warning("LLM claim grounding fallback failed: %s", exc)
-            info["fallback_reason"] = f"llm_judge_failed:{type(exc).__name__}"
+            if isinstance(exc, ProviderCircuitOpenError):
+                logger.debug("LLM claim grounding skipped: %s", exc.reason)
+                info["fallback_reason"] = exc.reason
+            else:
+                logger.warning("LLM claim grounding fallback failed: %s", exc)
+                info["fallback_reason"] = f"llm_judge_failed:{type(exc).__name__}"
             return {}, info
         finally:
             info["latency_ms"] = int((time.perf_counter() - started) * 1000)

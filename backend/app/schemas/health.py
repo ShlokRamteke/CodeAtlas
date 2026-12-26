@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any, Dict
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class HealthResponse(BaseModel):
@@ -10,3 +11,4 @@ class HealthResponse(BaseModel):
     version: str
     database: str
     timestamp: datetime
+    provider_circuits: Dict[str, Any] = Field(default_factory=dict)

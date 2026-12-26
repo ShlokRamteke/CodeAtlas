@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.provider_circuit import get_provider_circuit_snapshots
 from app.schemas.health import HealthResponse
 
 router = APIRouter()
@@ -26,4 +27,5 @@ async def check_health(db: AsyncSession = Depends(get_db)) -> HealthResponse:
         version=settings.VERSION,
         database=db_status,
         timestamp=datetime.now(timezone.utc),
+        provider_circuits=get_provider_circuit_snapshots(),
     )

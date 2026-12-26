@@ -13,6 +13,12 @@ from typing import Any, Callable
 import httpx
 
 from app.core.config import settings
+from app.core.provider_circuit import (
+    ProviderCircuitBreaker,
+    ProviderCircuitOpenError,
+    classify_provider_failure,
+    get_provider_circuit,
+)
 from app.semantic.systemone import (
     ChoiceAnswer,
     ChoiceQuestion,
@@ -31,6 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 CLOUDFLARE_MAX_QUESTIONS = 64
+MAX_SYSTEMONE_TIMEOUT_SECONDS = 30.0
 
 
 class SystemOneClient:
@@ -47,9 +54,11 @@ class SystemOneClient:
         provider: str | None = None,
         account_id: str | None = None,
         http_client: httpx.AsyncClient | None = None,
+        circuit_breaker: ProviderCircuitBreaker | None = None,
     ) -> None:
         self.base_url = (base_url or settings.DECISION_MODEL_URL).rstrip("/")
-        self.timeout = timeout if timeout is not None else settings.DECISION_MODEL_TIMEOUT
+        raw_timeout = timeout if timeout is not None else settings.DECISION_MODEL_TIMEOUT
+        self.timeout = max(0.1, min(float(raw_timeout), MAX_SYSTEMONE_TIMEOUT_SECONDS))
         self.enabled = enabled if enabled is not None else settings.DECISION_MODEL_ENABLED
         self.confidence_threshold = (
             confidence_threshold
@@ -88,6 +97,9 @@ class SystemOneClient:
             )
         )
         self._http_client = http_client
+        self._circuit = circuit_breaker or get_provider_circuit(
+            f"systemone:{self.provider}:{self.base_url}:{self.model}"
+        )
         self.last_usage: dict[str, int] = {
             "prompt_tokens": 0,
             "completion_tokens": 0,
@@ -100,6 +112,10 @@ class SystemOneClient:
         return cls(
             enabled=settings.DECISION_MODEL_ENABLED and settings.DECISION_MODEL_INDEXING_ENABLED
         )
+
+    @property
+    def circuit_status(self) -> dict[str, Any]:
+        return self._circuit.snapshot()
 
     @staticmethod
     def _looks_like_cloudflare_url(url: str) -> bool:
@@ -126,6 +142,9 @@ class SystemOneClient:
             and (not self.account_id or not self.api_key)
         ):
             return "cloudflare_credentials_missing"
+        circuit_reason = self._circuit.denial_reason()
+        if circuit_reason is not None:
+            return circuit_reason
         return None
 
     def _endpoint_url(self, model: str | None = None) -> str:
@@ -149,7 +168,22 @@ class SystemOneClient:
         return httpx.AsyncClient(timeout=self.timeout)
 
     async def ask(self, request: SystemOneRequest) -> SystemOneResponse:
-        """Issue wire request to Cloudflare Workers AI Clef or POST /v1/systemone."""
+        """Issue wire request through the provider circuit breaker."""
+        denial = self._circuit.acquire()
+        if denial:
+            raise ProviderCircuitOpenError(denial)
+        try:
+            response = await self._ask_provider(request)
+        except Exception as exc:
+            self._circuit.record_failure(
+                **classify_provider_failure(exc),
+                error=f"{type(exc).__name__}: {exc}",
+            )
+            raise
+        self._circuit.record_success()
+        return response
+
+    async def _ask_provider(self, request: SystemOneRequest) -> SystemOneResponse:
         is_cf = self._is_cloudflare()
         model_override = self._cloudflare_model_slug(request.model) if is_cf else None
         endpoint = self._endpoint_url(request.model)
@@ -258,6 +292,14 @@ class SystemOneClient:
                 raw_answer=raw_ans,
                 fallback_reason=f"confidence_{certainty:.3f}_below_threshold_{target_threshold:.3f}",
             )
+        except ProviderCircuitOpenError as exc:
+            return DecisionResult(
+                accepted=False,
+                value=fallback,
+                confidence=0.0,
+                source="fallback",
+                fallback_reason=exc.reason,
+            )
         except Exception as exc:
             logger.warning("SystemOne noul decision failed, invoking fallback: %s", exc)
             return DecisionResult(
@@ -335,6 +377,14 @@ class SystemOneClient:
                 raw_answer=raw_ans,
                 fallback_reason=f"confidence_{raw_ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
             )
+        except ProviderCircuitOpenError as exc:
+            return DecisionResult(
+                accepted=False,
+                value=fallback,
+                confidence=0.0,
+                source="fallback",
+                fallback_reason=exc.reason,
+            )
         except Exception as exc:
             logger.warning("SystemOne choice decision failed, invoking fallback: %s", exc)
             return DecisionResult(
@@ -401,6 +451,14 @@ class SystemOneClient:
                 source="fallback",
                 raw_answer=raw_ans,
                 fallback_reason=f"confidence_{raw_ans.confidence:.3f}_below_threshold_{target_threshold:.3f}",
+            )
+        except ProviderCircuitOpenError as exc:
+            return DecisionResult(
+                accepted=False,
+                value=fallback,
+                confidence=0.0,
+                source="fallback",
+                fallback_reason=exc.reason,
             )
         except Exception as exc:
             logger.warning("SystemOne score decision failed, invoking fallback: %s", exc)
@@ -554,6 +612,18 @@ class SystemOneClient:
                             raw_answer=ans,
                             fallback_reason="unsupported_answer_type",
                         )
+            except ProviderCircuitOpenError as exc:
+                logger.debug(
+                    "SystemOne circuit open (%s); returning deterministic fallbacks", exc.reason
+                )
+                for q_id in chunk_questions:
+                    results[q_id] = DecisionResult(
+                        accepted=False,
+                        value=fallbacks.get(q_id),
+                        confidence=0.0,
+                        source="fallback",
+                        fallback_reason=exc.reason,
+                    )
             except Exception as exc:
                 logger.warning("SystemOne batch evaluation failed, falling back: %s", exc)
                 for q_id in chunk_questions:

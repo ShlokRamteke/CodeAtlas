@@ -649,3 +649,26 @@ Regex keywords like "never", "always", and "encryption/validation" matched marke
 **Trade-off**
 
 When semantic indexing is enabled, one extra batched `noul` call is made per document for regex candidates (mined candidates already use the miner call). The default cap and heuristic filters may drop borderline stylistic recommendations; they remain intentionally excluded from governing invariants.
+
+---
+
+## ADR-028 — Shared Provider Circuit Breakers and Deterministic Guardrails
+
+**Status:** Accepted
+
+**Date:** 2026-12-26
+
+**Decision**
+
+1. Wrap System One (`SystemOneClient`) and reasoning/judge LLM HTTP calls in shared per-provider circuit breakers keyed by provider, base URL, and model. Quota (429) and auth (401/403) failures open immediately; timeouts, 5xx, and other failures open after `PROVIDER_CIRCUIT_FAILURE_THRESHOLD` (default 3). Cooldowns default to 60s normal, 300s quota, 300s auth, and honor `Retry-After` up to 1h.
+2. Open circuits deny calls before network I/O with `fallback_reason=circuit_open:<kind>`; decision clients return deterministic fallbacks. After cooldown one half-open probe is admitted; success closes, failure reopens. No retries are added.
+3. Clamp provider timeouts: System One max 30s, OpenAI-compatible/OpenRouter max 120s. Expose breaker snapshots through `/api/v1/health` (`provider_circuits`) and structured open/recovery logs for degradation visibility.
+4. Enforce guardrails with tests: deterministic gather/history/risk/co-change calculations make no decision-model calls; `InvestigationEngine.synthesize()` makes no LLM or decision-model calls; provider failures never fail ingestion or investigations and per-file/file-batch indexing stops after circuit open.
+
+**Reason**
+
+A single outage or quota exhaustion must not trigger repeated per-file/per-batch calls while indexing or repeated LLM calls during investigations. Shared breakers fail fast to deterministic heuristics, keep latency bounded, and make degraded state observable without a hard provider dependency.
+
+**Trade-off**
+
+An open circuit temporarily skips optional semantic enrichment even if the provider recovers before cooldown expiry; the half-open probe restores enrichment after at most one cooldown. Breaker state is process-local (per backend/worker process), so multi-process deployments may observe separate cooldown windows per process.
