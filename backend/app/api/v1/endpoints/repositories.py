@@ -1233,7 +1233,7 @@ async def get_repository_c4_architecture(
         )
 
     proj_ctx = await _build_repo_project_context(db, repo, component)
-    model = C4ArchitectureExporter.export_from_project_context(
+    model = await C4ArchitectureExporter.export_from_project_context_async(
         proj_ctx,
         repo_name=repo.name,
         repo_description=f"Architecture specification for {repo.full_name}",
@@ -1291,7 +1291,7 @@ async def export_repository_architecture(
         )
 
     proj_ctx = await _build_repo_project_context(db, repo, component)
-    model = C4ArchitectureExporter.export_from_project_context(
+    model = await C4ArchitectureExporter.export_from_project_context_async(
         proj_ctx,
         repo_name=repo.name,
         repo_description=f"Architecture specification for {repo.full_name}",
