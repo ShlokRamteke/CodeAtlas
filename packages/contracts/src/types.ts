@@ -5,6 +5,7 @@ export interface HealthResponse {
   version: string;
   database: 'connected' | 'disconnected';
   timestamp: string;
+  provider_circuits?: Record<string, unknown>;
 }
 
 export interface Repository {

@@ -71,15 +71,15 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 
 ### PH7-04 — Decision-Model Reliability & Guardrails
 
-- [ ] Add a provider circuit breaker/cooldown for quota exhaustion (429), auth
+- [x] Add a provider circuit breaker/cooldown for quota exhaustion (429), auth
   errors, timeouts, and repeated failures; stop per-file/per-batch retry storms
   while indexing, record the degraded state, and continue on deterministic
   heuristics.
-- [ ] Add regression tests enforcing the guardrails: deterministic graph/history
+- [x] Add regression tests enforcing the guardrails: deterministic graph/history
   metrics make no decision-model calls; final brief synthesis makes no
   decision-model or narrative LLM call; decision-model failures never fail
   ingestion or investigations.
-- [ ] Add degradation visibility in logs/metrics and keep timeouts bounded.
+- [x] Add degradation visibility in logs/metrics and keep timeouts bounded.
 
 ### PH7-05 — Opt-in Indexing Enrichment Evaluation
 

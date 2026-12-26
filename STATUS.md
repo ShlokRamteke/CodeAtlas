@@ -6,11 +6,11 @@ Phase 7 &mdash; Grounding & Decision-Model Value (In Progress)
 
 ## Current Task
 
-PH7-03 Complete &mdash; Constraint & Invariant Gate Hardening
+PH7-04 Complete &mdash; Decision-Model Reliability & Guardrails
 
 ## Status
 
-IN PROGRESS &mdash; Phase 7 PH7-01–PH7-03 Complete / Ready for PH7-04
+IN PROGRESS &mdash; Phase 7 PH7-01–PH7-04 Complete / Ready for PH7-05
 
 
 
@@ -24,7 +24,7 @@ developer understand a proposed change before implementation.
 ## Completed
 
 > Test counts recorded in individual entries below are point-in-time snapshots
-> from the session that logged them. The current full backend suite is 309 tests.
+> from the session that logged them. The current full backend suite is 317 tests.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
@@ -69,6 +69,14 @@ developer understand a proposed change before implementation.
   - Benchmark fixture: constraint precision `0.40 → 1.00` at recall `1.0`; labeled noise (`Showcases`, `Precision over hype`, `Web3Forms`, `TIP`) dropped; `ProjectContext` fixture markdown shrinks. Local `developer-portfolio` legacy rows now synthesize from 9 invariants down to 1 governing Zero-Eyebrow Rule at investigation time.
   - Tests: `backend/tests/test_invariant_gate.py` (6 gate/status/benchmark tests); full backend suite **309 passed in 12.53s**; backend ruff clean, contracts build, frontend typecheck/build, 24 frontend tests pass.
   - Docs: phase 7 PH7-03 checked off; `ARCHITECTURE.md`, `DECISIONS.md` ADR-027, `ROADMAP.md`.
+
+- **Phase 7 — Task PH7-04 (Decision-Model Reliability & Guardrails)**:
+  - Added `backend/app/core/provider_circuit.py`: shared per-provider circuit breakers with quota/auth immediate trips, timeout/5xx/repeated-failure threshold trips, bounded cooldowns (60s/300s/300s + capped Retry-After), single half-open probe, open/recovery logs, counters, and snapshots.
+  - Wrapped `SystemOneClient` network asks and `OpenRouterLLMProvider._post_chat_completion` in breakers; open circuits return deterministic `decide_*`/`evaluate_batch` fallbacks with `circuit_open:*` reasons and no network calls. Container classification short-circuits on unavailable/circuit state. Timeouts clamped: System One ≤30s, LLM ≤120s.
+  - `/api/v1/health` now returns `provider_circuits` snapshots; settings/compose expose `PROVIDER_CIRCUIT_FAILURE_THRESHOLD`, `PROVIDER_CIRCUIT_COOLDOWN_SECONDS`, `PROVIDER_CIRCUIT_QUOTA_COOLDOWN_SECONDS`, `PROVIDER_CIRCUIT_AUTH_COOLDOWN_SECONDS`.
+  - Added `backend/tests/test_provider_reliability.py` (8 tests): breaker quota/auth/timeout/half-open, System One circuit stops requests + fallback, OpenRouter 429 circuit stop, deterministic gather/history no-model calls, final synthesis no LLM/decision calls, provider failure never fails ingestion/investigation, breaker stops ingestion retry storm after 1 call, health exposes degradation.
+  - Full backend suite **317 passed in 12.36s**; ruff clean; contracts build + frontend typecheck clean.
+  - Docs: phase 7 PH7-04 checked off; `ARCHITECTURE.md`, `DECISIONS.md` ADR-028, `ROADMAP.md`, `compose.yaml`.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -478,7 +486,7 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-03 complete; PH7-04 and PH7-05 remaining.
+- **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-04 complete; PH7-05 remaining.
 - **Phase 8**: Evaluation & Production Hardening.
 - **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
@@ -488,7 +496,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 7 — PH7-04 (Decision-Model Reliability & Guardrails).
+Continue Phase 7 — PH7-05 (Opt-in Indexing Enrichment Evaluation).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and

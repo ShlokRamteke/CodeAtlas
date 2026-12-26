@@ -281,12 +281,13 @@ class ContainerClassifier:
 
         heuristic_role = self.heuristic_classify(path, file_list, manifest_content)
 
-        if not self.client.enabled:
+        unavailable = self.client._unavailable_reason()
+        if unavailable:
             return ContainerClassificationResult(
                 role=heuristic_role,
                 confidence=1.0,
                 source="heuristic",
-                fallback_reason="client_disabled",
+                fallback_reason=unavailable,
             )
 
         try:
@@ -354,7 +355,8 @@ class ContainerClassifier:
         if not containers:
             return results
 
-        if not self.client.enabled:
+        unavailable = self.client._unavailable_reason()
+        if unavailable:
             for item in containers:
                 path = item.get("path", "")
                 files = item.get("files", [])
@@ -363,7 +365,7 @@ class ContainerClassifier:
                     role=self.heuristic_classify(path, files, manifest),
                     confidence=1.0,
                     source="heuristic",
-                    fallback_reason="client_disabled",
+                    fallback_reason=unavailable,
                 )
             return results
 
