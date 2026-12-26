@@ -166,7 +166,7 @@ A developer can select a target, describe a proposed change, run an investigatio
 
 ---
 
-## Phase 7 — Grounding & Decision-Model Value (Planned)
+## Phase 7 — Grounding & Decision-Model Value (In Progress)
 
 ### Goal
 Make the optional System One decision-model layer add visible value to the core
@@ -175,8 +175,8 @@ triage, cleaner constraint signal, and reliable hybrid/free operation — withou
 replacing deterministic facts or the reasoning LLM's narrative.
 
 ### Structured Tasks
-- **PH7-01 — Visible Claim Grounding & Hybrid Verification** *(Planned)*: Persist and surface per-claim semantic support plus honest `semantic | citation_only` verification state; add a bounded deterministic → local judge → OpenRouter/OpenAI-compatible fallback chain, usage accounting, and degradation reasons.
-- **PH7-02 — Pre-Reasoning Evidence Triage** *(Planned)*: Replace fixed gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`, `gathered_evidence[:6]`) with relevance-ranked/filtered evidence selection using typed decision checks or a local reranker, with deterministic ranking fallback; measure unsupported-claim rate, relevant-evidence recall, tokens, and latency.
+- **PH7-01 — Visible Claim Grounding & Hybrid Verification** *(Completed)*: Persist and surface per-claim semantic support plus honest `semantic | citation_only` verification state; add a bounded deterministic → local judge → OpenRouter/OpenAI-compatible fallback chain, usage accounting, and degradation reasons.
+- **PH7-02 — Pre-Reasoning Evidence Triage** *(Completed)*: Replace fixed gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`, `gathered_evidence[:6]`) with relevance-ranked/filtered evidence selection using typed decision checks or a local reranker, with deterministic ranking fallback; measure unsupported-claim rate, relevant-evidence recall, tokens, and latency.
 - **PH7-03 — Constraint & Invariant Gate Hardening** *(Planned)*: Turn the semantic invariant check into a real filter over regex-extracted and mined constraints; drop template/comment/quoted-example noise, keep governing vs superseded status correct, and preserve deterministic RFC 2119 extraction as fallback.
 - **PH7-04 — Decision-Model Reliability & Guardrails** *(Planned)*: Add a provider circuit breaker/cooldown for quota (429)/auth/timeout/repeated failures, persisted degradation metrics, and tests enforcing deterministic-layer precedence and LLM-only narrative synthesis.
 - **PH7-05 — Opt-in Indexing Enrichment Evaluation** *(Planned)*: Benchmark commit intent/defect tagging, symbol roles, and C4 container roles against heuristics on fixture repos; enable per-classifier only on measured gain, evaluate role-weighted risk only if precision supports it, and document the free/self-hosted serving path.

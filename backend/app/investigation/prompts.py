@@ -311,7 +311,7 @@ def build_reasoner_prompt(
     """Build system and user messages with XML delimiters for Pre-Change Reasoning per Anthropic specification."""
     # Build clean hierarchical documents index with preserved indentation & newlines
     doc_blocks: List[str] = []
-    for idx, ev in enumerate(evidence_catalog[:10], start=1):
+    for idx, ev in enumerate(evidence_catalog, start=1):
         ev_id = ev.get("id") or ev.get("source_id", f"ev-{idx}")
         title = ev.get("title", "")
         snippet = (ev.get("snippet") or "").strip()

@@ -6,11 +6,11 @@ Phase 7 &mdash; Grounding & Decision-Model Value (In Progress)
 
 ## Current Task
 
-PH7-01 Complete &mdash; Visible Claim Grounding & Hybrid Verification
+PH7-02 Complete &mdash; Pre-Reasoning Evidence Triage
 
 ## Status
 
-IN PROGRESS &mdash; Phase 7 PH7-01 Complete / Ready for PH7-02
+IN PROGRESS &mdash; Phase 7 PH7-01–PH7-02 Complete / Ready for PH7-03
 
 
 
@@ -24,7 +24,7 @@ developer understand a proposed change before implementation.
 ## Completed
 
 > Test counts recorded in individual entries below are point-in-time snapshots
-> from the session that logged them. The current full backend suite is 277 tests.
+> from the session that logged them. The current full backend suite is 303 tests.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
@@ -43,6 +43,14 @@ developer understand a proposed change before implementation.
   - Responsive verification at 900px and 1100px: all six brief sections render with no horizontal overflow; Signals/Model Confidence stacks below `xl` so the 1100px 3-column ledger no longer clips, mobile `Contents` scroll offset clears the sticky masthead, and reviewer cards collapse to one column when the 1100px brief is narrow.
   - Tests: 9 new tests in `backend/tests/test_claim_grounding.py`; updated `frontend/tests/investigationRisk.test.ts` (21 frontend tests pass); targeted backend tests pass; full backend suite passed in CI (PR #53 for prior commit); ruff clean; frontend typecheck, tests, and `next build` clean.
   - Docs: `phases/phase-07-grounding-decision-models.md` PH7-01 checked off; `ARCHITECTURE.md` section 21 and `DECISIONS.md` ADR-025 updated.
+
+- **Phase 7 — Task PH7-02 (Pre-Reasoning Evidence Triage)**:
+  - Added `backend/app/investigation/evidence_triage.py`: deterministic lexical/structural relevance scoring from intent tokens, target-file/source matches, target-symbol mentions, target-linked metadata, known change-signal priors, and confidence; sorted, ID-preserving evidence selection with a default cap of 10.
+  - Added optional one-batch System One `noul` relevance filtering for up to 24 deterministic candidates. Strong deterministic matches remain protected, offline/low-confidence/missing verdicts fall back to deterministic ranking, and triage never fails an investigation. System One tokens flow into investigation usage totals.
+  - `InvestigationEngine.reason()` now triages before prompt construction, builds relevance-ranked context, and passes only selected evidence to the reasoning LLM; removed `evidence_catalog[:10]`, `code_evs[:6]`, and `gathered_evidence[:6]` slices. `build_reasoner_prompt()` renders all preselected ranked documents with original IDs intact for citations/grounding.
+  - Persisted `evidence-triage-report` evidence, `signals.evidence_triage` reconstruction, and `investigation.run` audit metadata (method, candidate/selected counts, selected/baseline IDs, latency, tokens, degradation reason, post-verification unsupported-claim rate); `verify()` records `unsupported_claim_rate` from the grounding report.
+  - Metrics fixture: fixed-slice baseline relevant-evidence recall `0.0` → triage `1.0`; reasoning prompt payload `2728` → `1618` chars (approx `682` → `404` tokens); `grounding_unsupported_claim_rate` verified for unsupported `1.0` vs supported `0.0`; latency/tokens recorded per triage report. Tests: `backend/tests/test_evidence_triage.py` (6 tests) + preselected prompt rendering test; full backend suite **303 passed in 11.33s**; ruff clean.
+  - Docs: phase 7 PH7-02 checked off; `ARCHITECTURE.md`, `DECISIONS.md` ADR-026, `ROADMAP.md`.
 
 - **Indexing fix — symbol name length overflow (PH7-01 verification blocker)**:
   - TypeScript/JS destructuring bindings were emitted as multiline symbol names (e.g., 271-char object pattern in `TerrainCanvas.tsx`), overflowing `symbols.name VARCHAR(255)` and failing reindex jobs with `value too long for type character varying(255)`.
@@ -461,7 +469,7 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Grounding & Decision-Model Value — PH7-01 complete; PH7-02 through PH7-05 remaining.
+- **Phase 7**: Grounding & Decision-Model Value — PH7-01 and PH7-02 complete; PH7-03 through PH7-05 remaining.
 - **Phase 8**: Evaluation & Production Hardening.
 - **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
@@ -471,7 +479,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 7 — PH7-02 (Pre-Reasoning Evidence Triage).
+Continue Phase 7 — PH7-03 (Constraint & Invariant Gate Hardening).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and
