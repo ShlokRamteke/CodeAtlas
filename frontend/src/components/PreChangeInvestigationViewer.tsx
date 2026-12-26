@@ -107,6 +107,7 @@ const BRIEF_SECTIONS = [
   { id: "brief-signals", label: "Signals" },
   { id: "brief-blueprint", label: "Blueprint & blast radius" },
   { id: "brief-tests", label: "Guarding tests" },
+  { id: "brief-invariants", label: "Invariants & overlaps" },
   { id: "brief-ownership", label: "Ownership" },
   { id: "brief-claims", label: "Claims" },
 ] as const;
@@ -643,6 +644,7 @@ export function PreChangeInvestigationViewer({
   const unresolvedCitedReasons = useMemo(() => {
     const counts = new Map<string, number>();
     for (const claim of selectedInv?.claims || []) {
+      if (claim.classification !== "fact") continue;
       if (claimSupportStatus(claim) !== "not_checked") continue;
       if (!claim.evidenceIds || claim.evidenceIds.length === 0) continue;
       const reason = (claim.supportReason || "Semantic judge returned no verdict.").trim();
@@ -808,11 +810,12 @@ export function PreChangeInvestigationViewer({
   const groundednessTierLabel = confidenceSummary.groundedness.replace("_", " ");
   const showGroundednessFraction =
     confidenceSummary.verificationMode === "semantic" &&
-    confidenceSummary.groundedness !== "UNVERIFIED";
+    confidenceSummary.groundedness !== "UNVERIFIED" &&
+    confidenceSummary.factClaims > 0;
   const verificationSummary =
     confidenceSummary.verificationMode === "semantic"
       ? groundingReport
-        ? `${groundingReport.model} · ${groundingReport.checkedCount}/${confidenceSummary.citedClaims} checked`
+        ? `${groundingReport.model} · ${groundingReport.checkedCount}/${confidenceSummary.factClaims} facts checked`
         : "semantic judge"
       : "citation only";
   const unverifiedReasonText = unresolvedCitedReasons.entries
@@ -830,21 +833,20 @@ export function PreChangeInvestigationViewer({
     if (!selectedInv || editingPlan || activeTab !== "visual") return;
     const root = briefRef.current;
     if (!root) return;
-    BRIEF_SECTIONS.forEach(({ id }) => {
-      const heading = root.querySelector<HTMLElement>(`#${id}`);
-      if (!heading) return;
-      let node: HTMLElement = heading;
-      while (
-        node.parentElement &&
-        node.parentElement !== root &&
-        node.parentElement.id !== "panel-visual" &&
-        !node.parentElement.classList.contains("brief-doc")
-      ) {
-        node = node.parentElement;
-      }
-      node.style.display = id === activeBriefSection ? "" : "none";
+    root.querySelectorAll<HTMLElement>("[data-brief-section]").forEach((section) => {
+      section.style.display =
+        section.dataset.briefSection === activeBriefSection ? "" : "none";
     });
-  }, [selectedInv?.id, editingPlan, activeBriefSection, activeTab, projection]);
+  }, [
+    selectedInv?.id,
+    selectedInv?.evidence,
+    editingPlan,
+    activeBriefSection,
+    activeTab,
+    projection,
+    loadingOwnership,
+    ownershipReport,
+  ]);
 
   const modelConfidencePct = Math.round(confidenceSummary.modelConfidence * 100);
   const citationCoveragePct = Math.round(confidenceSummary.citationCoverage * 100);
@@ -1060,10 +1062,45 @@ export function PreChangeInvestigationViewer({
             selectedInv && !editingPlan ? "lg:col-span-9" : "lg:col-span-7"
           }`}
         >
+          {selectedInv && synthesizedBrief && !editingPlan && activeTab === "visual" && (
+            <nav
+              aria-label="Brief sections"
+              className="mb-3 border border-rule bg-panel p-3 lg:hidden"
+            >
+              <p className="log-label mb-2">Contents</p>
+              <ul className="flex gap-1.5 overflow-x-auto pb-1">
+                {BRIEF_SECTIONS.map((section) => {
+                  const active = activeBriefSection === section.id;
+                  return (
+                    <li key={section.id} className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveBriefSection(section.id);
+                          briefRef.current?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "start",
+                          });
+                        }}
+                        aria-current={active ? "true" : undefined}
+                        className={`px-2 py-1.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ochre ${
+                          active
+                            ? "font-semibold text-ochre underline decoration-ochre decoration-2 underline-offset-4"
+                            : "text-ink-dim hover:text-ink"
+                        }`}
+                      >
+                        {section.label}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          )}
           {selectedInv && synthesizedBrief ? (
             <div
               ref={briefRef}
-              className="brief-doc scroll-mt-24 space-y-0 border border-rule bg-panel p-5 sm:p-6"
+              className="brief-doc scroll-mt-[188px] space-y-0 border border-rule bg-panel p-5 sm:p-6 lg:scroll-mt-24"
             >
               {/* 1. Brief Header & Executive Decision Header (4 High-Signal Summary Tiles) */}
               <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
@@ -1497,13 +1534,16 @@ export function PreChangeInvestigationViewer({
               {activeTab === "visual" && (
                 <div id="panel-visual" role="tabpanel" className="brief-doc space-y-0">
                   {/* PRIMARY SECTION 0: Unknowns, Risk Alerts & Confidence Meter */}
-                  <div className="grid divide-y divide-rule border border-rule lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                  <div
+                    data-brief-section="brief-signals"
+                    className="grid divide-y divide-rule border border-rule xl:grid-cols-3 xl:divide-x xl:divide-y-0"
+                  >
                     {!riskAlertsDismissed &&
                       (riskAlerts.length > 0 || knownUnknowns.length > 0) && (
                         <div
                           role="region"
                           aria-label="Unknowns and risk alerts"
-                          className="lg:col-span-2 bg-warn/10 p-5 space-y-3"
+                          className="xl:col-span-2 bg-warn/10 p-5 space-y-3"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex items-center gap-2">
@@ -1606,7 +1646,7 @@ export function PreChangeInvestigationViewer({
                     <div
                       className={`p-5 space-y-4 ${
                         riskAlertsDismissed || (riskAlerts.length === 0 && knownUnknowns.length === 0)
-                          ? "lg:col-span-3"
+                          ? "xl:col-span-3"
                           : ""
                       }`}
                       aria-label="Model confidence and groundedness"
@@ -1628,7 +1668,7 @@ export function PreChangeInvestigationViewer({
                           {showGroundednessFraction && (
                             <span className="font-mono font-medium tabular-nums opacity-80">
                               {confidenceSummary.semanticSupportedClaims}/
-                              {confidenceSummary.totalClaims}
+                              {confidenceSummary.factClaims}
                             </span>
                           )}
                         </span>
@@ -1696,7 +1736,7 @@ export function PreChangeInvestigationViewer({
                             {confidenceSummary.uncitedClaims} uncited
                           </dd>
                         </div>
-                        <div className="px-3 py-2">
+                        <div className="px-3 py-2" title="Fact claims with semantic support">
                           <dt className="log-label">Supported</dt>
                           <dd
                             className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
@@ -1707,17 +1747,24 @@ export function PreChangeInvestigationViewer({
                             }`}
                           >
                             {confidenceSummary.verificationMode === "semantic"
-                              ? `${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.totalClaims}`
+                              ? confidenceSummary.factClaims > 0
+                                ? `${confidenceSummary.semanticSupportedClaims}/${confidenceSummary.factClaims}`
+                                : "—"
                               : "—"}
                           </dd>
                           <dd className="mt-0.5 text-2xs text-ink-dim">
                             {confidenceSummary.verificationMode === "semantic"
-                              ? `${confidenceSummary.semanticUnsupportedClaims} unsupported`
+                              ? confidenceSummary.factClaims > 0
+                                ? `${confidenceSummary.semanticUnsupportedClaims} unsupported`
+                                : "no fact claims"
                               : "citation only"}
                           </dd>
                         </div>
                         {confidenceSummary.verificationMode === "semantic" && (
-                          <div className="py-2 pl-3">
+                          <div
+                            className="py-2 pl-3"
+                            title="Cited fact claims without an accepted semantic verdict"
+                          >
                             <dt className="log-label">Unverified</dt>
                             <dd
                               className={`mt-1 font-mono text-sm font-semibold tabular-nums ${
@@ -1728,7 +1775,7 @@ export function PreChangeInvestigationViewer({
                               {unresolvedCitedReasons.total}
                             </dd>
                             <dd className="mt-0.5 text-2xs text-ink-dim">
-                              cited {unresolvedCitedReasons.total === 1 ? "claim" : "claims"}
+                              cited {unresolvedCitedReasons.total === 1 ? "fact" : "facts"}
                             </dd>
                           </div>
                         )}
@@ -1785,7 +1832,7 @@ export function PreChangeInvestigationViewer({
                                         {acceptedLabel} · {formatJudgeLatency(judge.latencyMs)}
                                       </span>
                                     </div>
-                                    {judge.degradedReason && (
+                                    {judge.degradedReason && unresolvedCitedReasons.total > 0 && (
                                       <p className="break-words text-2xs leading-snug text-ink-dim">
                                         {formatGroundingReason(judge.degradedReason)}
                                       </p>
@@ -1814,7 +1861,10 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION A: Actionable Blueprint, Checklist & Blast Radius Callers */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
+                  <div
+                    data-brief-section="brief-blueprint"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-5"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Code2 className="w-4 h-4 text-silt" />
@@ -2131,7 +2181,10 @@ export function PreChangeInvestigationViewer({
                   </div>
 
                   {/* PRIMARY SECTION B: Guarding Tests & Verification Gaps */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                  <div
+                    data-brief-section="brief-tests"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <ListChecks className="w-4 h-4 text-silt" />
@@ -2289,7 +2342,10 @@ export function PreChangeInvestigationViewer({
                   {/* PRIMARY SECTION C: Governing Invariants & Concurrent PR Overlaps */}
                   {(synthesizedBrief.invariants.length > 0 ||
                     synthesizedBrief.overlappingPrs.length > 0) && (
-                    <div className="p-6 rounded-none bg-panel border border-rule space-y-5">
+                    <div
+                      data-brief-section="brief-invariants"
+                      className="p-6 rounded-none bg-panel border border-rule space-y-5"
+                    >
                       {/* Invariants */}
                       {synthesizedBrief.invariants.length > 0 && (
                         <div className="space-y-3">
@@ -2552,7 +2608,10 @@ export function PreChangeInvestigationViewer({
                   {(() => {
                     if (loadingOwnership && !ownershipReport) {
                       return (
-                        <div className="p-6 rounded-none bg-panel border border-rule space-y-3 animate-pulse">
+                        <div
+                          data-brief-section="brief-ownership"
+                          className="p-6 rounded-none bg-panel border border-rule space-y-3 animate-pulse"
+                        >
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-silt" />
                             <h4 className="text-sm font-bold text-ink">
@@ -2588,7 +2647,10 @@ export function PreChangeInvestigationViewer({
                       [];
 
                     return (
-                      <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                      <div
+                        data-brief-section="brief-ownership"
+                        className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <Users className="w-4 h-4 text-silt" />
@@ -2632,7 +2694,7 @@ export function PreChangeInvestigationViewer({
                         )}
 
                         {reviewers.length > 0 ? (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3">
                             {reviewers.map((r: any, idx: number) => {
                               const name = r.author_name ?? r.authorName ?? "Unknown";
                               const email = r.author_email ?? r.authorEmail ?? "";
@@ -2851,7 +2913,10 @@ export function PreChangeInvestigationViewer({
                   })()}
 
                   {/* PRIMARY SECTION E: Synthesized Claims */}
-                  <div className="p-6 rounded-none bg-panel border border-rule space-y-4">
+                  <div
+                    data-brief-section="brief-claims"
+                    className="p-6 rounded-none bg-panel border border-rule space-y-4"
+                  >
                     <div className="flex items-center justify-between">
                       <h4
                         id="brief-claims"
@@ -2882,7 +2947,9 @@ export function PreChangeInvestigationViewer({
                               ? "Supported"
                               : supportStatus === "unsupported"
                               ? "Not supported"
-                              : "Not checked";
+                              : isFact
+                              ? "Not checked"
+                              : "Not scored";
                           const supportBadgeClass =
                             supportStatus === "supported"
                               ? "bg-verd/10 text-verd border-verd/20"
@@ -2917,7 +2984,9 @@ export function PreChangeInvestigationViewer({
                                       ? formatGroundingReason(claim.supportReason)
                                       : "") ||
                                     (supportStatus === "not_checked"
-                                      ? "No semantic judge verdict was recorded for this claim."
+                                      ? isFact
+                                        ? "No semantic judge verdict was recorded for this fact claim."
+                                        : "Semantic scoring applies to fact claims."
                                       : undefined)
                                   }
                                 >
@@ -2951,7 +3020,7 @@ export function PreChangeInvestigationViewer({
                               {supportStatus !== "supported" &&
                                 claim.supportReason &&
                                 (supportStatus === "unsupported" ||
-                                  (claim.evidenceIds?.length || 0) > 0) && (
+                                  (isFact && (claim.evidenceIds?.length || 0) > 0)) && (
                                   <p className="break-words text-3xs leading-snug text-ink-dim">
                                     {formatGroundingReason(claim.supportReason)}
                                   </p>

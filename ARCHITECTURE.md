@@ -249,8 +249,9 @@ flowchart LR
 - **Ranked Historical Evidence Synthesis**: Deterministic relevance scoring based on query matching, scope exactness, origin commit bonuses, and recency into structured `HistoricalEvidenceRecord` items.
 
 ### GitHub GraphQL Ingestion Protocol (`GitHubRepoFetcher`)
-- **Primary GraphQL v4 Queries**: When `GITHUB_TOKEN` is configured, repository metadata, commit histories, parent graphs, PRs, and issues are batched into single HTTP requests.
-- **REST v3 Fallback**: Seamless fallback when unauthenticated or for raw file content.
+- **Primary GraphQL v4 Queries**: When `GITHUB_TOKEN` is configured, repository metadata, commit histories, parent graphs, PRs, and issues are fetched via GraphQL. Commit history is paginated up to a default 100-commit window so ownership sees older file changes.
+- **REST Detail Hydration**: GraphQL does not expose per-commit changed file paths, so commit file changes are hydrated from REST commit details with bounded concurrency (8); reindex skips commits whose file changes are already stored.
+- **REST v3 Fallback**: Seamless fallback when unauthenticated or for raw file content; unauthenticated commit fallback stays capped at 30 commits to respect API rate limits.
 
 ## 9. Engineering Context (Phase 3 Implemented)
 
@@ -527,7 +528,7 @@ Investigation & Indexing Consumers
 ### Layered Claim Grounding (Phase 7 — PH7-01)
 - **Deterministic First**: `LLMProvider.verify_claims()` validates citations (strips unknown evidence IDs, lowers confidence on uncited `FACT` claims) before any model judge runs.
 - **Hybrid Semantic Chain**: `InvestigationEngine.verify()` (`app/investigation/grounding.py`) asks the configured fast System One judge (Kev local or Clef hosted, one batched `noul` call), then falls back to at most one bounded OpenAI-compatible/OpenRouter judge call for unresolved cited claims with escaped, capped claim/citation snippets and strict JSON output.
-- **Per-Claim Support & Honest Mode**: each claim persists `support_status` (`supported | unsupported | not_checked`) and `support_reason`; unsupported `FACT` claims still downgrade to `INFERENCE` with lowered confidence. Reports use `semantic` only when a judge verdict was accepted, otherwise `citation_only`, with judge attempts, latency, token usage, and degradation reasons recorded.
+- **Per-Claim Support & Honest Mode**: semantic entailment scoring applies to cited `FACT` claims only; `INFERENCE` and `UNKNOWN` claims stay `not_checked` ("Not scored") and are excluded from semantic support coverage. Each claim persists `support_status` (`supported | unsupported | not_checked`) and `support_reason`; unsupported `FACT` claims still downgrade to `INFERENCE` with lowered confidence. Reports use `semantic` only when a judge verdict was accepted, otherwise `citation_only`, with judge attempts, latency, token usage, and degradation reasons recorded.
 - **Persistence & Surfaces**: the report is stored as `claim-grounding-report` evidence (`extra_metadata`) and reconstructed into `signals.claim_groundedness`, brief unknowns, Markdown/agent projections, and the confidence meter. The UI labels citation-only checks as `CITATION ONLY` and combines semantic support with citation coverage for groundedness; judge metadata flows into usage totals and `investigation.run` audit metadata.
 
 ### Hosted & Local Serving (Cloudflare Clef & Kev)

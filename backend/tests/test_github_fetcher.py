@@ -1,7 +1,9 @@
-from unittest.mock import MagicMock, patch
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.history.git_indexer import ParsedCommit
 from app.ingestion.github_fetcher import GitHubRepoFetcher
 
 
@@ -183,11 +185,15 @@ async def test_fetch_repo_bundle_graphql_mocked():
         }
     }
 
-    with patch("httpx.AsyncClient.post") as mock_post:
+    with (
+        patch("httpx.AsyncClient.post") as mock_post,
+        patch("httpx.AsyncClient.get") as mock_get,
+    ):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
         mock_resp.json.return_value = {"data": mock_graphql_data}
         mock_post.return_value = mock_resp
+        mock_get.return_value = MagicMock(status_code=401)
 
         bundle = await fetcher.fetch_repo_bundle_graphql(
             "org", "repo", max_commits=10, max_prs=10, max_issues=10, github_token="ghp_fake_token"
@@ -295,3 +301,132 @@ async def test_fetch_public_repo_files_follow_redirects_flag():
 
             await fetcher.fetch_public_repo_files("owner", "repo")
             assert init_kwargs.get("follow_redirects") is True
+
+
+@pytest.mark.asyncio
+async def test_hydrate_commit_file_changes_skips_known_hashes():
+    fetcher = GitHubRepoFetcher()
+    commits = [
+        ParsedCommit(
+            commit_hash="known-sha",
+            author_name="Old Author",
+            author_email="old@example.com",
+            committed_at=datetime.now(timezone.utc),
+            message="old",
+        ),
+        ParsedCommit(
+            commit_hash="new-sha",
+            author_name="New Author",
+            author_email="new@example.com",
+            committed_at=datetime.now(timezone.utc),
+            message="new",
+        ),
+    ]
+    requested_urls = []
+
+    async def mock_get(url, *args, **kwargs):
+        requested_urls.append(url)
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "files": [
+                {
+                    "filename": "api/help.ts",
+                    "status": "added",
+                    "additions": 12,
+                    "deletions": 3,
+                }
+            ]
+        }
+        return resp
+
+    with patch("httpx.AsyncClient.get", side_effect=mock_get):
+        await fetcher._hydrate_commit_file_changes(
+            "org",
+            "repo",
+            commits,
+            github_token="token",
+            known_commit_hashes={"known-sha"},
+        )
+
+    assert len(requested_urls) == 1
+    assert requested_urls[0].endswith("/commits/new-sha")
+    assert commits[0].file_changes == []
+    assert commits[1].file_changes[0].file_path == "api/help.ts"
+    assert commits[1].insertions == 12
+    assert commits[1].deletions == 3
+
+
+@pytest.mark.asyncio
+async def test_graphql_commit_history_paginates_and_skips_hydration():
+    fetcher = GitHubRepoFetcher()
+    page_1 = {
+        "repository": {
+            "defaultBranchRef": {
+                "target": {
+                    "history": {
+                        "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
+                        "nodes": [
+                            {
+                                "oid": "commit-1",
+                                "message": "first",
+                                "committedDate": "2026-01-02T00:00:00Z",
+                                "author": {"name": "A", "email": "a@example.com"},
+                                "parents": {"nodes": []},
+                                "associatedPullRequests": {"nodes": []},
+                            }
+                        ],
+                    }
+                }
+            },
+            "pullRequests": {"nodes": []},
+            "issues": {"nodes": []},
+        }
+    }
+    page_2 = {
+        "repository": {
+            "defaultBranchRef": {
+                "target": {
+                    "history": {
+                        "pageInfo": {"hasNextPage": False, "endCursor": None},
+                        "nodes": [
+                            {
+                                "oid": "commit-2",
+                                "message": "second",
+                                "committedDate": "2026-01-01T00:00:00Z",
+                                "author": {"name": "B", "email": "b@example.com"},
+                                "parents": {"nodes": []},
+                                "associatedPullRequests": {"nodes": []},
+                            }
+                        ],
+                    }
+                }
+            }
+        }
+    }
+
+    query_mock = AsyncMock(side_effect=[page_1, page_2])
+    hydrate_mock = AsyncMock()
+    with (
+        patch.object(fetcher, "execute_graphql_query", new=query_mock),
+        patch.object(fetcher, "_hydrate_commit_file_changes", new=hydrate_mock),
+    ):
+        commits, prs, issues = await fetcher.fetch_repo_bundle_graphql(
+            "org",
+            "repo",
+            max_commits=150,
+            github_token="token",
+            known_commit_hashes={"commit-1"},
+        )
+
+    assert [c.commit_hash for c in commits] == ["commit-1", "commit-2"]
+    assert prs == []
+    assert issues == []
+    assert query_mock.await_count == 2
+    first_vars = query_mock.await_args_list[0].args[1]
+    second_vars = query_mock.await_args_list[1].args[1]
+    assert first_vars["numCommits"] == 100
+    assert second_vars["numCommits"] == 100
+    assert second_vars["cursor"] == "cursor-1"
+    hydrate_mock.assert_awaited_once()
+    assert hydrate_mock.await_args.kwargs["known_commit_hashes"] == {"commit-1"}

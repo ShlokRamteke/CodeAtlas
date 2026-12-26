@@ -143,12 +143,25 @@ async def connect_and_ingest_github_repo(
 
             linker = HistoricalLinker()
             indexer = GitHistoryIndexer()
+            existing_commit_hashes = set(
+                (
+                    await db.execute(
+                        select(Commit.commit_hash).where(
+                            Commit.repository_id == repo.id,
+                            Commit.files_changed_count > 0,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
 
             # Attempt single-pass batched GraphQL query first
             bundle = await fetcher.fetch_repo_bundle_graphql(
                 owner=owner,
                 repo=name,
                 github_token=server_token,
+                known_commit_hashes=existing_commit_hashes,
             )
 
             if bundle:
@@ -181,6 +194,7 @@ async def connect_and_ingest_github_repo(
                     owner=owner,
                     repo=name,
                     github_token=server_token,
+                    known_commit_hashes=existing_commit_hashes,
                 )
                 if commits:
                     await indexer.index_commits(repo.id, commits, db)

@@ -590,9 +590,9 @@ Audit writes add one insert/commit on repository-scoped requests. Cache invalida
 **Decision**
 
 1. Keep deterministic citation validation as the mandatory first gate in `InvestigationEngine.verify()`. Semantic judging is optional enrichment and must never fail an investigation.
-2. Verify cited claims through a bounded hybrid chain: one batched fast System One judge (`noul` entailment via configured Kev/Clef), then at most one OpenAI-compatible/OpenRouter judge fallback for unresolved cited claims. The fallback receives escaped, capped claim and cited-snippet content and must return strict JSON.
+2. Apply semantic entailment only to cited `FACT` claims. `INFERENCE` and `UNKNOWN` claims are not semantically scored, remain `not_checked`, and are excluded from the semantic-support coverage denominator; their speculative statements must not be required to be directly entailed by evidence. Verify fact claims through a bounded hybrid chain: one batched fast System One judge (`noul` entailment via configured Kev/Clef), then at most one OpenAI-compatible/OpenRouter judge fallback for unresolved cited fact claims. The fallback receives escaped, capped claim and cited-snippet content and must return strict JSON.
 3. Persist `support_status` (`supported | unsupported | not_checked`) and `support_reason` per claim, and persist a `claim-grounding-report` evidence record with verification mode, provider/model, counts, flagged claim IDs, judge attempts, latency, token usage, and degradation reason. Unsupported `FACT` claims downgrade to `INFERENCE` with lowered confidence.
-4. Report `semantic` mode only when at least one judge verdict was accepted; otherwise report `citation_only`. UI, Markdown, and agent projections must indicate citation-only verification explicitly and derive the groundedness summary from semantic support plus citation coverage rather than citation coverage alone.
+4. Report `semantic` mode only when at least one judge verdict was accepted; otherwise report `citation_only`. UI, Markdown, and agent projections must indicate citation-only verification explicitly and derive the groundedness summary from semantic support (fact claims only) plus citation coverage rather than citation coverage alone.
 
 **Reason**
 

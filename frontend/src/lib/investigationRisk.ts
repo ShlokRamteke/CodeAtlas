@@ -23,6 +23,7 @@ export interface ClaimConfidenceSummary {
   totalClaims: number;
   citedClaims: number;
   uncitedClaims: number;
+  factClaims: number;
   semanticSupportedClaims: number;
   semanticUnsupportedClaims: number;
   semanticNotCheckedClaims: number;
@@ -281,6 +282,7 @@ export function summarizeClaimConfidence(
       totalClaims: 0,
       citedClaims: 0,
       uncitedClaims: 0,
+      factClaims: 0,
       semanticSupportedClaims: 0,
       semanticUnsupportedClaims: 0,
       semanticNotCheckedClaims: 0,
@@ -296,16 +298,18 @@ export function summarizeClaimConfidence(
   ).length;
   const citationCoverage = citedClaims / totalClaims;
 
+  const factClaims = claims.filter((claim) => claim.classification === "fact").length;
   let semanticSupportedClaims = 0;
   let semanticUnsupportedClaims = 0;
   for (const claim of claims) {
+    if (claim.classification !== "fact") continue;
     const status = claimSupportStatus(claim);
     if (status === "supported") semanticSupportedClaims += 1;
     else if (status === "unsupported") semanticUnsupportedClaims += 1;
   }
   const semanticNotCheckedClaims =
-    totalClaims - semanticSupportedClaims - semanticUnsupportedClaims;
-  const semanticSupportCoverage = semanticSupportedClaims / totalClaims;
+    factClaims - semanticSupportedClaims - semanticUnsupportedClaims;
+  const semanticSupportCoverage = factClaims > 0 ? semanticSupportedClaims / factClaims : 0;
 
   const hasSemanticVerdicts =
     semanticSupportedClaims + semanticUnsupportedClaims > 0;
@@ -334,6 +338,7 @@ export function summarizeClaimConfidence(
     totalClaims,
     citedClaims,
     uncitedClaims: totalClaims - citedClaims,
+    factClaims,
     semanticSupportedClaims,
     semanticUnsupportedClaims,
     semanticNotCheckedClaims,

@@ -34,7 +34,9 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 - [x] Surface per-claim support (`supported | unsupported | not_checked`) and
   honest verification mode (`semantic | citation_only`) in the brief and UI;
   base the groundedness summary on semantic support + citation coverage and stop
-  labelling citation-only checks as semantic groundedness.
+  labelling citation-only checks as semantic groundedness. Semantic entailment
+  applies only to cited `FACT` claims; `INFERENCE`/`UNKNOWN` stay `not_checked`
+  ("Not scored") and are excluded from the support denominator.
 - [x] Add a bounded hybrid verification chain: deterministic citation validation
   always runs; optional local judge (Kev or a small NLI model) first; existing
   OpenAI-compatible/OpenRouter provider as fallback for uncertain or unavailable
