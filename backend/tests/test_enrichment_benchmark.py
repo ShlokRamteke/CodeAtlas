@@ -278,13 +278,13 @@ async def test_quota_or_failure_degrades_to_heuristics_without_call_storm(
 
 
 def test_per_classifier_indexing_flags_gate_clients(monkeypatch):
-    assert Settings.model_fields["DECISION_MODEL_INDEXING_ENABLED"].default is False
     for field_name in (
+        "DECISION_MODEL_INDEXING_ENABLED",
         "DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED",
         "DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED",
         "DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED",
     ):
-        assert Settings.model_fields[field_name].default is True
+        assert Settings.model_fields[field_name].default is False
 
     monkeypatch.setattr(settings, "DECISION_MODEL_ENABLED", True)
     monkeypatch.setattr(settings, "DECISION_MODEL_INDEXING_ENABLED", False)

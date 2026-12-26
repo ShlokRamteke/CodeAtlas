@@ -184,7 +184,7 @@ replacing deterministic facts or the reasoning LLM's narrative.
 ### Guardrails
 - Deterministic layers stay authoritative: no decision models for Tree-sitter AST, imports/call graphs, PR/issue link extraction, co-change counts, Kamei metrics, or Shannon entropy.
 - The reasoning LLM alone turns verified evidence into the final narrative brief; decision models return typed `noul`/`choice`/`score` outputs only.
-- No hard provider dependency: offline, low-confidence, or quota-exhausted calls fall back to deterministic heuristics; indexing enrichment stays off by default (`DECISION_MODEL_INDEXING_ENABLED=false`) and only benchmark-approved per-classifier flags activate when opted in.
+- No hard provider dependency: offline, low-confidence, or quota-exhausted calls fall back to deterministic heuristics; indexing enrichment stays off by default (`DECISION_MODEL_INDEXING_ENABLED=false`) with all per-classifier flags default `false` until they clear the PH7-05 benchmark gate.
 
 ### Done when
 Semantic grounding is persisted, visible, and honest (`citation_only` when no judge ran); evidence triage measurably improves brief quality or cost; constraint noise is reduced by a real gate; and model failures degrade gracefully without slowing or failing indexing — or the layer is trimmed to only what earned its place.
