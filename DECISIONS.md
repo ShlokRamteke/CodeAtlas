@@ -601,3 +601,27 @@ The product promise is an evidence-backed pre-change brief. Checking only that c
 **Trade-off**
 
 Semantic verification adds an optional model dependency and latency when the LLM fallback is invoked. System One token usage is now included in investigation usage totals at configured estimate rates, so cost figures remain approximate. The persisted report adds one evidence row per investigation and legacy investigations without support fields display as citation-only until re-run.
+
+---
+
+## ADR-026 — Pre-Reasoning Evidence Triage with Deterministic Fallback
+
+**Status:** Accepted
+
+**Date:** 2026-12-26
+
+**Decision**
+
+1. Before the reasoning LLM call, `InvestigationEngine.reason()` selects evidence through `triage_evidence()` instead of fixed gather-order slices (`evidence_catalog[:10]`, `code_evs[:6]`, `gathered_evidence[:6]`).
+2. Deterministic lexical/structural relevance scoring is always computed from proposed intent, target files/symbols, exact evidence metadata matches, known always-useful change signals, and confidence. It is the fallback whenever System One is unavailable, low-confidence, or returns no accepted verdicts.
+3. When configured, a single batched System One `noul` relevance check filters deterministic candidates in chunks (up to 24 candidates); strong deterministic target matches remain protected. Selection never fails an investigation.
+4. Selected evidence keeps original logical IDs and the full original objects; claims, citation validation, semantic grounding, and evidence deep links still resolve against all persisted evidence. `build_reasoner_prompt()` renders all preselected documents in ranked order without re-slicing by gather order.
+5. Persist an `evidence-triage-report` evidence record and audit metadata with method, candidate/selected counts, IDs, latency, token usage, degradation reason, and post-verification unsupported-claim rate. Measure relevant-evidence recall and prompt payload against the fixed-slice baseline in tests.
+
+**Reason**
+
+Gather order reflected when evidence was discovered, not whether it mattered to the proposed change. When evidence exceeded the fixed slices, relevant target code or constraints discovered later were silently dropped, hurting claim grounding while still spending tokens on irrelevant early items. Ranking before budgeting makes the prompt smaller and more relevant without letting an optional model override strong structural facts.
+
+**Trade-off**
+
+System One triage adds one bounded batch call and token usage when enabled; deterministic mode remains free. The default selected cap is 10, so investigating very broad changes still relies on signal summaries and structured blocks for details outside the selected evidence slice.

@@ -48,15 +48,15 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 
 ### PH7-02 — Pre-Reasoning Evidence Triage
 
-- [ ] Replace gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`,
+- [x] Replace gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`,
   `gathered_evidence[:6]`) with relevance-ranked evidence selection before the
   reasoning call.
-- [ ] Score/filter candidates with a typed `noul`/`score` relevance check (or a
+- [x] Score/filter candidates with a typed `noul`/`score` relevance check (or a
   local reranker) using task intent + evidence metadata; deterministic
   lexical/structural ranking remains the fallback.
-- [ ] Keep selected citation IDs stable so claims, verification, and evidence
+- [x] Keep selected citation IDs stable so claims, verification, and evidence
   links still resolve.
-- [ ] Measure unsupported-claim rate, relevant-evidence recall, token usage, and
+- [x] Measure unsupported-claim rate, relevant-evidence recall, token usage, and
   latency against the current fixed-slice baseline.
 
 ### PH7-03 — Constraint & Invariant Gate Hardening

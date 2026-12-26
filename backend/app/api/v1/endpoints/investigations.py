@@ -210,6 +210,7 @@ async def run_investigation(
         latency_ms=state.latency_ms,
     )
     grounding_sig = getattr(state, "gathered_signals", {}).get("claim_groundedness", {}) or {}
+    triage_sig = getattr(state, "gathered_signals", {}).get("evidence_triage", {}) or {}
     await record_audit(
         db,
         action="investigation.run",
@@ -235,6 +236,17 @@ async def run_investigation(
                 "prompt_tokens": grounding_sig.get("prompt_tokens", 0),
                 "completion_tokens": grounding_sig.get("completion_tokens", 0),
                 "degradation_reason": grounding_sig.get("degradation_reason"),
+            },
+            "evidence_triage": {
+                "method": triage_sig.get("method"),
+                "candidate_count": triage_sig.get("candidate_count", 0),
+                "selected_count": triage_sig.get("selected_count", 0),
+                "selected_ids": triage_sig.get("selected_ids", []),
+                "latency_ms": triage_sig.get("latency_ms", 0),
+                "prompt_tokens": triage_sig.get("prompt_tokens", 0),
+                "completion_tokens": triage_sig.get("completion_tokens", 0),
+                "degradation_reason": triage_sig.get("degradation_reason"),
+                "unsupported_claim_rate": triage_sig.get("unsupported_claim_rate"),
             },
         },
     )
@@ -282,6 +294,8 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
             signals["ownership"] = meta
         elif e.source_id == "claim-grounding-report":
             signals["claim_groundedness"] = meta
+        elif e.source_id == "evidence-triage-report":
+            signals["evidence_triage"] = meta
         elif e.source_id == "synthesized-invariants":
             signals["invariants"] = meta
             if not constraints and isinstance(meta.get("invariants"), list):

@@ -31,6 +31,10 @@ from app.history.guarding_tests import (
 from app.investigation.blast_radius import BlastRadiusAnalyzer
 from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.decomposition import ChangeDecomposer
+from app.investigation.evidence_triage import (
+    grounding_unsupported_claim_rate,
+    triage_evidence,
+)
 from app.investigation.grounding import verify_claim_grounding
 from app.investigation.intent import (
     ACTION_VERBS,
@@ -845,24 +849,37 @@ class InvestigationEngine:
             state.claims = claims
             return claims
 
-        # Prepare context summary
-        context_str = f"Intent: {state.intent.raw_query if state.intent else state.query}\n"
-        context_str += f"Target Files: {state.intent.target_files if state.intent else []}\n"
-        context_str += f"Target Symbols: {state.intent.target_symbols if state.intent else []}\n"
+        intent = state.intent or IntentNormalizer.normalize(state.query)
+        triage = await triage_evidence(
+            intent,
+            state.gathered_evidence,
+            system_one=self.system_one,
+        )
+        state.gathered_signals["evidence_triage"] = triage.report
+        selected_evidence = triage.selected
+        if triage.report.get("prompt_tokens") or triage.report.get("completion_tokens"):
+            state.token_usage["prompt_tokens"] += int(triage.report.get("prompt_tokens", 0))
+            state.token_usage["completion_tokens"] += int(triage.report.get("completion_tokens", 0))
+            state.token_usage["total_tokens"] += int(triage.report.get("prompt_tokens", 0)) + int(
+                triage.report.get("completion_tokens", 0)
+            )
 
-        # Code AST and Snippet Evidence
-        code_evs = [
-            e for e in state.gathered_evidence if e.get("source_type") == EvidenceSourceType.CODE
-        ]
-        if code_evs:
-            context_str += "Target Code AST & Symbol Evidence:\n"
-            for ce in code_evs[:6]:
-                context_str += f"- [{ce['id']}] {ce['title']}: {ce['snippet'][:150]}\n"
-
-        context_str += f"Total Evidence Items: {len(state.gathered_evidence)}\n"
-        for e in state.gathered_evidence[:6]:
-            if e not in code_evs:
-                context_str += f"- [{e['id']}] {e['title']}: {e['snippet'][:100]}\n"
+        # Prepare relevance-selected context summary
+        context_str = f"Intent: {intent.raw_query}\n"
+        context_str += f"Target Files: {intent.target_files}\n"
+        context_str += f"Target Symbols: {intent.target_symbols}\n"
+        context_str += (
+            f"Evidence Triage: selected {len(selected_evidence)} of "
+            f"{len(state.gathered_evidence)} items by relevance "
+            f"({triage.report.get('method')}).\n"
+        )
+        if selected_evidence:
+            context_str += "Relevance-Ranked Evidence:\n"
+            for selected_ev in selected_evidence:
+                snippet = " ".join(str(selected_ev.get("snippet") or "").split())[:160]
+                context_str += (
+                    f"- [{selected_ev['id']}] {selected_ev.get('title', '')}: {snippet}\n"
+                )
 
         inv_sig = state.gathered_signals.get("invariants", {})
         if inv_sig.get("invariants"):
@@ -904,10 +921,10 @@ class InvestigationEngine:
 
         try:
             summary, claims, tokens, code_changes = await self.llm.reason_investigation(
-                intent=state.intent or IntentNormalizer.normalize(state.query),
+                intent=intent,
                 gathered_context=context_str,
                 signals=state.gathered_signals,
-                evidence_catalog=state.gathered_evidence,
+                evidence_catalog=selected_evidence,
             )
             state.record_model_call(
                 prompt_tokens=tokens.get("prompt_tokens", 0),
@@ -928,7 +945,7 @@ class InvestigationEngine:
                     id="claim-1",
                     classification=ClaimClassification.FACT,
                     statement=f"Proposed change affects {state.intent.target_files if state.intent else 'targets'}.",
-                    evidence_ids=[e["id"] for e in state.gathered_evidence[:1]],
+                    evidence_ids=([selected_evidence[0]["id"]] if selected_evidence else []),
                     confidence=0.9,
                 )
             ]
@@ -1001,6 +1018,9 @@ class InvestigationEngine:
             )
 
         state.gathered_signals["claim_groundedness"] = outcome.report
+        triage_sig = state.gathered_signals.get("evidence_triage")
+        if isinstance(triage_sig, dict):
+            triage_sig["unsupported_claim_rate"] = grounding_unsupported_claim_rate(outcome.report)
         state.claims = verified_claims
         return verified_claims
 
@@ -1199,6 +1219,28 @@ class InvestigationEngine:
                     "extra_metadata": {"code_changes": state.code_changes},
                 }
                 state.gathered_evidence.append(ev_changes)
+
+            triage_report = state.gathered_signals.get("evidence_triage")
+            if triage_report:
+                t_method = triage_report.get("method", "deterministic")
+                t_selected = triage_report.get("selected_count", 0)
+                t_candidates = triage_report.get("candidate_count", 0)
+                t_snippet = (
+                    f"Triage method: {t_method}. Selected {t_selected}/{t_candidates} evidence items. "
+                    f"Latency: {triage_report.get('latency_ms', 0)} ms."
+                )
+                if triage_report.get("degradation_reason"):
+                    t_snippet += f" Degradation: {triage_report['degradation_reason']}"
+                ev_triage = {
+                    "id": f"ev-triage-{len(state.gathered_evidence) + 1}",
+                    "source_type": EvidenceSourceType.DOC,
+                    "source_id": "evidence-triage-report",
+                    "title": f"Evidence Triage ({t_method}): {t_selected} selected"[:510],
+                    "snippet": t_snippet[:1000],
+                    "confidence": 1.0,
+                    "extra_metadata": triage_report,
+                }
+                state.gathered_evidence.append(ev_triage)
 
             grounding_report = state.gathered_signals.get("claim_groundedness")
             if grounding_report:
