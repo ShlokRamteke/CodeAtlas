@@ -166,7 +166,7 @@ A developer can select a target, describe a proposed change, run an investigatio
 
 ---
 
-## Phase 7 — Grounding & Decision-Model Value (In Progress)
+## Phase 7 — Grounding & Decision-Model Value (Complete)
 
 ### Goal
 Make the optional System One decision-model layer add visible value to the core
@@ -179,12 +179,12 @@ replacing deterministic facts or the reasoning LLM's narrative.
 - **PH7-02 — Pre-Reasoning Evidence Triage** *(Completed)*: Replace fixed gather-order prompt slices (`evidence_catalog[:10]`, `code_evs[:6]`, `gathered_evidence[:6]`) with relevance-ranked/filtered evidence selection using typed decision checks or a local reranker, with deterministic ranking fallback; measure unsupported-claim rate, relevant-evidence recall, tokens, and latency.
 - **PH7-03 — Constraint & Invariant Gate Hardening** *(Completed)*: Turn the semantic invariant check into a real filter over regex-extracted and mined constraints; drop template/comment/quoted-example noise, keep governing vs superseded status correct, and preserve deterministic RFC 2119 extraction as fallback.
 - **PH7-04 — Decision-Model Reliability & Guardrails** *(Completed)*: Add a provider circuit breaker/cooldown for quota (429)/auth/timeout/repeated failures, persisted degradation metrics, and tests enforcing deterministic-layer precedence and LLM-only narrative synthesis.
-- **PH7-05 — Opt-in Indexing Enrichment Evaluation** *(Planned)*: Benchmark commit intent/defect tagging, symbol roles, and C4 container roles against heuristics on fixture repos; enable per-classifier only on measured gain, evaluate role-weighted risk only if precision supports it, and document the free/self-hosted serving path.
+- **PH7-05 — Opt-in Indexing Enrichment Evaluation** *(Completed)*: Benchmark commit intent/defect tagging, symbol roles, and C4 container roles against heuristics on fixture repos; enable per-classifier only on measured gain, evaluate role-weighted risk only if precision supports it, and document the free/self-hosted serving path.
 
 ### Guardrails
 - Deterministic layers stay authoritative: no decision models for Tree-sitter AST, imports/call graphs, PR/issue link extraction, co-change counts, Kamei metrics, or Shannon entropy.
 - The reasoning LLM alone turns verified evidence into the final narrative brief; decision models return typed `noul`/`choice`/`score` outputs only.
-- No hard provider dependency: offline, low-confidence, or quota-exhausted calls fall back to deterministic heuristics; indexing enrichment stays off by default until PH7-05 proves value.
+- No hard provider dependency: offline, low-confidence, or quota-exhausted calls fall back to deterministic heuristics; indexing enrichment stays off by default (`DECISION_MODEL_INDEXING_ENABLED=false`) and only benchmark-approved per-classifier flags activate when opted in.
 
 ### Done when
 Semantic grounding is persisted, visible, and honest (`citation_only` when no judge ran); evidence triage measurably improves brief quality or cost; constraint noise is reduced by a real gate; and model failures degrade gracefully without slowing or failing indexing — or the layer is trimmed to only what earned its place.

@@ -2,15 +2,15 @@
 
 ## Current Phase
 
-Phase 7 &mdash; Grounding & Decision-Model Value (In Progress)
+Phase 7 &mdash; Grounding & Decision-Model Value (Complete)
 
 ## Current Task
 
-PH7-04 Complete &mdash; Decision-Model Reliability & Guardrails
+Phase 7 Complete &mdash; PH7-05 Opt-in Indexing Enrichment Evaluation
 
 ## Status
 
-IN PROGRESS &mdash; Phase 7 PH7-01–PH7-04 Complete / Ready for PH7-05
+COMPLETE &mdash; Phase 7 PH7-01–PH7-05 Complete / Ready for Phase 8
 
 
 
@@ -24,7 +24,7 @@ developer understand a proposed change before implementation.
 ## Completed
 
 > Test counts recorded in individual entries below are point-in-time snapshots
-> from the session that logged them. The current full backend suite is 317 tests.
+> from the session that logged them. The current full backend suite is 324 tests.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
@@ -77,6 +77,14 @@ developer understand a proposed change before implementation.
   - Added `backend/tests/test_provider_reliability.py` (8 tests): breaker quota/auth/timeout/half-open, System One circuit stops requests + fallback, OpenRouter 429 circuit stop, deterministic gather/history no-model calls, final synthesis no LLM/decision calls, provider failure never fails ingestion/investigation, breaker stops ingestion retry storm after 1 call, health exposes degradation.
   - Full backend suite **317 passed in 12.36s**; ruff clean; contracts build + frontend typecheck clean.
   - Docs: phase 7 PH7-04 checked off; `ARCHITECTURE.md`, `DECISIONS.md` ADR-028, `ROADMAP.md`, `compose.yaml`.
+
+- **Phase 7 — Task PH7-05 (Opt-in Indexing Enrichment Evaluation)**:
+  - Added per-classifier indexing opt-in flags (`DECISION_MODEL_INDEXING_SYMBOL_ROLES_ENABLED`, `DECISION_MODEL_INDEXING_COMMIT_INTENT_ENABLED`, `DECISION_MODEL_INDEXING_CONTAINER_ROLES_ENABLED`) scoped in `SystemOneClient.for_indexing(classifier)`; master `DECISION_MODEL_INDEXING_ENABLED` remains off by default, and disabled classifiers run deterministic heuristics with zero provider calls. Updated `.env.example`, `compose.yaml`, and `podman-compose.yml`.
+  - Added `backend/app/semantic/enrichment_benchmark.py`: labeled fixture repositories for commit intent/defect tagging, symbol architectural roles, and C4 container roles; computes accuracy/precision/recall/F1, batch latency, accepted vs fallback counts, fallback reasons, and quota/failure behavior. CLI: `python -m app.semantic.enrichment_benchmark [--model]`.
+  - Enablement gates: classifier recommended only when primary macro-F1 beats heuristics by ≥`0.05` with no subtask F1 regression; role-weighted blast-radius/risk requires symbol-role precision ≥`0.90`.
+  - Offline heuristic fixture baseline: commit intent macro-F1 `0.5822` (defect recall `0.3333`), symbol roles F1 `0.7048` (precision `0.7944`), container roles F1 `0.6297`; latencies <`0.2ms`. One-off hosted `clef-flash` fixture run: commit intent `0.7267` (+`0.1445`, defect F1 `0.8`), symbol roles `0.8159` (+`0.1111`, precision `0.8611`), container roles `0.6945` (+`0.0648`); latencies `556ms` / `4029ms` (13 per-file batches) / `362ms`; confidence-gated fallbacks preserved heuristics. Symbol precision `0.8611 < 0.90` so role-weighted risk stays disabled; no role-weighted risk code added.
+  - Added `backend/tests/test_enrichment_benchmark.py` (7 tests): offline baseline/recommendations, ideal model gain and per-classifier gating with low-value container off, threshold/no-regression edge cases, role-precision gate, quota/network failure fallback without call storm (1 call, circuit open, metrics equal heuristics), and per-classifier flag/client gating. Local targeted suite 57 passed; full backend suite **324 passed in 11.79s**; ruff clean.
+  - Docs: phase 7 PH7-05 and acceptance criteria checked off; `ARCHITECTURE.md` PH7-05 subsection, `DECISIONS.md` ADR-029 (Kev 0.8B serving path + fallback policy), `ROADMAP.md` Phase 7 complete, `STATUS.md`.
 
 - **Phase 1 — Foundation**: Complete foundation (Postgres, Alembic, FastAPI, Contracts, Next.js).
 - **Phase 2 — Repository Understanding**: Complete current-system layer (Tree-sitter AST, relationships, Context Builder, canonical `ProjectContext`).
@@ -486,7 +494,7 @@ developer understand a proposed change before implementation.
 
 ## Remaining
 
-- **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-04 complete; PH7-05 remaining.
+- **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-05 complete.
 - **Phase 8**: Evaluation & Production Hardening.
 - **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
 
@@ -496,7 +504,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 7 — PH7-05 (Opt-in Indexing Enrichment Evaluation).
+Continue Phase 8 — Evaluation & Production Hardening.
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and

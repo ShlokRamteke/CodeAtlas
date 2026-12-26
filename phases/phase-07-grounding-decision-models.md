@@ -83,25 +83,25 @@ Phases 1–6 complete (Phase 5 System One primitives and Phase 6 SaaS surface in
 
 ### PH7-05 — Opt-in Indexing Enrichment Evaluation
 
-- [ ] Benchmark commit intent/defect tagging, symbol roles, and C4 container
+- [x] Benchmark commit intent/defect tagging, symbol roles, and C4 container
   roles against deterministic heuristics on fixture repositories (precision/
   recall, ingestion latency, quota/failure behavior).
-- [ ] Enable per-classifier only where it beats heuristics; keep low-value
+- [x] Enable per-classifier only where it beats heuristics; keep low-value
   classifiers off.
-- [ ] Evaluate role-weighted blast-radius/risk only if symbol-role precision
+- [x] Evaluate role-weighted blast-radius/risk only if symbol-role precision
   supports it.
-- [ ] Document the chosen free/self-hosted serving path (Kev 0.8B / NLI / other)
+- [x] Document the chosen free/self-hosted serving path (Kev 0.8B / NLI / other)
   and fallback policy.
 
 ## Acceptance Criteria & Definition of Done
 
-- [ ] Semantic claim verification is persisted, visible in the brief/UI, and
+- [x] Semantic claim verification is persisted, visible in the brief/UI, and
   honest when unavailable (`citation_only`).
-- [ ] Reasoning prompts select evidence by relevance with deterministic fallback;
+- [x] Reasoning prompts select evidence by relevance with deterministic fallback;
   quality is measured against the current baseline.
-- [ ] Constraint noise is reduced by a real gate; deterministic extraction
+- [x] Constraint noise is reduced by a real gate; deterministic extraction
   remains the fallback.
-- [ ] Quota/provider outages degrade to heuristics without failing indexing or
+- [x] Quota/provider outages degrade to heuristics without failing indexing or
   investigations and without per-file call storms.
-- [ ] Each opt-in indexing classifier is enabled only after a measured
+- [x] Each opt-in indexing classifier is enabled only after a measured
   improvement over heuristics.
