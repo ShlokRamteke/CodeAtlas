@@ -77,6 +77,7 @@ The system currently has a fully operational foundation (Phase 1), repository un
 - **Bounded Investigation Engine (`backend/app/investigation/`):** Intent normalization, entity resolution, blast radius, co-change coupling, Kamei risk, guarding tests, invariants, ownership, decomposition, concurrent-branch overlap, token budgeting, and dual projections. LLM calls use OpenRouter or OpenAI-compatible HTTP providers (no LangGraph/LiteLLM).
 - **Semantic Decision Models (`backend/app/semantic/`):** Cloudflare Workers AI Clef (or local Kev) choice/score/noul primitives with confidence gating and deterministic fallback.
 - **SaaS Core:** Read-only GitHub App OAuth/webhooks, tenant isolation, ARQ/Redis async indexing, rate limiting and budgets, Redis response cache, and append-only audit logs.
+- **Evaluation & Production Hardening (Phase 8):** Repeatable offline `golden-v1` change-investigation benchmark (`make eval`), per-investigation usage/cost/latency endpoint, opt-in OpenTelemetry/Langfuse/Sentry observability, security boundary audit, and operations playbook (`EVALUATION.md`, `SECURITY_AUDIT.md`, `OPERATIONS.md`).
 
 ### 3. Quickstart & Local Execution
 
@@ -95,7 +96,7 @@ podman compose -f podman-compose.yml up -d
 - **Adminer DB Manager:** `http://localhost:8080`
 
 ### 4. Verified Automated Test Suite
-- **277 passing automated pytest tests** covering AST parsing, graph traversal, Git history indexing, PR/Issue linking, historical retrieval, engineering context extraction, Kamei change risk scoring, co-change hidden coupling detection, component milestone timeline, reach-ranked guarding tests, investigation engine, semantic decisions, multi-tenancy, caching, rate limits, and audit logging.
+- **340 passing automated pytest tests** covering AST parsing, graph traversal, Git history indexing, PR/Issue linking, historical retrieval, engineering context extraction, Kamei change risk scoring, co-change hidden coupling detection, component milestone timeline, reach-ranked guarding tests, investigation engine, semantic decisions, multi-tenancy, caching, rate limits, audit logging, golden evaluation benchmark, observability, and security boundaries.
 - Clean TypeScript contracts typecheck (`packages/contracts`) and Next.js production build (`frontend`).
 
 ## Development Context

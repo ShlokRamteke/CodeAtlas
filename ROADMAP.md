@@ -191,27 +191,34 @@ Semantic grounding is persisted, visible, and honest (`citation_only` when no ju
 
 ---
 
-## Phase 8 — Evaluation & Production Hardening (Planned)
+## Phase 8 — Evaluation & Production Hardening (Complete)
 
 ### Goal
 Measure whether the system reliably improves pre-change understanding and harden the system for real production use.
 
-### Core Work
-- Golden benchmark repositories and versioned change-investigation test questions
-- Affected-component recall evaluation (blast-radius detection)
-- Dependency and impact recall evaluation
-- Historical retrieval and evidence accuracy evaluation
-- Citation accuracy and groundedness testing (>95% verified citations)
-- Token usage and cost tracking (<$0.05 per standard investigation)
-- Latency optimization (<5s standard investigation)
-- Observability and security audit
+### Core Work Completed
+- [x] **PH8-01** Golden benchmark repositories and versioned change-investigation dataset (`golden-v1`)
+- [x] **PH8-02** Affected-component recall evaluation (blast-radius detection)
+- [x] **PH8-03** Dependency and impact recall evaluation (+ resolved `CodeDependency` paths)
+- [x] **PH8-04** Historical retrieval and evidence accuracy evaluation
+- [x] **PH8-05** Citation accuracy and groundedness evaluation (hallucination prevention)
+- [x] **PH8-06** Investigation completeness and claim accuracy scoring
+- [x] **PH8-07** Token usage, model costs, and latency tracking per investigation (`/investigations/{id}/usage` + audit/telemetry)
+- [x] **PH8-08** Opt-in observability (OpenTelemetry/Langfuse OTLP spans, Sentry errors, sanitized structured events)
+- [x] **PH8-09** Security & authorization boundary audit (`SECURITY_AUDIT.md`)
+- [x] **PH8-10** Production operations playbook (`OPERATIONS.md`) and dependency-resolution performance fix
 
 ### Done when
 The benchmark is repeatable, investigation quality is measurable, model usage is tracked, security boundaries are tested, and the core workflow is stable.
 
+### Follow-up Status
+- Live `--live` provider evaluation implemented and run: quality/grounding/citations `1.0`, but free-model cost-estimate (`$0.134637`) and latency (`157s`) gates fail; tuning open.
+- External observability export verified against local OTLP/Langfuse/Sentry HTTP collectors; production vendor credentials not tested.
+- Local penetration/dependency hardening complete (`PEN_TEST.md`, `pip-audit` 0, `bun audit` 0, security headers/auth parsing fixes); external deployed-environment pen test remains open.
+
 ---
 
-## Phase 9 — MCP Integration (Planned; deferred until after Phase 8)
+## Phase 9 — MCP Integration (Planned)
 
 ### Goal
 Expose pre-change investigation capabilities to external AI coding assistants via Model Context Protocol (MCP). Sequenced after grounding/evaluation so MCP tools inherit verified, relevance-ranked evidence and stable contracts.

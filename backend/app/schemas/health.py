@@ -12,3 +12,4 @@ class HealthResponse(BaseModel):
     database: str
     timestamp: datetime
     provider_circuits: Dict[str, Any] = Field(default_factory=dict)
+    observability: Dict[str, Any] = Field(default_factory=dict)

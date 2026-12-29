@@ -17,6 +17,7 @@ from app.core.auth import (
     require_write_principal,
 )
 from app.core.db import get_db
+from app.core.observability import emit_event, trace_span
 from app.investigation import (
     ChangeDecomposer,
     CodeOwnershipAnalyzer,
@@ -27,6 +28,7 @@ from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.distillation import GLOBAL_OMISSION_REGISTRY, TokenBudgetDistiller
 from app.models.dependency import CodeDependency
 from app.models.investigation import Investigation
+from app.models.usage import UsageRecord
 from app.schemas.investigation import (
     ChangeDecompositionReportSchema,
     CodeOwnershipReportSchema,
@@ -35,6 +37,7 @@ from app.schemas.investigation import (
     InvestigationProjectionResponse,
     InvestigationRead,
     InvestigationRunRequest,
+    InvestigationUsageRead,
     NormalizedChangeIntentSchema,
     OmissionMarkerSchema,
     PreFlightImpactRequest,
@@ -185,13 +188,28 @@ async def run_investigation(
 
     await assert_within_budget(db, principal.tenant_id)
 
-    state = await engine.run(
-        investigation_id=inv.id,
-        db=db,
-        target_path=target_path,
-        target_symbol=target_symbol,
-        diff=diff,
-    )
+    with trace_span(
+        "investigation.run",
+        {
+            "investigation_id": str(inv.id),
+            "repository_id": str(inv.repository_id),
+            "tenant_id": str(principal.tenant_id),
+        },
+    ) as span_attrs:
+        state = await engine.run(
+            investigation_id=inv.id,
+            db=db,
+            target_path=target_path,
+            target_symbol=target_symbol,
+            diff=diff,
+        )
+        span_attrs.update(
+            {
+                "model_calls": state.model_calls_count,
+                "latency_ms": state.latency_ms,
+                "total_tokens": state.token_usage.get("total_tokens", 0),
+            }
+        )
 
     # Refresh with evidence
     result = await db.execute(query)
@@ -199,7 +217,7 @@ async def run_investigation(
 
     provider = "mock" if engine.llm.__class__.__name__ == "MockLLMProvider" else "openrouter"
     model = getattr(engine.llm, "model", None) or ("mock" if provider == "mock" else "unknown")
-    await record_investigation_usage(
+    usage_record = await record_investigation_usage(
         db,
         tenant_id=principal.tenant_id,
         investigation_id=updated_inv.id,
@@ -211,6 +229,22 @@ async def run_investigation(
     )
     grounding_sig = getattr(state, "gathered_signals", {}).get("claim_groundedness", {}) or {}
     triage_sig = getattr(state, "gathered_signals", {}).get("evidence_triage", {}) or {}
+    emit_event(
+        "investigation.usage",
+        {
+            "investigation_id": str(updated_inv.id),
+            "provider": provider,
+            "model": model,
+            "prompt_tokens": state.token_usage.get("prompt_tokens", 0),
+            "completion_tokens": state.token_usage.get("completion_tokens", 0),
+            "total_tokens": state.token_usage.get("total_tokens", 0),
+            "model_calls": state.model_calls_count,
+            "cost_usd": usage_record.cost_usd if usage_record else 0.0,
+            "latency_ms": state.latency_ms,
+            "groundedness_mode": grounding_sig.get("mode"),
+            "triage_method": triage_sig.get("method"),
+        },
+    )
     await record_audit(
         db,
         action="investigation.run",
@@ -418,6 +452,30 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
         "evidence": evidence_list,
         "token_usage": inv.token_usage or {},
     }
+
+
+@router.get(
+    "/{investigation_id}/usage",
+    response_model=InvestigationUsageRead,
+)
+async def get_investigation_usage(
+    investigation_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+) -> UsageRecord:
+    """Per-investigation token, cost, model-call, and latency telemetry."""
+    result = await db.execute(
+        select(UsageRecord)
+        .where(UsageRecord.investigation_id == investigation_id)
+        .order_by(UsageRecord.created_at.desc())
+        .limit(1)
+    )
+    record = result.scalar_one_or_none()
+    if record is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No usage recorded for this investigation.",
+        )
+    return record
 
 
 @router.get(

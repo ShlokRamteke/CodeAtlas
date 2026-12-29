@@ -176,11 +176,23 @@ class GitHubRepoFetcher:
     def parse_repo_url(url_or_slug: str) -> tuple[str, str]:
         """Extract (owner, repo) from URL or slug like 'owner/repo'."""
         cleaned = url_or_slug.strip().rstrip("/")
-        # Matches https://github.com/owner/repo or github.com/owner/repo or owner/repo
-        match = re.search(r"(?:github\.com/)?([^/]+)/([^/]+?)(?:\.git)?$", cleaned)
-        if not match:
+        for prefix in ("https://github.com/", "http://github.com/", "github.com/"):
+            if cleaned.lower().startswith(prefix):
+                cleaned = cleaned[len(prefix) :]
+                break
+        if "://" in cleaned or any(ch in cleaned for ch in ("?", "#", "\\", "@", " ")):
             raise ValueError(f"Invalid GitHub repository URL or slug: '{url_or_slug}'")
-        return match.group(1), match.group(2)
+        parts = cleaned.split("/")
+        if len(parts) != 2:
+            raise ValueError(f"Invalid GitHub repository URL or slug: '{url_or_slug}'")
+        owner, repo = parts
+        if repo.endswith(".git"):
+            repo = repo[:-4]
+        valid_owner = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,38}", owner)
+        valid_repo = re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", repo)
+        if not valid_owner or not valid_repo or repo in (".", ".."):
+            raise ValueError(f"Invalid GitHub repository URL or slug: '{url_or_slug}'")
+        return owner, repo
 
     @staticmethod
     def _parse_commit_nodes(commit_nodes: List[Dict[str, Any]]) -> List[ParsedCommit]:
