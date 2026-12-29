@@ -2,8 +2,8 @@
 
 Runs the versioned ``golden_v1`` dataset against an isolated in-memory SQLite
 database, exercising real ingestion (Tree-sitter + docs), historical seeding,
-deterministic gathering, reasoning with a scripted offline provider, claim
-grounding with a deterministic System One mock, and usage/cost/latency capture.
+deterministic gathering, offline-scripted reasoning/System One mocks by default,
+or configured live providers with ``--live``, plus usage/cost/latency capture.
 
 Metrics:
 - ``affected_component_recall``: blast-radius component recall vs labeled labels
@@ -31,18 +31,19 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 import app.models  # noqa: F401 - register all ORM tables on Base.metadata
+from app.core.provider_circuit import reset_provider_circuits
 from app.history.git_indexer import GitHistoryIndexer
 from app.history.historical_linker import HistoricalLinker
 from app.history.retriever import HistoricalRetriever
 from app.ingestion.engine import IngestionEngine
-from app.investigation.llm import MockLLMProvider
+from app.investigation.llm import MockLLMProvider, get_default_llm_provider
 from app.investigation.planner import InvestigationEngine
 from app.investigation.state import ClaimClassification, InvestigationClaim
 from app.models.base import Base
 from app.models.investigation import Investigation
 from app.models.repository import Repository
 from app.schemas.history import HistoricalRetrievalRequest
-from app.semantic.client import MockSystemOneClient
+from app.semantic.client import MockSystemOneClient, SystemOneClient
 from app.semantic.systemone import NoulAnswer
 from app.tenancy.usage import estimate_cost_usd
 
@@ -72,6 +73,7 @@ class CaseResult:
     latency_ms: int
     total_citations: int
     verified_citations: int
+    grounding_mode: str = "offline"
     failures: List[str] = field(default_factory=list)
 
 
@@ -83,6 +85,8 @@ class EvaluationReport:
     thresholds: Dict[str, float]
     failures: List[str]
     cases: List[CaseResult]
+    mode: str = "offline"
+    providers: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -93,7 +97,7 @@ class EvaluationReport:
     def to_human(self) -> str:
         status = "PASS" if self.passed else "FAIL"
         lines = [
-            f"CodeAtlas evaluation [{self.dataset_version}] {status}",
+            f"CodeAtlas evaluation [{self.dataset_version}] [{self.mode}] {status}",
             f"  affected_component_recall  {self.metrics['affected_component_recall']:.4f}",
             f"  dependency_recall          {self.metrics['dependency_recall']:.4f}",
             f"  historical_recall          {self.metrics['historical_evidence_recall']:.4f}",
@@ -106,6 +110,12 @@ class EvaluationReport:
             f"  max_latency_ms             {self.metrics['max_latency_ms']:.1f}",
             f"  cases                      {len(self.cases)}",
         ]
+        if self.providers:
+            provider_summary = ", ".join(
+                f"{key}={value}" for key, value in sorted(self.providers.items()) if value
+            )
+            if provider_summary:
+                lines.append(f"  providers                  {provider_summary}")
         for failure in self.failures:
             lines.append(f"  FAIL: {failure}")
         return "\n".join(lines)
@@ -298,6 +308,68 @@ def _score_claims(
     )
 
 
+def _score_live_claims(
+    case: Dict[str, Any],
+    claims: Sequence[Dict[str, Any]],
+    evidence: Sequence[Any],
+    grounding_report: Optional[Dict[str, Any]] = None,
+) -> Tuple[float, float, float, int, int, List[str]]:
+    """Score real provider output without relying on scripted expected claims.
+
+    ``claim_accuracy`` is claim integrity for live runs: FACT claims must carry
+    resolved citations and be semantically supported; INFERENCE/UNKNOWN claims
+    must not contain invalid citations. Groundedness penalizes unsupported and
+    unverified cited facts, so citation-only mode cannot pass the gate.
+    """
+    failures: List[str] = []
+    evidence_by_id = {str(item.id): item for item in evidence}
+    total_citations = 0
+    verified_citations = 0
+    for claim in claims:
+        for evidence_id in claim.get("evidence_ids") or []:
+            total_citations += 1
+            if str(evidence_id) in evidence_by_id:
+                verified_citations += 1
+    citation_rate = round(verified_citations / total_citations, 4) if total_citations else 0.0
+    if total_citations == 0:
+        failures.append(f"{case['id']}: live claims contained no citations")
+    if not claims:
+        failures.append(f"{case['id']}: live provider returned no claims")
+
+    report = grounding_report or {}
+    flagged_unsupported = set(str(item) for item in report.get("flagged_unsupported") or [])
+    supported_facts = 0
+    unverified_cited_facts = 0
+    valid_claims = 0
+    for claim in claims:
+        if str(claim.get("id")) in flagged_unsupported:
+            continue
+        classification = str(claim.get("classification") or "")
+        evidence_ids = claim.get("evidence_ids") or []
+        citations_valid = all(str(eid) in evidence_by_id for eid in evidence_ids)
+        status = claim.get("support_status")
+        if classification == "fact":
+            if evidence_ids and citations_valid and status == "supported":
+                supported_facts += 1
+                valid_claims += 1
+            elif evidence_ids and citations_valid and status == "not_checked":
+                unverified_cited_facts += 1
+        elif citations_valid:
+            valid_claims += 1
+
+    denominator = supported_facts + len(flagged_unsupported) + unverified_cited_facts
+    groundedness = round(supported_facts / denominator, 4) if denominator else 0.0
+    claim_accuracy = round(valid_claims / len(claims), 4) if claims else 0.0
+    return (
+        groundedness,
+        claim_accuracy,
+        citation_rate,
+        total_citations,
+        verified_citations,
+        failures,
+    )
+
+
 def _score_completeness(
     case: Dict[str, Any],
     state: Any,
@@ -371,6 +443,10 @@ async def _run_case(
     db: AsyncSession,
     repo: Repository,
     case: Dict[str, Any],
+    *,
+    live: bool = False,
+    live_llm: Optional[Any] = None,
+    live_system_one: Optional[Any] = None,
 ) -> CaseResult:
     failures: List[str] = []
     inv = Investigation(
@@ -381,8 +457,12 @@ async def _run_case(
     await db.commit()
     await db.refresh(inv)
 
-    llm = ScriptedBenchmarkLLM(case.get("claims", []))
-    system_one = _grounding_client(case.get("claims", []))
+    if live:
+        llm = live_llm if live_llm is not None else get_default_llm_provider()
+        system_one = live_system_one if live_system_one is not None else SystemOneClient()
+    else:
+        llm = ScriptedBenchmarkLLM(case.get("claims", []))
+        system_one = _grounding_client(case.get("claims", []))
     engine = InvestigationEngine(llm_provider=llm, system_one=system_one)
 
     started = time.perf_counter()
@@ -427,14 +507,28 @@ async def _run_case(
 
     claims = inv.claims or []
     evidence = inv.evidence or []
-    (
-        groundedness,
-        claim_accuracy,
-        verified_citation_rate,
-        total_citations,
-        verified_citations,
-        claim_failures,
-    ) = _score_claims(case, claims, evidence)
+    grounding_report = state.gathered_signals.get("claim_groundedness", {}) or {}
+    if live:
+        (
+            groundedness,
+            claim_accuracy,
+            verified_citation_rate,
+            total_citations,
+            verified_citations,
+            claim_failures,
+        ) = _score_live_claims(case, claims, evidence, grounding_report)
+        fallback_reason = (state.token_usage or {}).get("fallback_reason")
+        if fallback_reason:
+            failures.append(f"{case['id']}: live provider fallback: {fallback_reason}")
+    else:
+        (
+            groundedness,
+            claim_accuracy,
+            verified_citation_rate,
+            total_citations,
+            verified_citations,
+            claim_failures,
+        ) = _score_claims(case, claims, evidence)
     failures.extend(claim_failures)
 
     brief = state.brief
@@ -451,6 +545,7 @@ async def _run_case(
     if state.errors:
         failures.extend(f"{case['id']}: engine error: {err}" for err in state.errors)
 
+    grounding_mode = str(grounding_report.get("mode") or ("offline" if not live else "none"))
     return CaseResult(
         case_id=case["id"],
         repository_id=case["repository_id"],
@@ -470,11 +565,18 @@ async def _run_case(
         latency_ms=latency_ms,
         total_citations=total_citations,
         verified_citations=verified_citations,
+        grounding_mode=grounding_mode,
         failures=failures,
     )
 
 
-def _aggregate(results: Sequence[CaseResult], thresholds: Dict[str, float]) -> EvaluationReport:
+def _aggregate(
+    results: Sequence[CaseResult],
+    thresholds: Dict[str, float],
+    *,
+    mode: str = "offline",
+    providers: Optional[Dict[str, Any]] = None,
+) -> EvaluationReport:
     def avg(attr: str) -> float:
         if not results:
             return 0.0
@@ -529,17 +631,39 @@ def _aggregate(results: Sequence[CaseResult], thresholds: Dict[str, float]) -> E
         thresholds={k: float(v) for k, v in thresholds.items()},
         failures=failures,
         cases=list(results),
+        mode=mode,
+        providers=providers or {},
     )
 
 
 async def run_benchmark(
     dataset_path: Optional[Path] = None,
     database_url: str = "sqlite+aiosqlite:///:memory:",
+    *,
+    live: bool = False,
 ) -> EvaluationReport:
-    """Run the versioned golden dataset against an isolated database."""
+    """Run the versioned golden dataset against an isolated database.
+
+    ``live=True`` uses the configured LLM and System One providers instead of the
+    scripted offline providers; it requires credentials and may incur provider cost.
+    """
     manifest_path = Path(dataset_path or DEFAULT_DATASET_PATH)
     dataset = json.loads(manifest_path.read_text(encoding="utf-8"))
     dataset_dir = manifest_path.parent
+
+    providers: Dict[str, Any] = {}
+    live_llm = None
+    live_system_one = None
+    if live:
+        reset_provider_circuits()
+        live_llm = get_default_llm_provider()
+        live_system_one = SystemOneClient()
+        providers = {
+            "llm_provider": getattr(live_llm, "provider_name", type(live_llm).__name__),
+            "llm_model": getattr(live_llm, "model", None),
+            "system_one_provider": getattr(live_system_one, "provider", None),
+            "system_one_model": getattr(live_system_one, "model", None),
+        }
 
     engine = create_async_engine(database_url, future=True)
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -551,11 +675,25 @@ async def run_benchmark(
             repositories = await _seed_repositories(db, dataset, dataset_dir)
             for case in dataset["cases"]:
                 repo = repositories[case["repository_id"]]
-                results.append(await _run_case(db, repo, case))
+                results.append(
+                    await _run_case(
+                        db,
+                        repo,
+                        case,
+                        live=live,
+                        live_llm=live_llm,
+                        live_system_one=live_system_one,
+                    )
+                )
     finally:
         await engine.dispose()
 
-    report = _aggregate(results, dataset.get("thresholds", {}))
+    report = _aggregate(
+        results,
+        dataset.get("thresholds", {}),
+        mode="live" if live else "offline",
+        providers=providers,
+    )
     report.dataset_version = dataset.get("version", "unknown")
     return report
 
@@ -569,9 +707,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="Path to the versioned benchmark manifest JSON",
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Use configured live LLM/System One providers (requires credentials; may cost money)",
+    )
     args = parser.parse_args(argv)
 
-    report = asyncio.run(run_benchmark(args.dataset))
+    report = asyncio.run(run_benchmark(args.dataset, live=args.live))
     if args.json:
         print(report.to_json())
     else:

@@ -12,11 +12,16 @@ from app.evaluation.benchmark import (
     CaseResult,
     _aggregate,
     _score_claims,
+    _score_live_claims,
     run_benchmark,
 )
 from app.ingestion.engine import IngestionEngine
+from app.investigation.llm import MockLLMProvider
+from app.investigation.state import ClaimClassification, InvestigationClaim
 from app.models.dependency import CodeDependency, DependencyKind
 from app.models.repository import Repository
+from app.semantic.client import MockSystemOneClient
+from app.semantic.systemone import NoulAnswer
 
 
 @pytest.mark.asyncio
@@ -197,3 +202,100 @@ async def test_ingestion_stores_resolved_dependency_paths(db_session: AsyncSessi
     ) in service_edges
     assert any(dep.kind == DependencyKind.EXTERNAL for dep in deps)
     assert DEFAULT_DATASET_PATH.exists()
+
+
+def test_live_claim_scoring_penalizes_unsupported_and_uncited_claims():
+    evidence = [
+        SimpleNamespace(
+            id="ev-1",
+            source_type=SimpleNamespace(value="code"),
+            path="services/orders/service.py",
+            source_id="services/orders/service.py",
+        )
+    ]
+    claims = [
+        {
+            "id": "claim-1",
+            "classification": "fact",
+            "evidence_ids": ["ev-1"],
+            "support_status": "supported",
+        },
+        {
+            "id": "claim-2",
+            "classification": "fact",
+            "evidence_ids": ["ev-1"],
+            "support_status": "not_checked",
+        },
+    ]
+    grounding = {"flagged_unsupported": ["claim-2"]}
+    groundedness, accuracy, citation_rate, total, verified, failures = _score_live_claims(
+        {"id": "case-1"}, claims, evidence, grounding
+    )
+    assert total == 2
+    assert verified == 2
+    assert citation_rate == 1.0
+    assert groundedness == 0.5
+    assert accuracy == 0.5
+    assert failures == []
+
+    empty_groundedness, _, empty_rate, _, _, empty_failures = _score_live_claims(
+        {"id": "case-2"}, [], evidence, {}
+    )
+    assert empty_groundedness == 0.0
+    assert empty_rate == 0.0
+    assert any("no claims" in failure for failure in empty_failures)
+    assert any("no citations" in failure for failure in empty_failures)
+
+
+@pytest.mark.asyncio
+async def test_live_mode_uses_configured_providers(monkeypatch):
+    class FakeLiveLLM(MockLLMProvider):
+        provider_name = "live-fake"
+        model = "live-fake-model"
+
+        async def reason_investigation(
+            self,
+            intent,
+            gathered_context: str,
+            signals: dict,
+            evidence_catalog=None,
+        ):
+            self.calls_count += 1
+            catalog = evidence_catalog or []
+            target = intent.target_files[0] if intent.target_files else ""
+            cited = [str(ev["id"]) for ev in catalog if ev.get("path") == target]
+            return (
+                "Live fake summary",
+                [
+                    InvestigationClaim(
+                        id="claim-live-1",
+                        classification=ClaimClassification.FACT,
+                        statement=f"{target} is present in the repository.",
+                        evidence_ids=cited[:1],
+                        confidence=0.9,
+                    )
+                ],
+                {"prompt_tokens": 100, "completion_tokens": 20},
+                [],
+            )
+
+    def handler(q_id, question, state):
+        if q_id.startswith("claim_"):
+            return NoulAnswer(noul=0.97)
+        return None
+
+    fake_llm = FakeLiveLLM()
+    fake_system_one = MockSystemOneClient(handler=handler, confidence_threshold=0.85)
+    monkeypatch.setattr("app.evaluation.benchmark.get_default_llm_provider", lambda: fake_llm)
+    monkeypatch.setattr("app.evaluation.benchmark.SystemOneClient", lambda: fake_system_one)
+
+    report = await run_benchmark(live=True)
+
+    assert report.mode == "live"
+    assert report.providers["llm_provider"] == "live-fake"
+    assert report.providers["llm_model"] == "live-fake-model"
+    assert report.passed, report.failures
+    assert all(case.grounding_mode == "semantic" for case in report.cases)
+    assert report.metrics["verified_citation_rate"] == 1.0
+    assert report.metrics["groundedness"] == 1.0
+    assert report.metrics["claim_accuracy"] == 1.0

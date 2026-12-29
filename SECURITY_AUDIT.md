@@ -51,3 +51,20 @@ Automated checks live in:
 - The golden evaluation fixture is offline; this audit covers repository
   boundaries and unit/integration tests, not a penetration test of the
   deployed network or GitHub/Cloudflare infrastructure.
+
+## Follow-up Local Penetration & Dependency Hardening (2026-12-29)
+
+See `PEN_TEST.md` for the full assessment. Summary:
+
+- Added API security headers (`X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on API).
+- Hardened OAuth `next` path handling and GitHub slug parsing, with regression
+  tests.
+- `pip-audit`: fixed `certifi` (`PYSEC-2026-4320`) via `uv.lock` bump; 0 known
+  Python runtime vulnerabilities remaining.
+- `bun audit`: upgraded Next.js `14.2.24 -> 15.5.31` (React 18 compatible),
+  updated Mermaid/dev dependencies, added overrides; 0 known frontend/contracts
+  vulnerabilities; typecheck/tests/build pass.
+- `bandit`: 0 medium/high findings (20 low false-positive/style findings).
+- Residual: external/deployed penetration test and CI dependency-audit wiring
+  remain pending; see `PEN_TEST.md`.

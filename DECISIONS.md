@@ -720,3 +720,7 @@ Without a repeatable labeled benchmark and per-investigation telemetry, quality/
 **Trade-off**
 
 The offline benchmark measures deterministic pipeline/recall and citation persistence, not live LLM narrative quality or real-repository ambiguity; scripted claims/judges can overstate real groundedness. Run live evaluations before provider/model changes. Observability exporters require installing the optional extra and configuring external endpoints; events are only structured logs until exported.
+
+**Follow-up (2026-12-29)**
+
+Implemented `benchmark --live` and ran it against OpenRouter `nvidia/nemotron-3.5-lightning:free` + Cloudflare `clef-flash`: quality/grounding/citation gates passed (`1.0`) while cost-estimate (`$0.134637` at default $3/$15 rates; model is free but tracker rates are global) and latency (`157s`, SLO 5s) failed. Installed `backend[observability]` and verified real export to local HTTP capture servers for OTLP, Langfuse OTLP basic-auth, and Sentry envelopes; fixed Sentry SDK v3 option compatibility (`send_default_pii` removed in v3). Local penetration checks/dependency scans are recorded in `PEN_TEST.md`; fixed security headers, OAuth/GitHub parsing, `certifi` CVE, and frontend dependency CVEs (Next.js `15.5.31`, overrides; `pip-audit`/`bun audit` 0). External deployed-environment pen test and live SLO tuning remain open.

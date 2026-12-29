@@ -44,6 +44,8 @@ Useful commands from `backend/`:
 ```bash
 python -m app.evaluation.benchmark
 python -m app.evaluation.benchmark --json
+# Live providers (uses configured LLM + System One credentials; may cost money):
+python -m app.evaluation.benchmark --live --json
 # or from the repository root:
 make eval
 ```
@@ -69,13 +71,39 @@ part of repeatability comparisons. Tests in
 failure detection, hallucinated-citation penalties, and resolved dependency
 storage.
 
+## Live-provider run (2026-12-29)
+
+`--live` uses the configured reasoning LLM (`get_default_llm_provider`) and
+System One client instead of scripted mocks. A real run with
+`openrouter/nvidia/nemotron-3.5-lightning:free` + Cloudflare `clef-flash` scored:
+
+| Metric | Result |
+|---|---:|
+| Affected component recall | 1.0 |
+| Dependency recall | 1.0 |
+| Historical recall / precision | 1.0 / 1.0 |
+| Verified citation rate | 1.0 |
+| Groundedness (semantic mode) | 1.0 |
+| Claim integrity | 1.0 |
+| Investigation completeness | 1.0 |
+| Tokens per case | 10,513–13,747 |
+| Estimated max cost (default $3/$15 rates) | $0.134637 |
+| Max latency | 157,215 ms |
+
+The live run **passed quality/grounding gates and failed the cost/latency
+gates** (`max_cost_usd <= 0.05`, `max_latency_ms <= 5000`). The free model's
+actual OpenRouter charge was $0, but the local cost estimator uses configured
+per-million rates; configure model-specific rates to match billing. The 95–157s
+latency is a real SLO gap for the free model (likely provider queue/verbosity:
+completion tokens 5.4k–7.8k per case) and needs a faster/cheaper provider or
+prompt/token tuning before claiming production latency.
+
 ## Honest limitations
 
-- The golden run is offline and scripted: it proves deterministic recall,
-  citation persistence, metric thresholds, and cost/latency accounting, not
-  live LLM narrative accuracy. Run live investigations against the same
-  labeled questions when changing providers/models and compare manually or
-  extend the runner with a live provider flag.
+- The default golden run is offline and scripted: it proves deterministic
+  recall, citation persistence, metric thresholds, and cost/latency accounting.
+  The `--live` run adds real provider quality and SLO evidence; rerun it when
+  changing providers/models and compare before production rollout.
 - Fixture repositories are small and synthetic. Add representative real
   repositories (with licenses/permission) before treating scores as a
   production quality claim.

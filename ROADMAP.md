@@ -211,6 +211,11 @@ Measure whether the system reliably improves pre-change understanding and harden
 ### Done when
 The benchmark is repeatable, investigation quality is measurable, model usage is tracked, security boundaries are tested, and the core workflow is stable.
 
+### Follow-up Status
+- Live `--live` provider evaluation implemented and run: quality/grounding/citations `1.0`, but free-model cost-estimate (`$0.134637`) and latency (`157s`) gates fail; tuning open.
+- External observability export verified against local OTLP/Langfuse/Sentry HTTP collectors; production vendor credentials not tested.
+- Local penetration/dependency hardening complete (`PEN_TEST.md`, `pip-audit` 0, `bun audit` 0, security headers/auth parsing fixes); external deployed-environment pen test remains open.
+
 ---
 
 ## Phase 9 — MCP Integration (Planned)

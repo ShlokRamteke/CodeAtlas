@@ -28,6 +28,7 @@ logger = logging.getLogger("codeatlas.observability")
 
 _initialized = False
 _otel_tracer: Any = None
+_otel_provider: Any = None
 _sentry_sdk: Any = None
 _init_lock = threading.Lock()
 
@@ -56,7 +57,6 @@ def _sentry_configured() -> bool:
 
 def _init_otel() -> Any:
     try:
-        from opentelemetry import trace
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
@@ -81,8 +81,9 @@ def _init_otel() -> Any:
             resource=Resource.create({"service.name": settings.OTEL_SERVICE_NAME})
         )
         provider.add_span_processor(BatchSpanProcessor(exporter))
-        trace.set_tracer_provider(provider)
-        return trace.get_tracer(settings.OTEL_SERVICE_NAME)
+        global _otel_provider
+        _otel_provider = provider
+        return provider.get_tracer(settings.OTEL_SERVICE_NAME)
     except Exception as exc:  # noqa: BLE001 - observability must never break requests
         logger.warning("OpenTelemetry exporter unavailable: %s", exc)
         return None
@@ -92,12 +93,24 @@ def _init_sentry() -> Any:
     try:
         import sentry_sdk
 
-        sentry_sdk.init(
-            dsn=settings.SENTRY_DSN,
-            environment=settings.ENVIRONMENT,
-            traces_sample_rate=settings.SENTRY_TRACES_SAMPLE_RATE,
-            send_default_pii=False,
-        )
+        init_kwargs: Dict[str, Any] = {
+            "dsn": settings.SENTRY_DSN,
+            "environment": settings.ENVIRONMENT,
+            "traces_sample_rate": settings.SENTRY_TRACES_SAMPLE_RATE,
+        }
+        try:
+            from sentry_sdk.consts import DEFAULT_OPTIONS
+
+            supports_pii_flag = "send_default_pii" in DEFAULT_OPTIONS
+        except Exception:  # noqa: BLE001
+            supports_pii_flag = True
+        if supports_pii_flag:
+            init_kwargs["send_default_pii"] = False
+        else:
+            init_kwargs["data_collection"] = {
+                "gen_ai": {"inputs": False, "outputs": False},
+            }
+        sentry_sdk.init(**init_kwargs)
         return sentry_sdk
     except Exception as exc:  # noqa: BLE001
         logger.warning("Sentry SDK unavailable: %s", exc)
@@ -105,22 +118,50 @@ def _init_sentry() -> Any:
 
 
 def _ensure_initialized() -> None:
-    global _initialized, _otel_tracer, _sentry_sdk
+    global _initialized, _otel_tracer, _otel_provider, _sentry_sdk
     if not settings.OBSERVABILITY_ENABLED or _initialized:
         return
     with _init_lock:
         if _initialized:
             return
         if _otel_configured():
+            _otel_provider = None
             _otel_tracer = _init_otel()
         if _sentry_configured():
             _sentry_sdk = _init_sentry()
         _initialized = True
 
 
+def flush_observability(timeout_millis: int = 5000) -> None:
+    """Flush pending spans/events to external exporters (best effort)."""
+    if _otel_provider is not None:
+        try:
+            _otel_provider.force_flush(timeout_millis)
+        except Exception:  # noqa: BLE001
+            pass
+    if _sentry_sdk is not None:
+        try:
+            _sentry_sdk.flush(timeout=timeout_millis / 1000.0)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def shutdown_observability() -> None:
+    """Flush and stop exporter background threads (shutdown/tests)."""
+    global _otel_provider
+    flush_observability()
+    if _otel_provider is not None:
+        try:
+            _otel_provider.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        _otel_provider = None
+
+
 def reset_observability() -> None:
     """Reset cached exporters (tests and configuration reloads)."""
     global _initialized, _otel_tracer, _sentry_sdk
+    shutdown_observability()
     _initialized = False
     _otel_tracer = None
     _sentry_sdk = None

@@ -190,3 +190,47 @@ async def test_health_endpoints_do_not_expose_secrets(client: AsyncClient, monke
         body = response.text
         for secret in secret_values.values():
             assert secret not in body
+
+
+@pytest.mark.asyncio
+async def test_security_headers_and_cors_restrictions(client: AsyncClient):
+    response = await client.get("/api/v1/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert response.headers["permissions-policy"] == "geolocation=(), microphone=(), camera=()"
+    assert response.headers["cache-control"] == "no-store"
+
+    evil_origin = await client.get("/api/v1/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in evil_origin.headers
+
+    allowed_origin = await client.get("/api/v1/health", headers={"Origin": "http://localhost:3000"})
+    assert allowed_origin.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_oauth_next_path_and_github_slug_reject_redirect_and_url_injection():
+    from app.api.v1.endpoints.github_app import _safe_next
+    from app.ingestion.github_fetcher import GitHubRepoFetcher
+
+    assert _safe_next("/dashboard?tab=overview") == "/dashboard?tab=overview"
+    assert _safe_next("//evil.example") == "/"
+    assert _safe_next("/\\evil.example") == "/"
+    assert _safe_next("/%5cevil.example") == "/"
+    assert _safe_next("/\r\nSet-Cookie: x=1") == "/"
+    assert _safe_next("https://evil.example") == "/"
+
+    fetcher = GitHubRepoFetcher()
+    assert fetcher.parse_repo_url("owner/repo") == ("owner", "repo")
+    assert fetcher.parse_repo_url("https://github.com/owner/repo.git") == ("owner", "repo")
+    for bad in (
+        "owner/repo?next=evil",
+        "owner/repo#frag",
+        "owner\\repo",
+        "https://gitlab.com/owner/repo",
+        "https://evil.example@github.com/owner/repo",
+        "owner/..",
+        "owner/repo/extra",
+    ):
+        with pytest.raises(ValueError):
+            fetcher.parse_repo_url(bad)

@@ -87,6 +87,9 @@ def _oauth_redirect_uri() -> str:
 def _safe_next(value: Optional[str]) -> str:
     if not value or not value.startswith("/") or value.startswith("//"):
         return "/"
+    lowered = value.lower()
+    if "\\" in value or "%5c" in lowered or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
+        return "/"
     return value
 
 
@@ -260,9 +263,7 @@ async def start_github_oauth(next: str = Query("/", alias="next")) -> RedirectRe
             "allow_signup": "true",
         }
     )
-    response = RedirectResponse(
-        f"https://github.com/login/oauth/authorize?{query}"
-    )
+    response = RedirectResponse(f"https://github.com/login/oauth/authorize?{query}")
     response.set_cookie(
         key=OAUTH_NONCE_COOKIE,
         value=nonce,

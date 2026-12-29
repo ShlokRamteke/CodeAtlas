@@ -105,13 +105,26 @@ updating GitHub App settings and `.env` together.
 3. Verify `GET /api/v1/health` → `observability` shows configured targets and
    SDK availability. Events/spans are JSON logs on logger
    `codeatlas.observability` and never include raw prompts/source/secrets.
-4. Disable by setting `OBSERVABILITY_ENABLED=false` (default).
+4. Flush on shutdown/tests via `flush_observability()` /
+   `shutdown_observability()`; `reset_observability()` shuts down exporters.
+5. Export smoke tests with real SDKs against local HTTP collectors live in
+   `backend/tests/test_observability_export.py` (OTLP `/v1/traces`, Langfuse
+   `/api/public/otel/v1/traces` with Basic auth, Sentry envelope). They skip
+   when the optional extra is not installed:
+   `pytest -q tests/test_observability_export.py`.
+6. Disable by setting `OBSERVABILITY_ENABLED=false` (default).
 
 ### Evaluation regression
 
 Run `make eval` after pipeline, dependency resolution, prompt, or grounding
 changes. If a gate fails, inspect the case failures (`--json`) before shipping;
 do not weaken thresholds without updating the dataset version and ADR.
+
+For live provider validation run
+`python -m app.evaluation.benchmark --live --json` from `backend/` with provider
+credentials/budget set (or source the root `.env`). Current live run quality
+passes but free-model latency/cost-estimate gates fail; treat those failures as
+real SLO data and tune provider/model/token budget.
 
 ## Performance tuning notes
 

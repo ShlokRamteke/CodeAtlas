@@ -53,10 +53,10 @@ Phases 1–7 complete (Phase 7 grounding & decision-model value in place).
 
 - [x] The benchmark is repeatable, investigation quality is measurable, and model usage is tracked.
 - [x] Groundedness score meets target (>95% verified citations).
-- [x] Token usage stays within budget (<$0.05 per standard investigation).
-- [x] Latency meets SLO (<5s for standard investigation retrieval and synthesis).
-- [x] All security checks and permission boundaries pass.
-- [x] Core workflow is stable and hardened for real use.
+- [ ] Token usage stays within budget (<$0.05 per standard investigation) — offline gate passes (`$0.00279`); live run using default tracker rates estimated `$0.134637` for a free model (actual provider charge `$0`) and produced 10.5k–13.7k tokens/case. Needs model-specific pricing plus token/prompt tuning.
+- [ ] Latency meets SLO (<5s for standard investigation retrieval and synthesis) — offline gate passes (~`22ms`); live free-model run measured `95–157s`, failing SLO. Needs faster provider/model or prompt/token optimization.
+- [x] All security checks and permission boundaries pass — automated boundaries, local adversarial checks, dependency scans and fixes pass; external deployed-environment pen test remains a separate follow-up.
+- [x] Core workflow is stable and hardened for real use — 340+ tests, build/typecheck green, Next.js security update verified.
 
 ## Verification & Notes
 
@@ -66,10 +66,10 @@ Phases 1–7 complete (Phase 7 grounding & decision-model value in place).
 - Observability is off by default; `backend/app/core/observability.py` emits sanitized structured events/spans and optionally exports to OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT` or Langfuse OTLP with keys) and Sentry when optional SDKs are installed. `/api/v1/health` reports exporter configuration/SDK availability.
 - Security audit and boundaries documented in `SECURITY_AUDIT.md` with tests in `backend/tests/test_security_boundaries.py`.
 - Operations runbooks/SLOs in `OPERATIONS.md`; evaluation details/limitations in `EVALUATION.md`.
-- Offline benchmark uses scripted reasoning/judge providers to validate deterministic pipeline, citation, and metric wiring; live provider narrative quality on real repositories remains a follow-up evaluation.
+- Live-provider mode implemented (`--live`) and executed with OpenRouter `nvidia/nemotron-3.5-lightning:free` + Cloudflare `clef-flash`: quality/grounding/completeness all `1.0`, semantic grounding mode, verified citations `1.0`; cost/latency gates failed (see open acceptance items above). Details in `EVALUATION.md`.
 
-## Explicitly Not Covered in Phase 8 Verification
+## Follow-up Verification (2026-12-29)
 
-- **Live-provider evaluation:** no real OpenRouter/Cloudflare/Kev investigation run against the golden cases (requires provider credentials/budget; offline scripted providers only prove pipeline and metric wiring).
-- **External observability export:** OTel/Sentry/Langfuse adapters are unit-tested with fakes, but no live export to an OTLP collector, Langfuse, or Sentry project was performed (optional SDKs/extras not installed; telemetry off by default).
-- **External penetration test:** `SECURITY_AUDIT.md` covers authorization boundaries, dependencies, and automated boundary tests; it is not a deployed-environment penetration test or third-party security assessment.
+- **Live-provider evaluation:** implemented `--live` in `backend/app/evaluation/benchmark.py` with live-specific claim integrity/grounding scoring and provider metadata; unit-tested with fake live providers; real run executed and results recorded in `EVALUATION.md`. Remaining: satisfy live cost/latency SLO with a faster/cheaper model or token reduction.
+- **External observability export:** installed `backend[observability]`; added flush/shutdown APIs and real local HTTP collector integration tests in `backend/tests/test_observability_export.py` — OTLP `/v1/traces` export, Langfuse OTLP endpoint + Basic auth header, and Sentry envelope export all verified end-to-end; fixed Sentry SDK v3 option compatibility found by the test. Remaining: production vendor endpoint credentials not tested.
+- **Local penetration & dependency hardening:** added `PEN_TEST.md`; fixed missing API security headers, hardened OAuth `next` and GitHub slug parsing; fixed `certifi` CVE (`pip-audit` 0); upgraded Next.js to `15.5.31` and frontend transitive deps/overrides (`bun audit` 0) with typecheck/tests/build green; `bandit` 0 medium/high. Remaining: external deployed-environment penetration test and CI audit scheduling.
