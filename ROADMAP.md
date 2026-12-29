@@ -191,27 +191,29 @@ Semantic grounding is persisted, visible, and honest (`citation_only` when no ju
 
 ---
 
-## Phase 8 — Evaluation & Production Hardening (Planned)
+## Phase 8 — Evaluation & Production Hardening (Complete)
 
 ### Goal
 Measure whether the system reliably improves pre-change understanding and harden the system for real production use.
 
-### Core Work
-- Golden benchmark repositories and versioned change-investigation test questions
-- Affected-component recall evaluation (blast-radius detection)
-- Dependency and impact recall evaluation
-- Historical retrieval and evidence accuracy evaluation
-- Citation accuracy and groundedness testing (>95% verified citations)
-- Token usage and cost tracking (<$0.05 per standard investigation)
-- Latency optimization (<5s standard investigation)
-- Observability and security audit
+### Core Work Completed
+- [x] Golden benchmark repositories and versioned change-investigation dataset (`golden-v1`)
+- [x] Affected-component recall evaluation (blast-radius detection)
+- [x] Dependency and impact recall evaluation
+- [x] Historical retrieval and evidence accuracy evaluation
+- [x] Citation accuracy and groundedness evaluation (hallucination prevention)
+- [x] Investigation completeness and claim accuracy scoring
+- [x] Token usage, model costs, and latency tracking per investigation (`/investigations/{id}/usage` + audit/telemetry)
+- [x] Opt-in observability (OpenTelemetry/Langfuse OTLP spans, Sentry errors, sanitized structured events)
+- [x] Security & authorization boundary audit (`docs/SECURITY_AUDIT.md`)
+- [x] Production operations playbook (`docs/OPERATIONS.md`) and dependency-resolution performance fix
 
 ### Done when
 The benchmark is repeatable, investigation quality is measurable, model usage is tracked, security boundaries are tested, and the core workflow is stable.
 
 ---
 
-## Phase 9 — MCP Integration (Planned; deferred until after Phase 8)
+## Phase 9 — MCP Integration (Planned)
 
 ### Goal
 Expose pre-change investigation capabilities to external AI coding assistants via Model Context Protocol (MCP). Sequenced after grounding/evaluation so MCP tools inherit verified, relevance-ranked evidence and stable contracts.

@@ -208,6 +208,21 @@ class OmissionMarkerSchema(BaseModel):
     summary: str
 
 
+class InvestigationUsageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    investigation_id: uuid.UUID
+    provider: str
+    model: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    model_calls: int = 0
+    cost_usd: float = 0.0
+    latency_ms: Optional[int] = None
+    created_at: datetime
+
+
 class InvestigationProjectionResponse(BaseModel):
     investigation_id: uuid.UUID
     format: str  # "json" | "markdown"

@@ -1,0 +1,384 @@
+{
+  "version": "golden-v1",
+  "description": "Versioned golden repositories and change-investigation questions for the Phase 8 offline benchmark.",
+  "thresholds": {
+    "affected_component_recall": 0.95,
+    "dependency_recall": 0.95,
+    "historical_evidence_recall": 0.9,
+    "verified_citation_rate": 0.95,
+    "groundedness": 0.95,
+    "claim_accuracy": 0.9,
+    "investigation_completeness": 0.9,
+    "max_cost_usd": 0.05,
+    "max_latency_ms": 5000
+  },
+  "repositories": [
+    {
+      "id": "ledger_api",
+      "owner": "golden",
+      "name": "ledger-api",
+      "root": "repositories/ledger_api",
+      "issues": [
+        {
+          "number": 7,
+          "title": "Order retries create duplicate charges",
+          "body": "Order idempotency must be enforced across retries.",
+          "state": "closed",
+          "author": "Alice Orders",
+          "closed_at": "2026-01-12T10:00:00Z",
+          "labels": ["bug", "orders"]
+        },
+        {
+          "number": 8,
+          "title": "Billing gateway retry storm exhausts budget",
+          "body": "Retries need a bounded budget before gateway calls fail.",
+          "state": "closed",
+          "author": "Bob Billing",
+          "closed_at": "2026-02-02T10:00:00Z",
+          "labels": ["bug", "billing"]
+        }
+      ],
+      "pull_requests": [
+        {
+          "number": 12,
+          "title": "fix(orders): enforce order idempotency keys",
+          "body": "Fixes #7. Adds idempotency checks to order placement.",
+          "state": "merged",
+          "author": "Alice Orders",
+          "merged_at": "2026-01-12T12:00:00Z",
+          "labels": ["bug", "orders"]
+        },
+        {
+          "number": 13,
+          "title": "feat(billing): add billing retry budget",
+          "body": "Tracks retry attempts for billing gateway calls.",
+          "state": "merged",
+          "author": "Bob Billing",
+          "merged_at": "2026-02-02T12:00:00Z",
+          "labels": ["billing"]
+        }
+      ],
+      "commits": [
+        {
+          "commit_hash": "1111111111111111111111111111111111111111",
+          "author_name": "Alice Orders",
+          "author_email": "alice@ledger.example",
+          "committed_at": "2026-01-12T12:00:00Z",
+          "message": "fix(orders): enforce idempotency keys for retried orders (#12)",
+          "file_changes": [
+            {
+              "file_path": "services/orders/service.py",
+              "change_type": "modified",
+              "insertions": 24,
+              "deletions": 6
+            },
+            {
+              "file_path": "services/orders/repository.py",
+              "change_type": "modified",
+              "insertions": 8,
+              "deletions": 2
+            }
+          ]
+        },
+        {
+          "commit_hash": "2222222222222222222222222222222222222222",
+          "author_name": "Bob Billing",
+          "author_email": "bob@ledger.example",
+          "committed_at": "2026-02-02T12:00:00Z",
+          "message": "feat(billing): add retry backoff to BillingGateway",
+          "file_changes": [
+            {
+              "file_path": "services/billing/gateway.py",
+              "change_type": "modified",
+              "insertions": 31,
+              "deletions": 4
+            }
+          ]
+        },
+        {
+          "commit_hash": "3333333333333333333333333333333333333333",
+          "author_name": "Alice Orders",
+          "author_email": "alice@ledger.example",
+          "committed_at": "2026-02-10T12:00:00Z",
+          "message": "refactor(orders): load order records through repository",
+          "file_changes": [
+            {
+              "file_path": "services/orders/repository.py",
+              "change_type": "modified",
+              "insertions": 12,
+              "deletions": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "portal_web",
+      "owner": "golden",
+      "name": "portal-web",
+      "root": "repositories/portal_web",
+      "issues": [
+        {
+          "number": 21,
+          "title": "Checkout totals drop cart items after refresh",
+          "body": "Checkout summary must match cart store contents.",
+          "state": "closed",
+          "author": "Carol Cart",
+          "closed_at": "2026-03-05T10:00:00Z",
+          "labels": ["bug", "checkout"]
+        },
+        {
+          "number": 22,
+          "title": "Cart state lost on checkout navigation",
+          "body": "Cart items should persist between views.",
+          "state": "closed",
+          "author": "Carol Cart",
+          "closed_at": "2026-03-08T10:00:00Z",
+          "labels": ["bug", "cart"]
+        }
+      ],
+      "pull_requests": [
+        {
+          "number": 34,
+          "title": "fix(checkout): preserve cart items in checkout summary",
+          "body": "Fixes #21. Ensures checkout totals include cart items.",
+          "state": "merged",
+          "author": "Dan Checkout",
+          "merged_at": "2026-03-05T12:00:00Z",
+          "labels": ["bug", "checkout"]
+        },
+        {
+          "number": 33,
+          "title": "feat(cart): add loadCart store helper",
+          "body": "Adds deterministic cart loading helper.",
+          "state": "merged",
+          "author": "Carol Cart",
+          "merged_at": "2026-03-08T12:00:00Z",
+          "labels": ["cart"]
+        }
+      ],
+      "commits": [
+        {
+          "commit_hash": "4444444444444444444444444444444444444444",
+          "author_name": "Dan Checkout",
+          "author_email": "dan@portal.example",
+          "committed_at": "2026-03-05T12:00:00Z",
+          "message": "fix(checkout): preserve cart items in checkout summary (#34)",
+          "file_changes": [
+            {
+              "file_path": "src/features/checkout/api.ts",
+              "change_type": "modified",
+              "insertions": 18,
+              "deletions": 5
+            },
+            {
+              "file_path": "src/features/checkout/CheckoutButton.tsx",
+              "change_type": "modified",
+              "insertions": 4,
+              "deletions": 2
+            }
+          ]
+        },
+        {
+          "commit_hash": "5555555555555555555555555555555555555555",
+          "author_name": "Carol Cart",
+          "author_email": "carol@portal.example",
+          "committed_at": "2026-03-08T12:00:00Z",
+          "message": "feat(cart): add loadCart store helper",
+          "file_changes": [
+            {
+              "file_path": "src/features/cart/store.ts",
+              "change_type": "modified",
+              "insertions": 16,
+              "deletions": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "orders-service-impact",
+      "repository_id": "ledger_api",
+      "query": "Refactor OrderService in services/orders/service.py",
+      "target_path": "services/orders/service.py",
+      "target_symbol": "OrderService",
+      "expected_components": ["apps/api", "services/billing", "services/orders", "tests"],
+      "expected_upstream": ["apps/api/handlers.py", "tests/test_orders_service.py"],
+      "expected_downstream": ["services/billing/gateway.py", "services/orders/repository.py"],
+      "expected_invariant_keywords": ["idempotent"],
+      "expected_check_keywords": ["guarding test", "idempotent"],
+      "historical_query": "idempotency",
+      "historical_expected": [
+        {"source_type": "commit", "source_id": "1111111111111111111111111111111111111111"},
+        {"source_type": "pull_request", "source_id": "12"},
+        {"source_type": "issue", "source_id": "7"}
+      ],
+      "claims": [
+        {
+          "id": "claim-1",
+          "classification": "fact",
+          "statement": "OrderService is defined in services/orders/service.py.",
+          "cite": {"source_type": "code", "path": "services/orders/service.py"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-2",
+          "classification": "fact",
+          "statement": "OrderService depends on BillingGateway and OrderRepository.",
+          "cite": {"source_id": "blast-radius-analysis"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-3",
+          "classification": "inference",
+          "statement": "Changing OrderService requires coordinating order placement callers.",
+          "cite": null
+        }
+      ]
+    },
+    {
+      "id": "orders-billing-impact",
+      "repository_id": "ledger_api",
+      "query": "Refactor BillingGateway in services/billing/gateway.py",
+      "target_path": "services/billing/gateway.py",
+      "target_symbol": "BillingGateway",
+      "expected_components": ["apps/api", "services/billing", "services/orders", "tests"],
+      "expected_upstream": [
+        "services/orders/service.py",
+        "apps/api/handlers.py",
+        "tests/test_orders_service.py"
+      ],
+      "expected_downstream": [],
+      "expected_invariant_keywords": ["idempotent"],
+      "expected_check_keywords": ["guarding test", "idempotent"],
+      "historical_query": "retry",
+      "historical_expected": [
+        {"source_type": "commit", "source_id": "2222222222222222222222222222222222222222"},
+        {"source_type": "pull_request", "source_id": "13"},
+        {"source_type": "issue", "source_id": "8"}
+      ],
+      "claims": [
+        {
+          "id": "claim-1",
+          "classification": "fact",
+          "statement": "BillingGateway is defined in services/billing/gateway.py.",
+          "cite": {"source_type": "code", "path": "services/billing/gateway.py"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-2",
+          "classification": "fact",
+          "statement": "OrderService is an upstream caller of BillingGateway.",
+          "cite": {"source_id": "blast-radius-analysis"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-3",
+          "classification": "inference",
+          "statement": "Changing BillingGateway affects order placement behavior.",
+          "cite": null
+        }
+      ]
+    },
+    {
+      "id": "portal-checkout-impact",
+      "repository_id": "portal_web",
+      "query": "Refactor createCheckout in src/features/checkout/api.ts",
+      "target_path": "src/features/checkout/api.ts",
+      "target_symbol": "createCheckout",
+      "expected_components": [
+        "src/features",
+        "src/lib",
+        "tests"
+      ],
+      "expected_upstream": [
+        "src/features/checkout/CheckoutButton.tsx",
+        "tests/checkout.test.ts"
+      ],
+      "expected_downstream": [
+        "src/features/cart/store.ts",
+        "src/lib/http.ts"
+      ],
+      "expected_invariant_keywords": ["token endpoint"],
+      "expected_check_keywords": ["guarding test", "token endpoint"],
+      "historical_query": "checkout",
+      "historical_expected": [
+        {"source_type": "commit", "source_id": "4444444444444444444444444444444444444444"},
+        {"source_type": "pull_request", "source_id": "34"},
+        {"source_type": "issue", "source_id": "21"},
+        {"source_type": "issue", "source_id": "22"}
+      ],
+      "claims": [
+        {
+          "id": "claim-1",
+          "classification": "fact",
+          "statement": "createCheckout is defined in src/features/checkout/api.ts.",
+          "cite": {"source_type": "code", "path": "src/features/checkout/api.ts"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-2",
+          "classification": "fact",
+          "statement": "CheckoutButton depends on createCheckout.",
+          "cite": {"source_id": "blast-radius-analysis"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-3",
+          "classification": "inference",
+          "statement": "Changing createCheckout affects checkout summary behavior.",
+          "cite": null
+        }
+      ]
+    },
+    {
+      "id": "portal-cart-impact",
+      "repository_id": "portal_web",
+      "query": "Refactor loadCart in src/features/cart/store.ts",
+      "target_path": "src/features/cart/store.ts",
+      "target_symbol": "loadCart",
+      "expected_components": [
+        "src/features",
+        "src/lib",
+        "tests"
+      ],
+      "expected_upstream": [
+        "src/features/checkout/api.ts",
+        "src/features/checkout/CheckoutButton.tsx",
+        "tests/checkout.test.ts"
+      ],
+      "expected_downstream": ["src/lib/http.ts"],
+      "expected_invariant_keywords": ["token endpoint"],
+      "expected_check_keywords": ["guarding test", "token endpoint"],
+      "historical_query": "loadCart",
+      "historical_expected": [
+        {"source_type": "commit", "source_id": "5555555555555555555555555555555555555555"},
+        {"source_type": "pull_request", "source_id": "33"}
+      ],
+      "claims": [
+        {
+          "id": "claim-1",
+          "classification": "fact",
+          "statement": "loadCart is defined in src/features/cart/store.ts.",
+          "cite": {"source_type": "code", "path": "src/features/cart/store.ts"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-2",
+          "classification": "fact",
+          "statement": "createCheckout depends on loadCart.",
+          "cite": {"source_id": "blast-radius-analysis"},
+          "expected_supported": true
+        },
+        {
+          "id": "claim-3",
+          "classification": "inference",
+          "statement": "Changing loadCart affects checkout and cart consumers.",
+          "cite": null
+        }
+      ]
+    }
+  ]
+}

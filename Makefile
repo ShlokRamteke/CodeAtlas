@@ -1,7 +1,7 @@
 PODMAN ?= /opt/podman/bin/podman
 COMPOSE ?= $(PODMAN) compose -f compose.yaml
 
-.PHONY: up down restart build logs ps test health clean
+.PHONY: up down restart build logs ps test eval health clean
 
 up:
 	$(COMPOSE) up -d
@@ -27,6 +27,9 @@ health:
 
 test:
 	cd backend && source .venv/bin/activate && pytest -v
+
+eval:
+	cd backend && .venv/bin/python -m app.evaluation.benchmark
 
 clean:
 	$(COMPOSE) down -v

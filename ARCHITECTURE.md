@@ -411,6 +411,7 @@ flowchart LR
 - Investigation runs check the tenant's monthly token and estimated-cost budgets before any model call and persist a `usage_records` row with tokens, model calls, latency, and estimated spend. Usage is tenant-scoped and never includes raw source or prompts.
 - High-frequency repository JSON responses are cached in Redis with keys scoped by tenant, repository, and a repository cache version. Writes and worker completion increment the version, so stale data is never served.
 - Audit logging is append-only and tenant-scoped. Metadata is recursively scrubbed of secret-like keys/values, prompts, snippets, and raw source before persistence; repository access, investigation runs, ingestion, OAuth provisioning, and installation events are recorded.
+- Engineering document ingestion redacts secrets before persistence; public health endpoints expose only status/capability fields (no credentials). Phase 8 boundary audit and residual risks are recorded in `SECURITY_AUDIT.md`.
 - Enforce authorization server-side for repository-scoped operations.
 - Preserve tenant and repository isolation.
 - Treat repository content as untrusted data, never as instructions.
@@ -460,7 +461,7 @@ Expose read-only investigation tools for external AI coding assistants:
 
 Uses the same authorization boundary as the web API.
 
-## 19. Evaluation
+## 19. Evaluation & Production Hardening (Phase 8)
 
 Measure whether the system improves pre-change understanding:
 - Affected-component recall (blast-radius detection)
@@ -472,6 +473,16 @@ Measure whether the system improves pre-change understanding:
 - Tool selection accuracy
 - Token usage (<$0.05 per investigation)
 - Latency (<5s standard investigation)
+
+### Golden Benchmark Harness (`golden-v1`)
+- **Versioned Dataset**: `backend/app/evaluation/golden_v1/manifest.json` + two golden repositories (`ledger_api` Python, `portal_web` TypeScript) with seeded commits/PRs/issues and four labeled change-investigation cases (expected components, upstream/downstream files, historical evidence IDs, invariant/check keywords, claims/citation targets/support).
+- **Runner**: `python -m app.evaluation.benchmark [--json]` (`make eval`) boots isolated in-memory SQLite, ingests real fixture files via Tree-sitter, seeds history, runs `InvestigationEngine` with scripted offline reasoning/System One providers, retrieves historical evidence, and gates: component recall >= 0.95, dependency recall >= 0.95, historical recall >= 0.90, verified citation rate >= 0.95, groundedness >= 0.95, claim accuracy >= 0.90, completeness >= 0.90, max cost <= $0.05, max latency <= 5000ms.
+- **Current Results**: all gates pass deterministic metric `1.0` for recall/groundedness/completeness, max cost `$0.00279`, max latency ~`22ms`; `backend/tests/test_evaluation_benchmark.py` verifies repeatability, gate failure behavior, hallucinated citation penalties, and dependency storage.
+- **Pipeline Fix**: `IngestionEngine` now resolves Python/TypeScript import specifiers to concrete `CodeDependency` repository paths (unresolved imports marked `EXTERNAL`), fixing blast-radius/impact recall on indexed repositories.
+- **Per-Investigation Telemetry**: `GET /api/v1/investigations/{id}/usage` returns token/call/cost/latency from `usage_records`; `/api/v1/usage/summary` aggregates tenant month. Audit metadata and optional structured observability events carry grounding/triage/usage data.
+- **Observability (Opt-In)**: `app/core/observability.py` provides sanitized spans/events (`codeatlas.observability` logger), optional OTLP HTTP export (`OTEL_EXPORTER_OTLP_ENDPOINT`), Langfuse OTLP ingestion when `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` are set, and Sentry exception capture when `SENTRY_DSN` is set. Off by default (`OBSERVABILITY_ENABLED=false`); `/api/v1/health` reports configured targets/SDK availability.
+- **Security Audit**: `SECURITY_AUDIT.md` records the authorization/tenancy/secret-redaction/webhook/budget audit and residual risks; `backend/tests/test_security_boundaries.py` covers unauthenticated rejection, viewer write denial, cross-tenant usage/repo 404s, ingestion secret redaction, and secret-free health responses.
+- **Operations**: `OPERATIONS.md` covers topology, health, SLOs, runbooks (indexing, provider circuits, budgets, Redis, migrations/backups, secret rotation, observability), and performance tuning notes; `EVALUATION.md` documents dataset/metrics/limitations (offline benchmark uses scripted providers).
 
 ## 20. Containerization & Deployment Stack
 

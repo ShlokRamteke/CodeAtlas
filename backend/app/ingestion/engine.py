@@ -182,6 +182,8 @@ class IngestionEngine:
         )
 
         # 4. Insert new SourceFiles, Symbols, and Dependencies
+        all_paths = [parsed.path for parsed in parsed_results]
+        all_paths_set = set(all_paths)
         total_symbols = 0
         for parsed in parsed_results:
             raw_content = files[parsed.path]
@@ -230,20 +232,30 @@ class IngestionEngine:
                 self.session.add(symbol_record)
                 total_symbols += 1
 
-            # Add dependencies
+            # Add dependencies resolved to concrete repository paths when possible.
+            # Blast-radius/impact consumers read CodeDependency rows directly, so storing
+            # raw module specifiers (e.g. ``services.orders.service`` or ``@/lib/http``)
+            # would silently break reachability for indexed repositories.
             for dep in parsed.dependencies:
-                dep_kind = DependencyKind.INTERNAL
-                if dep.kind == "external":
+                resolved_target = RelationshipAnalyzer.resolve_import_path(
+                    parsed.path, dep.target_path, all_paths
+                )
+                is_resolved = resolved_target in all_paths_set
+                if is_resolved:
+                    dep_kind = (
+                        DependencyKind.RELATIVE
+                        if dep.kind == "relative"
+                        else DependencyKind.INTERNAL
+                    )
+                else:
                     dep_kind = DependencyKind.EXTERNAL
-                elif dep.kind == "relative":
-                    dep_kind = DependencyKind.RELATIVE
 
                 dep_record = CodeDependency(
                     id=uuid.uuid4(),
                     repository_id=repository_id,
                     source_file_id=source_file.id,
                     source_path=parsed.path,
-                    target_path=dep.target_path,
+                    target_path=resolved_target if is_resolved else dep.target_path,
                     imported_symbol=dep.imported_symbol,
                     kind=dep_kind,
                 )

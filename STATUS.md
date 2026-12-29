@@ -2,15 +2,15 @@
 
 ## Current Phase
 
-Phase 7 &mdash; Grounding & Decision-Model Value (Complete)
+Phase 8 &mdash; Evaluation & Production Hardening (Complete)
 
 ## Current Task
 
-Phase 7 Complete &mdash; PH7-05 Opt-in Indexing Enrichment Evaluation
+Phase 8 Complete &mdash; Golden evaluation benchmark, telemetry/observability, security audit, operations playbook
 
 ## Status
 
-COMPLETE &mdash; Phase 7 PH7-01–PH7-05 Complete / Ready for Phase 8
+COMPLETE &mdash; Phase 8 Complete / Ready for Phase 9 (MCP Integration)
 
 
 
@@ -24,7 +24,17 @@ developer understand a proposed change before implementation.
 ## Completed
 
 > Test counts recorded in individual entries below are point-in-time snapshots
-> from the session that logged them. The current full backend suite is 325 tests.
+> from the session that logged them. The current full backend suite is 340 tests.
+
+- **Phase 8 — Evaluation & Production Hardening (2026-12-29)**:
+  - Added versioned golden evaluation dataset `backend/app/evaluation/golden_v1/` (two fixture repositories: `ledger_api` Python and `portal_web` TypeScript, seeded commits/PRs/issues, four labeled change-investigation cases) and runner `backend/app/evaluation/benchmark.py` (`python -m app.evaluation.benchmark [--json]` / `make eval`). Isolated SQLite run exercises Tree-sitter ingestion, engineering-doc invariants, history seeding, `InvestigationEngine.run` with scripted offline reasoning/System One, historical retrieval, claim citation remapping/grounding, and gates.
+  - Measured `golden-v1`: affected component recall `1.0`, dependency recall `1.0`, historical recall/precision `1.0`, verified citation rate `1.0`, groundedness `1.0`, claim accuracy `1.0`, completeness `1.0`, max cost `$0.00279`, max latency ~`22ms` (gates passed). Added `backend/tests/test_evaluation_benchmark.py` (4 tests): gate pass/repeatability, failure thresholds, hallucinated-citation penalties, and resolved dependency storage.
+  - Fixed ingestion root cause exposed by the benchmark: `IngestionEngine` now resolves Python/TypeScript import specifiers to concrete repository paths for `CodeDependency` (unresolved/third-party imports marked `EXTERNAL`) instead of storing raw module specifiers, restoring blast-radius/dependency recall on indexed repositories.
+  - Added per-investigation telemetry endpoint `GET /api/v1/investigations/{id}/usage` (`InvestigationUsageRead`: provider/model, tokens, model calls, cost, latency, timestamp) using `UsageRecord`; router tenant guard applies. Extended `test_usage.py` (2 new/updated tests).
+  - Added opt-in observability (`backend/app/core/observability.py`): sanitized structured events/spans, optional OTel OTLP HTTP export, Langfuse via OTLP endpoint, optional Sentry exception capture; `OBSERVABILITY_ENABLED=false` default; `app/core/config.py`, `.env.example`, compose files, `backend[observability]` extra, and `/api/v1/health.observability` status. Added `backend/tests/test_observability.py` (6 tests) covering default-off, redaction, OTel/Sentry hooks, investigation run/usage events, health status.
+  - Security & authorization boundary audit: `SECURITY_AUDIT.md` + `backend/tests/test_security_boundaries.py` (5 tests) verifying unauthenticated 401s, viewer mutation/admin denials, cross-tenant usage/repo 404s, secret redaction in ingested docs, and secret-free health endpoints.
+  - Production ops: `OPERATIONS.md` runbooks/SLOs/tuning, `EVALUATION.md` dataset/metrics/limitations; `Makefile eval` target; `ARCHITECTURE.md` §15/§19 and `DECISIONS.md` ADR-030 updated.
+  - Verification: full backend suite **340 passed in 13.10s**, ruff clean. Offline benchmark caveat: live provider narrative quality on real repositories remains a follow-up evaluation.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
@@ -496,8 +506,8 @@ developer understand a proposed change before implementation.
 ## Remaining
 
 - **Phase 7**: Grounding & Decision-Model Value — PH7-01 through PH7-05 complete.
-- **Phase 8**: Evaluation & Production Hardening.
-- **Phase 9**: Model Context Protocol (MCP) Integration — deferred until after grounding and evaluation/hardening.
+- **Phase 8**: Evaluation & Production Hardening — complete (offline golden benchmark, telemetry, observability hooks, security audit, ops playbook).
+- **Phase 9**: Model Context Protocol (MCP) Integration — next; also open Phase 4 focused workflows `why_does_this_exist` / `trace_feature` planned alongside MCP tools.
 
 ## Blockers
 
@@ -505,7 +515,7 @@ None known.
 
 ## Next Action
 
-Continue Phase 8 — Evaluation & Production Hardening.
+Begin Phase 9 — MCP Integration (read-only MCP tools over the existing authorized investigation/context services).
 
 Note: Phase 4 core engine (PH4-01–PH4-10) is complete, but the focused
 "**Why Does This Exist?**" and "**Feature Archaeology**" workflows remain open and
@@ -527,7 +537,7 @@ receive scoped views of that model.
 
 ## Last Updated
 
-2026-12-25
+2026-12-29
 
 
 

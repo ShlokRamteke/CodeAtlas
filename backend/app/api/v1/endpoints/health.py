@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.observability import get_observability_status
 from app.core.provider_circuit import get_provider_circuit_snapshots
 from app.schemas.health import HealthResponse
 
@@ -28,4 +29,5 @@ async def check_health(db: AsyncSession = Depends(get_db)) -> HealthResponse:
         database=db_status,
         timestamp=datetime.now(timezone.utc),
         provider_circuits=get_provider_circuit_snapshots(),
+        observability=get_observability_status(),
     )

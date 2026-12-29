@@ -137,6 +137,28 @@ async def test_run_endpoint_records_usage(client: AsyncClient, db_session, monke
     assert record.cost_usd > 0
     assert record.latency_ms == 42
 
+    usage_res = await client.get(f"/api/v1/investigations/{investigation.id}/usage")
+    assert usage_res.status_code == 200
+    usage = usage_res.json()
+    assert usage["investigation_id"] == str(investigation.id)
+    assert usage["total_tokens"] == 500
+    assert usage["model_calls"] == 2
+    assert usage["cost_usd"] == record.cost_usd
+    assert usage["latency_ms"] == 42
+
+
+async def test_investigation_usage_endpoint_returns_404_without_record(
+    client: AsyncClient, db_session
+):
+    repository = await _create_repository(db_session, "usage-missing")
+    investigation = Investigation(repository_id=repository.id, query="No usage yet")
+    db_session.add(investigation)
+    await db_session.commit()
+    await db_session.refresh(investigation)
+
+    response = await client.get(f"/api/v1/investigations/{investigation.id}/usage")
+    assert response.status_code == 404
+
 
 async def test_run_endpoint_blocks_over_budget(client: AsyncClient, db_session, monkeypatch):
     tenant = await db_session.get(Tenant, DEFAULT_TENANT_ID)

@@ -87,6 +87,16 @@ class Settings(BaseSettings):
     PROVIDER_CIRCUIT_QUOTA_COOLDOWN_SECONDS: float = 300.0
     PROVIDER_CIRCUIT_AUTH_COOLDOWN_SECONDS: float = 300.0
 
+    # Observability (Phase 8) - external exporters stay off by default
+    OBSERVABILITY_ENABLED: bool = False
+    OTEL_SERVICE_NAME: str = "codeatlas-backend"
+    OTEL_EXPORTER_OTLP_ENDPOINT: str | None = None
+    SENTRY_DSN: str | None = None
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.0
+    LANGFUSE_PUBLIC_KEY: str | None = None
+    LANGFUSE_SECRET_KEY: str | None = None
+    LANGFUSE_HOST: str = "https://cloud.langfuse.com"
+
     # CORS
     BACKEND_CORS_ORIGINS: Any = [
         "http://localhost:3000",

@@ -696,3 +696,27 @@ Indexing models only earn their operational cost when they measurably beat the d
 **Trade-off**
 
 A small synthetic fixture set can overstate gains on real repositories, and hosted model latency accumulates for per-file symbol classification. Defaults therefore remain opt-in, the harness should be rerun on representative repositories, and low-value or latency-heavy classifiers can be disabled independently. Confidence above 0.85 is still required; below-threshold model answers fall back to heuristics and are counted in benchmark fallback reasons.
+
+---
+
+## ADR-030 — Offline Golden Evaluation Benchmark & Opt-In Observability
+
+**Status:** Accepted
+
+**Date:** 2026-12-29
+
+**Decision**
+
+1. Version a golden change-investigation dataset (`golden-v1`) inside the backend package (`app/evaluation/golden_v1/`) with two synthetic repositories (Python + TypeScript), seeded history, and labeled cases covering blast-radius components, dependency impact, historical evidence, invariants/checks, and claims/citations.
+2. Keep the benchmark offline and repeatable: run on isolated in-memory SQLite with real Tree-sitter ingestion and `InvestigationEngine`, using a scripted `MockLLMProvider` and deterministic `MockSystemOneClient` to validate pipeline wiring, citation remapping, grounding statuses, metrics, and cost/latency gates without provider keys. Gate thresholds are data-driven in the manifest; `python -m app.evaluation.benchmark` exits non-zero on failure.
+3. Expose per-investigation usage/cost/latency through `GET /api/v1/investigations/{id}/usage` (persisted `UsageRecord`) rather than adding a new cost column/migration.
+4. Add opt-in observability (`OBSERVABILITY_ENABLED=false` default): sanitized structured JSON events/spans via `codeatlas.observability`, optional OpenTelemetry OTLP HTTP export, Langfuse via its OTLP ingestion endpoint, and Sentry exception capture. Optional SDKs live in the `observability` extra; health reports configuration/SDK availability. All exported attributes pass through `sanitize_metadata`.
+5. Treat Phase 8 as hardening/verification: fix issues exposed by evaluation at the root (dependency specifiers now resolved before persisting `CodeDependency`), add explicit security boundary tests, and document runbooks in `OPERATIONS.md` / audit in `SECURITY_AUDIT.md`.
+
+**Reason**
+
+Without a repeatable labeled benchmark and per-investigation telemetry, quality/grounding/cost/latency changes cannot be compared or gated. Offline scripted evaluation keeps CI deterministic and keyless while still exercising the real pipeline; optional observability avoids vendor lock-in and default data export.
+
+**Trade-off**
+
+The offline benchmark measures deterministic pipeline/recall and citation persistence, not live LLM narrative quality or real-repository ambiguity; scripted claims/judges can overstate real groundedness. Run live evaluations before provider/model changes. Observability exporters require installing the optional extra and configuring external endpoints; events are only structured logs until exported.
