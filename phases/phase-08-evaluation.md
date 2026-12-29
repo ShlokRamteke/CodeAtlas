@@ -10,16 +10,44 @@ Phases 1–7 complete (Phase 7 grounding & decision-model value in place).
 
 ## Tasks
 
-- [x] Golden benchmark repositories and versioned change-investigation test dataset
-- [x] Affected-component recall evaluation (measuring blast-radius detection)
-- [x] Dependency and impact recall evaluation
-- [x] Historical retrieval and evidence accuracy evaluation
-- [x] Citation accuracy and groundedness evaluation (hallucination prevention)
-- [x] Investigation completeness and claim accuracy scoring
-- [x] Token usage, model costs, and latency tracking per investigation
-- [x] Observability (OpenTelemetry, Langfuse, Sentry)
-- [x] Security and authorization boundary audit
-- [x] Production performance tuning and operational playbooks
+### PH8-01 — Golden Benchmark Repositories & Versioned Dataset
+- [x] Add `golden-v1` manifest and two fixture repositories (`ledger_api` Python, `portal_web` TypeScript) with seeded commits/PRs/issues and 4 labeled change-investigation cases.
+- [x] Add repeatable offline runner/CLI (`python -m app.evaluation.benchmark [--json]`, `make eval`) on isolated SQLite.
+
+### PH8-02 — Affected-Component Recall Evaluation
+- [x] Score blast-radius affected-component recall against labeled expected components; gate `>= 0.95`.
+- [x] Add repeatability/gate tests in `backend/tests/test_evaluation_benchmark.py`.
+
+### PH8-03 — Dependency & Impact Recall Evaluation
+- [x] Score upstream-caller and downstream-dependency recall; gate `>= 0.95`.
+- [x] Fix `IngestionEngine` to persist resolved repository paths on `CodeDependency` (external imports remain `EXTERNAL`), fixing blast-radius traversal on indexed repositories.
+- [x] Add resolved-dependency regression test.
+
+### PH8-04 — Historical Retrieval & Evidence Accuracy Evaluation
+- [x] Query `HistoricalRetriever` per case and score recall/precision against labeled commit/PR/issue source IDs; gate recall `>= 0.90`.
+
+### PH8-05 — Citation Accuracy & Groundedness Evaluation
+- [x] Validate persisted claim citations after evidence-ID remapping; score verified citation rate and supported-fact groundedness; gate both `>= 0.95`.
+- [x] Penalize hallucinated citations/misclassification in tests (`test_claim_scoring_penalizes_hallucinated_citations_and_misclassification`).
+
+### PH8-06 — Investigation Completeness & Claim Accuracy Scoring
+- [x] Score target resolution, governing-invariant and recommended-check coverage, and expected claim classification/citation/support matches; gates `>= 0.90`.
+
+### PH8-07 — Token Usage, Model Costs & Latency Tracking
+- [x] Capture per-case prompt/completion/total tokens, model calls, cost, and latency in benchmark report; gates `<= $0.05` and `<= 5000ms`.
+- [x] Add tenant-scoped `GET /api/v1/investigations/{id}/usage` from `UsageRecord` plus tests in `backend/tests/test_usage.py`.
+
+### PH8-08 — Observability (OpenTelemetry, Langfuse, Sentry)
+- [x] Add opt-in `backend/app/core/observability.py`: sanitized structured spans/events, OTLP HTTP export, Langfuse OTLP endpoint with keys, optional Sentry capture; off by default.
+- [x] Wire investigation spans/usage events, expose `/api/v1/health.observability`, document config, and add `backend/tests/test_observability.py`.
+
+### PH8-09 — Security & Authorization Boundary Audit
+- [x] Audit auth/tenancy/roles/session/OAuth/webhook/rate-limit/cache/audit/secret boundaries; record findings/residual risks in `SECURITY_AUDIT.md`.
+- [x] Add `backend/tests/test_security_boundaries.py` (401s, viewer denials, cross-tenant 404s, ingestion redaction, secret-free health).
+
+### PH8-10 — Production Performance Tuning & Operational Playbooks
+- [x] Document topology, SLOs, runbooks, and tuning notes in `OPERATIONS.md`; document benchmark metrics/limits in `EVALUATION.md`.
+- [x] Add `make eval`; keep indexing enrichment off by default; verify benchmark SLOs and full backend suite.
 
 ## Acceptance Criteria & Definition of Done
 
