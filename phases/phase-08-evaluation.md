@@ -67,3 +67,9 @@ Phases 1–7 complete (Phase 7 grounding & decision-model value in place).
 - Security audit and boundaries documented in `SECURITY_AUDIT.md` with tests in `backend/tests/test_security_boundaries.py`.
 - Operations runbooks/SLOs in `OPERATIONS.md`; evaluation details/limitations in `EVALUATION.md`.
 - Offline benchmark uses scripted reasoning/judge providers to validate deterministic pipeline, citation, and metric wiring; live provider narrative quality on real repositories remains a follow-up evaluation.
+
+## Explicitly Not Covered in Phase 8 Verification
+
+- **Live-provider evaluation:** no real OpenRouter/Cloudflare/Kev investigation run against the golden cases (requires provider credentials/budget; offline scripted providers only prove pipeline and metric wiring).
+- **External observability export:** OTel/Sentry/Langfuse adapters are unit-tested with fakes, but no live export to an OTLP collector, Langfuse, or Sentry project was performed (optional SDKs/extras not installed; telemetry off by default).
+- **External penetration test:** `SECURITY_AUDIT.md` covers authorization boundaries, dependencies, and automated boundary tests; it is not a deployed-environment penetration test or third-party security assessment.
