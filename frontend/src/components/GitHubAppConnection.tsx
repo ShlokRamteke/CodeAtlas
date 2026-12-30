@@ -84,9 +84,12 @@ export function GitHubAppConnection({
   const [showAllRepos, setShowAllRepos] = useState(false);
 
   const loadSession = useCallback(async () => {
-    const result = await fetchGitHubSession();
-    setSession(result);
-    setLoading(false);
+    try {
+      const result = await fetchGitHubSession();
+      setSession(result);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -108,8 +111,15 @@ export function GitHubAppConnection({
   }, [loadSession]);
 
   async function handleLogout() {
-    await logoutGitHub();
-    setBanner({ tone: "success", text: "Signed out of GitHub." });
+    try {
+      await logoutGitHub();
+      setBanner({ tone: "success", text: "Signed out of GitHub." });
+    } catch {
+      setBanner({
+        tone: "error",
+        text: "Could not sign out of GitHub. Please try again.",
+      });
+    }
     await loadSession();
   }
 
@@ -120,15 +130,20 @@ export function GitHubAppConnection({
     }
     setExpandedInstallation(installationId);
     setRepoError(null);
+    setRepoFilter("");
+    setShowAllRepos(false);
     if (reposByInstallation[installationId]) return;
     setLoadingRepos(installationId);
-    const repos = await fetchInstallationRepositories(installationId);
-    setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
-    setLoadingRepos(null);
+    try {
+      const repos = await fetchInstallationRepositories(installationId);
+      setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
+    } finally {
+      setLoadingRepos(null);
+    }
   }
 
   async function handleIndexRepository(repo: InstallationRepository) {
-    if (!repo.repositoryId || expandedInstallation === null) return;
+    if (!repo.repositoryId || expandedInstallation === null || indexingRepo) return;
     const installationId = expandedInstallation;
     setIndexingRepo(repo.fullName);
     setRepoError(null);
@@ -141,7 +156,7 @@ export function GitHubAppConnection({
     try {
       const job = await reindexRepository(repo.repositoryId);
       if (!job) throw new Error("Could not queue indexing.");
-      await waitForIndexingJob(repo.repositoryId, (latest) => {
+      const finished = await waitForIndexingJob(repo.repositoryId, (latest) => {
         setReposByInstallation((prev) => ({
           ...prev,
           [installationId]: (prev[installationId] ?? []).map((item) =>
@@ -151,6 +166,9 @@ export function GitHubAppConnection({
           ),
         }));
       });
+      if (!finished || finished.status !== "complete") {
+        throw new Error(finished?.error || "Indexing did not complete.");
+      }
       const repos = await fetchInstallationRepositories(installationId);
       setReposByInstallation((prev) => ({ ...prev, [installationId]: repos }));
       onRepositoryIndexed?.(repo.repositoryId);
@@ -249,6 +267,8 @@ export function GitHubAppConnection({
 
       {banner && (
         <div
+          role={banner.tone === "error" ? "alert" : "status"}
+          aria-live="polite"
           className={`flex items-center gap-2 rounded-sm border p-2.5 text-2xs ${
             banner.tone === "success"
               ? "border-verd/20 bg-verd/10 text-verd"
@@ -375,8 +395,7 @@ export function GitHubAppConnection({
                               <button
                                 type="button"
                                 disabled={
-                                  !repo.repositoryId ||
-                                  indexingRepo === repo.fullName
+                                  !repo.repositoryId || indexingRepo !== null
                                 }
                                 onClick={() => handleIndexRepository(repo)}
                                 className="inline-flex min-h-[32px] items-center gap-1 rounded-sm border border-rule px-2 py-1 text-3xs font-medium text-ink-dim transition-colors hover:border-ochre/50 hover:text-ink disabled:border-rule-soft disabled:text-ink-faint focus:outline-none focus-visible:ring-2 focus-visible:ring-ochre"
@@ -418,7 +437,9 @@ export function GitHubAppConnection({
                         </>
                       )}
                       {repoError && (
-                        <p className="text-3xs text-iron">{repoError}</p>
+                        <p role="alert" className="text-3xs text-iron">
+                          {repoError}
+                        </p>
                       )}
                     </div>
                   )}

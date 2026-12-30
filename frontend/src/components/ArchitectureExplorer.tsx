@@ -33,6 +33,7 @@ import {
   ingestRepositoryIssues,
   ingestRepositoryFiles,
 } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 import {
   Boxes,
   Code2,
@@ -51,6 +52,7 @@ import {
   FileText,
   Copy,
   Sparkles,
+  AlertCircle,
   AlertTriangle,
   ShieldCheck,
   HelpCircle,
@@ -460,7 +462,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     }
     const next = `#${activeTab === "git_history" ? historySubTab : activeTab}`;
     if (window.location.hash !== next) {
-      window.history.replaceState(null, "", next);
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}${next}`
+      );
     }
   }, [activeTab, historySubTab]);
   const [selectedTimelineComponent, setSelectedTimelineComponent] = useState<string>("");
@@ -494,6 +500,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   const [retrievalState, setRetrievalState] = useState("");
   const [retrievedEvidence, setRetrievedEvidence] = useState<HistoricalEvidenceRecord[]>([]);
   const [evidenceSummary, setEvidenceSummary] = useState<string>("");
+  const [retrievalError, setRetrievalError] = useState<string | null>(null);
   const [symbolHistoryData, setSymbolHistoryData] = useState<SymbolHistoryResponse | null>(null);
   const [retrievalLoading, setRetrievalLoading] = useState(false);
 
@@ -507,28 +514,40 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     `export function calculateSum(a: number, b: number): number {\n  return a + b;\n}`
   );
   const [stagedFiles, setStagedFiles] = useState<Record<string, string>>({});
+  const loadSeq = useRef(0);
+  const retrievalSeq = useRef(0);
 
   useEffect(() => {
     loadData();
   }, [repository.id]);
 
   useEffect(() => {
-    if (activeTab === "symbols") {
-      fetchRepositorySymbols(
-        repository.id,
-        symbolQuery || undefined,
-        kindFilter || undefined,
-        roleFilter || undefined
-      ).then(setSymbols);
-    }
+    if (activeTab !== "symbols") return;
+    let cancelled = false;
+    fetchRepositorySymbols(
+      repository.id,
+      symbolQuery || undefined,
+      kindFilter || undefined,
+      roleFilter || undefined
+    ).then((rows) => {
+      if (!cancelled) setSymbols(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [activeTab, symbolQuery, kindFilter, roleFilter, repository.id]);
 
   useEffect(() => {
-    if (activeTab === "project_context") {
-      fetchProjectContext(repository.id, selectedContextComp || undefined).then(
-        setProjectContext
-      );
-    }
+    if (activeTab !== "project_context") return;
+    let cancelled = false;
+    fetchProjectContext(repository.id, selectedContextComp || undefined).then(
+      (ctx) => {
+        if (!cancelled) setProjectContext(ctx);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [activeTab, selectedContextComp, repository.id]);
 
   useEffect(() => {
@@ -538,37 +557,55 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   }, [activeTab, repository.id]);
 
   useEffect(() => {
-    if (selectedHistoryFile) {
-      setHistoryLoading(true);
-      setTraceLoading(true);
-      fetchFileHistory(repository.id, selectedHistoryFile).then((res) => {
-        setFileHistory(res);
-        setHistoryLoading(false);
-      });
-      fetchHistoricalTrace(repository.id, selectedHistoryFile).then((res) => {
-        setHistoricalTrace(res);
-        setTraceLoading(false);
-      });
+    if (!selectedHistoryFile) {
+      setFileHistory(null);
+      setHistoricalTrace(null);
+      setHistoryLoading(false);
+      setTraceLoading(false);
+      return;
     }
+    let cancelled = false;
+    setFileHistory(null);
+    setHistoricalTrace(null);
+    setHistoryLoading(true);
+    setTraceLoading(true);
+    fetchFileHistory(repository.id, selectedHistoryFile).then((res) => {
+      if (cancelled) return;
+      setFileHistory(res);
+      setHistoryLoading(false);
+    });
+    fetchHistoricalTrace(repository.id, selectedHistoryFile).then((res) => {
+      if (cancelled) return;
+      setHistoricalTrace(res);
+      setTraceLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedHistoryFile, repository.id]);
 
   async function loadData() {
+    const seq = ++loadSeq.current;
     setLoading(true);
-    const [arch, deps, pCtx, cList, prList, issList] = await Promise.all([
-      fetchRepositoryArchitecture(repository.id),
-      fetchRepositoryDependencies(repository.id),
-      fetchProjectContext(repository.id),
-      fetchRepositoryCommits(repository.id),
-      fetchRepositoryPullRequests(repository.id),
-      fetchRepositoryIssues(repository.id),
-    ]);
-    setArchitecture(arch);
-    setDependencies(deps);
-    setProjectContext(pCtx);
-    setCommits(cList);
-    setPullRequests(prList);
-    setIssues(issList);
-    setLoading(false);
+    try {
+      const [arch, deps, pCtx, cList, prList, issList] = await Promise.all([
+        fetchRepositoryArchitecture(repository.id),
+        fetchRepositoryDependencies(repository.id),
+        fetchProjectContext(repository.id),
+        fetchRepositoryCommits(repository.id),
+        fetchRepositoryPullRequests(repository.id),
+        fetchRepositoryIssues(repository.id),
+      ]);
+      if (seq !== loadSeq.current) return;
+      setArchitecture(arch);
+      setDependencies(deps);
+      setProjectContext(pCtx);
+      setCommits(cList);
+      setPullRequests(prList);
+      setIssues(issList);
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
   }
 
   async function loadHistory() {
@@ -583,32 +620,45 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
   }
 
   async function handleExecuteRetrieval() {
+    const seq = ++retrievalSeq.current;
     setRetrievalLoading(true);
-    const sourceTypes = retrievalType === "all" ? undefined : [retrievalType];
-    const res = await retrieveHistoricalEvidence(repository.id, {
-      query: retrievalQuery.trim() || undefined,
-      author: retrievalAuthor.trim() || undefined,
-      filePath: retrievalPath.trim() || undefined,
-      symbolName: retrievalSymbol.trim() || undefined,
-      sourceTypes: sourceTypes as any,
-      limit: 30,
-    });
-    if (res) {
-      setRetrievedEvidence(res.evidence);
-      setEvidenceSummary(res.summary);
-    }
+    setRetrievalError(null);
+    try {
+      const sourceTypes = retrievalType === "all" ? undefined : [retrievalType];
+      const res = await retrieveHistoricalEvidence(repository.id, {
+        query: retrievalQuery.trim() || undefined,
+        author: retrievalAuthor.trim() || undefined,
+        filePath: retrievalPath.trim() || undefined,
+        symbolName: retrievalSymbol.trim() || undefined,
+        sourceTypes: sourceTypes as any,
+        limit: 30,
+      });
+      if (seq !== retrievalSeq.current) return;
+      if (res) {
+        setRetrievedEvidence(res.evidence);
+        setEvidenceSummary(res.summary);
+      } else {
+        setRetrievalError("Could not run the historical search. Try again.");
+      }
 
-    if (retrievalSymbol.trim()) {
-      const symRes = await getSymbolHistory(
-        repository.id,
-        retrievalSymbol.trim(),
-        retrievalPath.trim() || undefined
-      );
-      setSymbolHistoryData(symRes);
-    } else {
-      setSymbolHistoryData(null);
+      if (retrievalSymbol.trim()) {
+        const symRes = await getSymbolHistory(
+          repository.id,
+          retrievalSymbol.trim(),
+          retrievalPath.trim() || undefined
+        );
+        if (seq !== retrievalSeq.current) return;
+        setSymbolHistoryData(symRes);
+      } else {
+        setSymbolHistoryData(null);
+      }
+    } catch {
+      if (seq === retrievalSeq.current) {
+        setRetrievalError("Could not run the historical search. Try again.");
+      }
+    } finally {
+      if (seq === retrievalSeq.current) setRetrievalLoading(false);
     }
-    setRetrievalLoading(false);
   }
 
   useEffect(() => {
@@ -619,34 +669,36 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
 
 
   async function handleIngestTemplate(templateKey: string) {
-    setIngesting(true);
-    setSuccessMsg(null);
     const tpl = TEMPLATES[templateKey];
     if (!tpl) return;
+    setIngesting(true);
+    setSuccessMsg(null);
+    try {
+      const arch = await ingestRepositoryFiles(repository.id, tpl.files);
+      if (tpl.pull_requests && tpl.pull_requests.length > 0) {
+        await ingestRepositoryPullRequests(repository.id, tpl.pull_requests);
+      }
+      if (tpl.issues && tpl.issues.length > 0) {
+        await ingestRepositoryIssues(repository.id, tpl.issues);
+      }
+      if (tpl.commits && tpl.commits.length > 0) {
+        await ingestRepositoryCommits(repository.id, tpl.commits);
+      }
 
-    const arch = await ingestRepositoryFiles(repository.id, tpl.files);
-    if (tpl.pull_requests && tpl.pull_requests.length > 0) {
-      await ingestRepositoryPullRequests(repository.id, tpl.pull_requests);
+      if (arch) {
+        setArchitecture(arch);
+        await loadData();
+        setSuccessMsg(
+          `Successfully indexed ${tpl.label} (${arch.symbolCount} symbols, ${tpl.commits?.length || 0} commits, ${tpl.pull_requests?.length || 0} PRs, ${tpl.issues?.length || 0} issues)`
+        );
+        setTimeout(() => {
+          setActiveTab("components");
+          setSuccessMsg(null);
+        }, 1200);
+      }
+    } finally {
+      setIngesting(false);
     }
-    if (tpl.issues && tpl.issues.length > 0) {
-      await ingestRepositoryIssues(repository.id, tpl.issues);
-    }
-    if (tpl.commits && tpl.commits.length > 0) {
-      await ingestRepositoryCommits(repository.id, tpl.commits);
-    }
-
-    if (arch) {
-      setArchitecture(arch);
-      await loadData();
-      setSuccessMsg(
-        `Successfully indexed ${tpl.label} (${arch.symbolCount} symbols, ${tpl.commits?.length || 0} commits, ${tpl.pull_requests?.length || 0} PRs, ${tpl.issues?.length || 0} issues)`
-      );
-      setTimeout(() => {
-        setActiveTab("components");
-        setSuccessMsg(null);
-      }, 1200);
-    }
-    setIngesting(false);
   }
 
   async function handleStageFile() {
@@ -663,19 +715,21 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
     if (Object.keys(stagedFiles).length === 0) return;
     setIngesting(true);
     setSuccessMsg(null);
-
-    const arch = await ingestRepositoryFiles(repository.id, stagedFiles);
-    if (arch) {
-      setArchitecture(arch);
-      setStagedFiles({});
-      await loadData();
-      setSuccessMsg(`Indexed ${arch.fileCount} custom files (${arch.symbolCount} symbols)!`);
-      setTimeout(() => {
-        setActiveTab("components");
-        setSuccessMsg(null);
-      }, 1200);
+    try {
+      const arch = await ingestRepositoryFiles(repository.id, stagedFiles);
+      if (arch) {
+        setArchitecture(arch);
+        setStagedFiles({});
+        await loadData();
+        setSuccessMsg(`Indexed ${arch.fileCount} custom files (${arch.symbolCount} symbols)!`);
+        setTimeout(() => {
+          setActiveTab("components");
+          setSuccessMsg(null);
+        }, 1200);
+      }
+    } finally {
+      setIngesting(false);
     }
-    setIngesting(false);
   }
 
   type AreaMode = {
@@ -1111,7 +1165,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         )}
 
         {successMsg && (
-          <div className="mb-4 flex items-center gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd">
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 flex items-center gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd"
+          >
             <CheckCircle2 className="h-3.5 w-3.5" />
             {successMsg}
           </div>
@@ -1137,8 +1195,16 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
         ) : activeTab === "components" ? (
           <div>
             {!architecture ? (
-              <div className="py-12 text-center text-ink-faint text-sm">
-                Loading architecture components...
+              <div role="alert" className="py-12 text-center text-ink-dim text-sm space-y-3">
+                <p>Could not load architecture data for this repository.</p>
+                <button
+                  type="button"
+                  onClick={() => loadData()}
+                  className={buttonClass({ variant: "quiet", size: "sm" })}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Try again
+                </button>
               </div>
             ) : architecture.majorComponents.length === 0 ? (
               <div className="py-12 text-center">
@@ -1389,9 +1455,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         key={c.id || c.commitHash}
                         className="p-4 rounded-none bg-panel border border-rule hover:border-ink-faint transition space-y-2.5"
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="space-y-1">
-                            <div className="text-xs font-semibold text-ink leading-snug">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="min-w-0 space-y-1">
+                            <div className="break-words text-xs font-semibold text-ink leading-snug">
                               {c.message}
                             </div>
                             <div className="flex items-center gap-3 text-2xs text-ink-dim flex-wrap">
@@ -1406,7 +1472,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 flex-shrink-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             {c.commitIntent && (
                               <span
                                 className={`text-3xs uppercase font-mono px-1.5 py-0.5 rounded-sm font-semibold border ${
@@ -1446,26 +1512,28 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
                             <span className="text-2xs text-ink-faint font-medium">Trace Links:</span>
                             {c.linkedPullRequests?.map((pr, idx) => (
-                              <span
+                              <button
                                 key={idx}
+                                type="button"
                                 onClick={() => setHistorySubTab("prs")}
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-silt/10 hover:bg-silt/10 text-silt border border-silt/30 text-3xs font-mono cursor-pointer transition"
                                 title={pr.title || `PR #${pr.prNumber}`}
                               >
                                 <GitPullRequest className="w-3 h-3 text-silt" />
                                 PR #{pr.prNumber} ({pr.linkType})
-                              </span>
+                              </button>
                             ))}
                             {c.linkedIssues?.map((iss, idx) => (
-                              <span
+                              <button
                                 key={idx}
+                                type="button"
                                 onClick={() => setHistorySubTab("issues")}
                                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-verd/10 hover:bg-verd/10 text-verd border border-verd/30 text-3xs font-mono cursor-pointer transition"
                                 title={iss.title || `Issue #${iss.issueNumber}`}
                               >
                                 <CircleDot className="w-3 h-3 text-verd" />
                                 Issue #{iss.issueNumber} ({iss.linkType})
-                              </span>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -1474,16 +1542,17 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           <div className="pt-1 flex items-center gap-2 flex-wrap">
                             <span className="text-2xs text-ink-faint">Changed Files:</span>
                             {c.fileChanges.map((fc, idx) => (
-                              <span
+                              <button
                                 key={idx}
+                                type="button"
                                 onClick={() => {
                                   setSelectedHistoryFile(fc.filePath);
                                   setHistorySubTab("trace");
                                 }}
-                                className="cursor-pointer px-1.5 py-0.5 rounded-sm bg-panel hover:bg-panel-2 text-ink-dim font-mono text-3xs border border-rule hover:border-rule transition"
+                                className="inline-flex max-w-full cursor-pointer items-center truncate px-1.5 py-0.5 rounded-sm bg-panel hover:bg-panel-2 text-ink-dim font-mono text-3xs border border-rule hover:border-rule transition"
                               >
                                 {fc.filePath} ({fc.changeType})
-                              </span>
+                              </button>
                             ))}
                           </div>
                         )}
@@ -1512,6 +1581,14 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       className="bg-well border border-rule text-ink text-xs rounded-sm px-3 py-1.5 focus:outline-none focus:border-ochre font-mono"
                     >
                       <option value="">Select File to Inspect</option>
+                      {selectedHistoryFile &&
+                        !architecture.majorComponents.some(
+                          (c) => c.path === selectedHistoryFile
+                        ) && (
+                          <option value={selectedHistoryFile}>
+                            {selectedHistoryFile}
+                          </option>
+                        )}
                       {architecture.majorComponents.map((c) => (
                         <option key={c.path} value={c.path}>
                           {c.path} ({c.name})
@@ -1678,11 +1755,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       key={pr.id || pr.number}
                       className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <GitPullRequest className="w-4 h-4 text-silt" />
-                            <span className="text-xs font-bold text-ink">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <GitPullRequest className="w-4 h-4 shrink-0 text-silt" />
+                            <span className="break-words text-xs font-bold text-ink">
                               PR #{pr.number}: {pr.title}
                             </span>
                             <span
@@ -1698,7 +1775,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             </span>
                           </div>
                           {pr.body && (
-                            <p className="text-xs text-ink-dim line-clamp-2">{pr.body}</p>
+                            <p className="break-words text-xs text-ink-dim line-clamp-2">{pr.body}</p>
                           )}
                           <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{pr.author}</strong></span>
@@ -1727,14 +1804,15 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
                           <span className="text-2xs text-ink-faint">Resolves Issues:</span>
                           {pr.linkedIssues.map((iss, idx) => (
-                            <span
+                            <button
                               key={idx}
+                              type="button"
                               onClick={() => setHistorySubTab("issues")}
                               className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-verd/10 text-verd border border-verd/30 font-mono flex items-center gap-1"
                             >
                               <CircleDot className="w-2.5 h-2.5" />
                               Issue #{iss.issueNumber} ({iss.linkType})
-                            </span>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -1757,11 +1835,11 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                       key={issue.id || issue.number}
                       className="p-4 rounded-none bg-panel border border-rule space-y-2.5 hover:border-ink-faint transition"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <CircleDot className="w-4 h-4 text-verd" />
-                            <span className="text-xs font-bold text-ink">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CircleDot className="w-4 h-4 shrink-0 text-verd" />
+                            <span className="break-words text-xs font-bold text-ink">
                               Issue #{issue.number}: {issue.title}
                             </span>
                             <span
@@ -1775,7 +1853,7 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                             </span>
                           </div>
                           {issue.body && (
-                            <p className="text-xs text-ink-dim line-clamp-2">{issue.body}</p>
+                            <p className="break-words text-xs text-ink-dim line-clamp-2">{issue.body}</p>
                           )}
                           <div className="flex items-center gap-3 text-2xs text-ink-faint pt-1">
                             <span>Author: <strong>{issue.author}</strong></span>
@@ -1804,14 +1882,15 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                         <div className="pt-2 border-t border-rule flex items-center gap-2 flex-wrap">
                           <span className="text-2xs text-ink-faint">Addressed in PR:</span>
                           {issue.linkedPullRequests.map((pr, idx) => (
-                            <span
+                            <button
                               key={idx}
+                              type="button"
                               onClick={() => setHistorySubTab("prs")}
                               className="cursor-pointer text-3xs px-2 py-0.5 rounded-sm bg-silt/10 text-silt border border-silt/30 font-mono flex items-center gap-1"
                             >
                               <GitPullRequest className="w-2.5 h-2.5" />
                               PR #{pr.prNumber} ({pr.linkType})
-                            </span>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -1937,6 +2016,16 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                     </div>
                   </div>
                 </div>
+
+                {retrievalError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 border border-iron/30 bg-panel px-3 py-2 text-xs text-iron"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{retrievalError}</span>
+                  </div>
+                )}
 
                 {/* Evidence Summary Banner */}
                 {evidenceSummary && (
@@ -2066,9 +2155,9 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                                 )}
                               </div>
 
-                              <div>
+                              <div className="min-w-0">
                                 <div className="text-xs font-semibold text-ink flex items-center gap-2 flex-wrap">
-                                  <span>{ev.title}</span>
+                                  <span className="break-words">{ev.title}</span>
                                   <span className="text-3xs font-mono px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                                     {ev.id}
                                   </span>
@@ -2226,8 +2315,8 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                           AI / Agent Projection (Token-Efficient)
                         </span>
                         <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(projectContext.llmPromptContext);
+                          onClick={async () => {
+                            if (!(await copyText(projectContext.llmPromptContext))) return;
                             setCopiedLlm(true);
                             setTimeout(() => setCopiedLlm(false), 1500);
                           }}
@@ -2417,27 +2506,40 @@ export function ArchitectureExplorer({ repository }: ArchitectureExplorerProps) 
                   </button>
 
                   <button
+                    type="button"
                     onClick={async () => {
-                      if (customPath && customCode) {
-                        const files = { ...stagedFiles, [customPath]: customCode };
+                      if (customPath.trim() && customCode.trim()) {
+                        const files = {
+                          ...stagedFiles,
+                          [customPath.trim()]: customCode,
+                        };
                         setIngesting(true);
-                        const arch = await ingestRepositoryFiles(repository.id, files);
-                        if (arch) {
-                          setArchitecture(arch);
-                          setStagedFiles({});
-                          await loadData();
-                          setSuccessMsg(`Successfully indexed files!`);
-                          setTimeout(() => {
-                            setActiveTab("components");
-                            setSuccessMsg(null);
-                          }, 1200);
+                        try {
+                          const arch = await ingestRepositoryFiles(repository.id, files);
+                          if (arch) {
+                            setArchitecture(arch);
+                            setStagedFiles({});
+                            await loadData();
+                            setSuccessMsg(`Successfully indexed files!`);
+                            setTimeout(() => {
+                              setActiveTab("components");
+                              setSuccessMsg(null);
+                            }, 1200);
+                          }
+                        } finally {
+                          setIngesting(false);
                         }
-                        setIngesting(false);
                       } else {
                         await handleIngestStaged();
                       }
                     }}
-                    disabled={ingesting || (!customPath.trim() && Object.keys(stagedFiles).length === 0)}
+                    disabled={
+                      ingesting ||
+                      !(
+                        (customPath.trim() && customCode.trim()) ||
+                        Object.keys(stagedFiles).length > 0
+                      )
+                    }
                     className="px-4 py-1.5 bg-ochre hover:bg-ochre-bright disabled:opacity-50 text-on-accent rounded-sm text-xs font-medium transition flex items-center gap-1.5"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${ingesting ? "animate-spin" : ""}`} />

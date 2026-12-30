@@ -127,15 +127,7 @@ export async function connectGitHubRepository(
       }),
     });
     if (!res.ok) {
-      let errDetail = "Failed to connect repository";
-      try {
-        const err = await res.json();
-        errDetail = err.detail || err.message || errDetail;
-      } catch {
-        const text = await res.text();
-        if (text) errDetail = text;
-      }
-      throw new Error(errDetail);
+      throw new Error(await readApiError(res, "Failed to connect repository"));
     }
     const data = await res.json();
     return {
@@ -186,9 +178,46 @@ function mapIndexingJob(raw: any): IndexingJob {
   };
 }
 
-function describeApiError(data: any, fallback: string): string {
-  return data?.detail || data?.message || fallback;
+export function formatApiErrorDetail(value: unknown, fallback: string): string {
+  if (typeof value === "string" && value.trim()) return value;
+  if (Array.isArray(value)) {
+    const messages = value
+      .map((item) => formatApiErrorDetail(item, ""))
+      .filter(Boolean);
+    return messages.length ? messages.join("; ") : fallback;
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if ("detail" in record) return formatApiErrorDetail(record.detail, fallback);
+    if ("message" in record) return formatApiErrorDetail(record.message, fallback);
+    if ("msg" in record) return formatApiErrorDetail(record.msg, fallback);
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
 }
+
+async function readApiError(res: Response, fallback: string): Promise<string> {
+  try {
+    const text = await res.text();
+    if (!text) return fallback;
+    try {
+      const data = JSON.parse(text);
+      return formatApiErrorDetail(
+        data?.detail ?? data?.message ?? data,
+        fallback
+      );
+    } catch {
+      return text;
+    }
+  } catch {
+    return fallback;
+  }
+}
+
 
 export async function reindexRepository(repositoryId: string): Promise<IndexingJob | null> {
   try {
@@ -198,15 +227,7 @@ export async function reindexRepository(repositoryId: string): Promise<IndexingJ
     });
 
     if (!res.ok) {
-      let errDetail = "Failed to queue re-index";
-      try {
-        const err = await res.json();
-        errDetail = describeApiError(err, errDetail);
-      } catch {
-        const text = await res.text();
-        if (text) errDetail = text;
-      }
-      throw new Error(errDetail);
+      throw new Error(await readApiError(res, "Failed to queue re-index"));
     }
     return mapIndexingJob(await res.json());
   } catch (error: any) {
@@ -230,19 +251,27 @@ export async function fetchIndexingStatus(repositoryId: string): Promise<Indexin
 export async function waitForIndexingJob(
   repositoryId: string,
   onUpdate?: (job: IndexingJob) => void,
-  timeoutMs = 10 * 60 * 1000
+  timeoutMs = 10 * 60 * 1000,
+  signal?: AbortSignal,
+  pollMs = 1500
 ): Promise<IndexingJob | null> {
   const deadline = Date.now() + timeoutMs;
   let job = await fetchIndexingStatus(repositoryId);
-  while (job && Date.now() < deadline) {
-    onUpdate?.(job);
-    if (job.status === "complete" || job.status === "failed") {
-      return job;
+  while (Date.now() < deadline && !signal?.aborted) {
+    if (job) {
+      onUpdate?.(job);
+      if (job.status === "complete" || job.status === "failed") {
+        return job;
+      }
     }
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    job = await fetchIndexingStatus(repositoryId);
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+    if (signal?.aborted) return job;
+    // A transient network failure returns null; keep polling instead of
+    // treating one dropped poll as a failed job.
+    const latest = await fetchIndexingStatus(repositoryId);
+    if (latest) job = latest;
   }
-  return job;
+  return signal?.aborted ? null : job;
 }
 
 export async function ingestRepositoryFiles(

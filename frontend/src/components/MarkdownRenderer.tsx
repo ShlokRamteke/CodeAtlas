@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { Copy, Check, FileCode, Layers } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
+import { safeHref } from "@/lib/safeHref";
 import { MermaidViewer } from "./MermaidViewer";
 
 interface MarkdownRendererProps {
@@ -49,11 +51,12 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
         );
       } else if (matchedStr.startsWith("[") && matchedStr.includes("](")) {
         const linkMatch = matchedStr.match(/\[([^\]]+)\]\(([^)]+)\)/);
-        if (linkMatch) {
+        const href = linkMatch ? safeHref(linkMatch[2]) : null;
+        if (linkMatch && href) {
           tokens.push(
             <a
               key={key++}
-              href={linkMatch[2]}
+              href={href}
               target="_blank"
               rel="noopener noreferrer"
               className="text-ochre hover:text-ochre-bright underline underline-offset-2"
@@ -256,8 +259,8 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
 function CodeBlockItem({ lang, code, isMermaid }: { lang: string; code: string; isMermaid: boolean }) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code);
+  const handleCopy = async () => {
+    if (!(await copyText(code))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

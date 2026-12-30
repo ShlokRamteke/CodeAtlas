@@ -50,6 +50,8 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
   );
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState<EngineeringContextOverviewResponse | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [overviewReload, setOverviewReload] = useState(0);
 
   // ADRs
   const [adrs, setAdrs] = useState<ADRItem[]>([]);
@@ -57,6 +59,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [selectedDocDetail, setSelectedDocDetail] = useState<EngineeringDocumentDetailItem | null>(null);
   const [docDetailLoading, setDocDetailLoading] = useState(false);
+  const [docDetailError, setDocDetailError] = useState<string | null>(null);
 
   // Constraints
   const [constraints, setConstraints] = useState<DesignConstraintItem[]>([]);
@@ -72,71 +75,119 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<any>(null);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   // Initial load
   useEffect(() => {
-    loadOverview();
-  }, [repositoryId]);
-
-  const loadOverview = async () => {
-    setLoading(true);
-    try {
-      const data = await fetchEngineeringOverview(repositoryId);
-      setOverview(data);
-    } finally {
-      setLoading(false);
+    let cancelled = false;
+    async function loadOverview() {
+      setLoading(true);
+      setOverviewError(null);
+      try {
+        const data = await fetchEngineeringOverview(repositoryId);
+        if (cancelled) return;
+        setOverview(data);
+        if (!data) {
+          setOverviewError("Could not load engineering context for this repository.");
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          setOverviewError(err?.message || "Could not load engineering context for this repository.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  };
+    loadOverview();
+    return () => {
+      cancelled = true;
+    };
+  }, [repositoryId, overviewReload]);
 
   // Load ADRs on tab switch
   useEffect(() => {
-    if (subTab === "adrs") {
-      fetchADRs(repositoryId, adrStatusFilter === "all" ? undefined : adrStatusFilter).then(setAdrs);
-    }
+    if (subTab !== "adrs") return;
+    let cancelled = false;
+    fetchADRs(repositoryId, adrStatusFilter === "all" ? undefined : adrStatusFilter).then((rows) => {
+      if (!cancelled) setAdrs(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [subTab, adrStatusFilter, repositoryId]);
 
   // Load Constraints on tab switch
   useEffect(() => {
-    if (subTab === "constraints") {
-      fetchDesignConstraints(
-        repositoryId,
-        constraintCatFilter === "all" ? undefined : constraintCatFilter,
-        constraintLevelFilter === "all" ? undefined : constraintLevelFilter
-      ).then(setConstraints);
-    }
+    if (subTab !== "constraints") return;
+    let cancelled = false;
+    fetchDesignConstraints(
+      repositoryId,
+      constraintCatFilter === "all" ? undefined : constraintCatFilter,
+      constraintLevelFilter === "all" ? undefined : constraintLevelFilter
+    ).then((rows) => {
+      if (!cancelled) setConstraints(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [subTab, constraintCatFilter, constraintLevelFilter, repositoryId]);
 
   // Load Docs on tab switch
   useEffect(() => {
-    if (subTab === "docs") {
-      fetchEngineeringDocs(
-        repositoryId,
-        docTypeFilter === "all" ? undefined : docTypeFilter
-      ).then(setDocs);
-    }
+    if (subTab !== "docs") return;
+    let cancelled = false;
+    fetchEngineeringDocs(
+      repositoryId,
+      docTypeFilter === "all" ? undefined : docTypeFilter
+    ).then((rows) => {
+      if (!cancelled) setDocs(rows);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [subTab, docTypeFilter, repositoryId]);
 
   // Load single doc detail
   useEffect(() => {
-    if (selectedDocId) {
-      setDocDetailLoading(true);
-      fetchEngineeringDocDetail(repositoryId, selectedDocId).then((data) => {
-        setSelectedDocDetail(data);
-        setDocDetailLoading(false);
-      });
-    } else {
+    if (!selectedDocId) {
       setSelectedDocDetail(null);
+      setDocDetailError(null);
+      setDocDetailLoading(false);
+      return;
     }
+    let cancelled = false;
+    setSelectedDocDetail(null);
+    setDocDetailError(null);
+    setDocDetailLoading(true);
+    fetchEngineeringDocDetail(repositoryId, selectedDocId)
+      .then((data) => {
+        if (cancelled) return;
+        setSelectedDocDetail(data);
+        if (!data) setDocDetailError("Could not load this document.");
+      })
+      .catch(() => {
+        if (!cancelled) setDocDetailError("Could not load this document.");
+      })
+      .finally(() => {
+        if (!cancelled) setDocDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDocId, repositoryId]);
 
   // Perform search
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!searchQuery.trim()) return;
+    if (searching || !searchQuery.trim()) return;
     setSearching(true);
+    setSearchError(null);
     try {
       const res = await searchEngineeringContext(repositoryId, searchQuery.trim());
       setSearchResults(res);
+      if (!res) setSearchError("Search failed. Please try again.");
+    } catch {
+      setSearchError("Search failed. Please try again.");
     } finally {
       setSearching(false);
     }
@@ -225,7 +276,29 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
       </div>
 
       {/* OVERVIEW SUB-TAB */}
-      {subTab === "overview" && (
+      {subTab === "overview" &&
+        (loading && !overview ? (
+          <div className="py-16 text-center text-xs text-ink-dim">
+            Loading engineering context…
+          </div>
+        ) : !overview ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 border border-iron/30 bg-panel px-4 py-3 text-xs text-iron"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {overviewError || "No engineering context is available for this repository."}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOverviewReload((n) => n + 1)}
+              className="font-medium underline underline-offset-2 hover:text-ink"
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
         <div className="space-y-6">
           {/* Key metric ledger */}
           <div className="border border-rule bg-panel">
@@ -408,7 +481,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             </div>
           </div>
         </div>
-      )}
+      ))}
 
       {/* ADRs SUB-TAB */}
       {subTab === "adrs" && (
@@ -439,14 +512,23 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             {adrs.map((adr) => (
               <div
                 key={adr.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => {
                   setSelectedDocId(adr.id);
                   setSubTab("docs");
                 }}
-                className="bg-panel hover:bg-well border border-rule hover:border-silt/40 rounded-none p-4 cursor-pointer transition space-y-3"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedDocId(adr.id);
+                    setSubTab("docs");
+                  }
+                }}
+                className="w-full text-left bg-panel hover:bg-well border border-rule hover:border-silt/40 rounded-none p-4 cursor-pointer transition space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="text-sm font-semibold text-ink flex-1">{adr.title}</h4>
+                  <h4 className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">{adr.title}</h4>
                   <span
                     className={`text-3xs px-2 py-0.5 rounded-sm border uppercase whitespace-nowrap ${getStatusBadge(
                       adr.status
@@ -456,10 +538,10 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                   </span>
                 </div>
                 {adr.summary && (
-                  <p className="text-xs text-ink-dim line-clamp-2">{adr.summary}</p>
+                  <p className="break-words text-xs text-ink-dim line-clamp-2">{adr.summary}</p>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-dim pt-1 border-t border-rule-soft font-mono">
-                  <span>{adr.path}</span>
+                  <span className="break-all">{adr.path}</span>
                   {adr.deciders && (
                     <span className="flex items-center gap-1 text-ink-dim">
                       <User className="w-3 h-3 text-silt" />
@@ -564,13 +646,15 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                     {c.lineStart ? ` (lines ${c.lineStart}-${c.lineEnd || c.lineStart})` : ""}
                   </span>
                   <button
+                    type="button"
+                    disabled={!c.documentId}
                     onClick={() => {
                       if (c.documentId) {
                         setSelectedDocId(c.documentId);
                         setSubTab("docs");
                       }
                     }}
-                    className="text-ochre hover:text-ochre-bright flex items-center gap-1"
+                    className="text-ochre hover:text-ochre-bright flex items-center gap-1 disabled:cursor-not-allowed disabled:text-ink-faint disabled:no-underline"
                   >
                     View Document <ExternalLink className="w-3 h-3" />
                   </button>
@@ -613,15 +697,24 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
               {docs.map((d) => (
                 <div
                   key={d.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={selectedDocId === d.id}
                   onClick={() => setSelectedDocId(d.id)}
-                  className={`p-3 rounded-sm border cursor-pointer transition ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedDocId(d.id);
+                    }
+                  }}
+                  className={`w-full p-3 rounded-sm border cursor-pointer text-left transition ${
                     selectedDocId === d.id
                       ? "bg-ochre/10 border-ochre/40 text-ink"
                       : "bg-panel border-rule hover:border-rule text-ink-dim"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-xs font-semibold truncate flex-1">{d.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold">{d.title}</span>
                     <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim uppercase font-mono">
                       {d.docType}
                     </span>
@@ -642,6 +735,10 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             {docDetailLoading ? (
               <div className="text-center py-20 text-ink-dim text-xs">
                 Loading document detail...
+              </div>
+            ) : docDetailError ? (
+              <div role="alert" className="py-16 text-center text-xs text-iron">
+                {docDetailError}
               </div>
             ) : selectedDocDetail ? (
               <div className="space-y-5">
@@ -742,6 +839,16 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
             </button>
           </form>
 
+          {searchError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 border border-iron/30 bg-panel px-3 py-2 text-xs text-iron"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {searchError}
+            </div>
+          )}
+
           {searchResults && (
             <div className="space-y-6">
               <div className="text-xs text-ink-dim">
@@ -800,20 +907,29 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                     {searchResults.docs.map((d: any) => (
                       <div
                         key={d.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           setSelectedDocId(d.id);
                           setSubTab("docs");
                         }}
-                        className="bg-panel hover:bg-well border border-rule rounded-sm p-3 cursor-pointer transition space-y-1"
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedDocId(d.id);
+                            setSubTab("docs");
+                          }
+                        }}
+                        className="w-full bg-panel hover:bg-well border border-rule rounded-sm p-3 cursor-pointer text-left transition space-y-1"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-ink">{d.title}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 break-words text-xs font-semibold text-ink">{d.title}</span>
                           <span className="text-3xs text-verd font-mono">
                             score: {d.relevance_score}
                           </span>
                         </div>
-                        <p className="text-xs text-ink-dim line-clamp-2">{d.summary}</p>
-                        <div className="text-3xs text-ink-dim font-mono">{d.path}</div>
+                        <p className="break-words text-xs text-ink-dim line-clamp-2">{d.summary}</p>
+                        <div className="break-all text-3xs text-ink-dim font-mono">{d.path}</div>
                       </div>
                     ))}
                   </div>

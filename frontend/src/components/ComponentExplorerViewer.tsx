@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import type {
   Repository,
   ArchitectureOverview,
@@ -9,6 +9,7 @@ import type {
   ComponentSymbolDetail,
 } from "@codeatlas/contracts";
 import { fetchComponentDetail } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 import {
   Boxes,
   FileCode,
@@ -104,9 +105,12 @@ export function ComponentExplorerViewer({
   const [inspectingComponent, setInspectingComponent] = useState<ComponentOverviewItem | null>(null);
   const [detailData, setDetailData] = useState<ComponentDetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailReload, setDetailReload] = useState(0);
   const [detailTab, setDetailTab] = useState<"symbols" | "dependencies" | "files">("symbols");
   const [symbolSearch, setSymbolSearch] = useState("");
   const [copiedSymbol, setCopiedSymbol] = useState<string | null>(null);
+  const modalCloseRef = useRef<HTMLButtonElement>(null);
 
   const components = architecture.majorComponents || [];
 
@@ -138,6 +142,17 @@ export function ComponentExplorerViewer({
       roleCounts,
     };
   }, [components]);
+
+  const filteredDetailSymbols = useMemo(() => {
+    const all = detailData?.symbols ?? [];
+    const q = symbolSearch.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter(
+      (sym) =>
+        sym.name.toLowerCase().includes(q) ||
+        sym.kind.toLowerCase().includes(q)
+    );
+  }, [detailData, symbolSearch]);
 
   // Filtered & Sorted Components
   const filteredComponents = useMemo(() => {
@@ -186,29 +201,49 @@ export function ComponentExplorerViewer({
   useEffect(() => {
     if (!inspectingComponent) {
       setDetailData(null);
+      setDetailError(null);
       return;
     }
 
     let active = true;
+    setDetailData(null);
+    setDetailError(null);
     setLoadingDetail(true);
     fetchComponentDetail(repository.id, inspectingComponent.path)
       .then((res) => {
-        if (active) {
-          setDetailData(res);
-          setLoadingDetail(false);
-        }
+        if (!active) return;
+        if (res) setDetailData(res);
+        else setDetailError("Could not load component details.");
       })
       .catch(() => {
+        if (active) setDetailError("Could not load component details.");
+      })
+      .finally(() => {
         if (active) setLoadingDetail(false);
       });
 
     return () => {
       active = false;
     };
-  }, [inspectingComponent, repository.id]);
+  }, [inspectingComponent, repository.id, detailReload]);
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+  // Close the detail modal with Escape and restore focus to its trigger.
+  useEffect(() => {
+    if (!inspectingComponent) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    modalCloseRef.current?.focus();
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setInspectingComponent(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [inspectingComponent]);
+
+  const handleCopy = async (text: string, id: string) => {
+    if (!(await copyText(text))) return;
     setCopiedSymbol(id);
     setTimeout(() => setCopiedSymbol(null), 1500);
   };
@@ -654,13 +689,20 @@ export function ComponentExplorerViewer({
       {/* 4. Interactive Component Detail Modal */}
       {inspectingComponent && (
         <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4">
-          <div className="bg-panel border border-rule w-full max-w-4xl max-h-[85vh] flex flex-col shadow-lift overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="component-detail-title"
+            className="bg-panel border border-rule w-full max-w-4xl max-h-[85vh] flex flex-col shadow-lift overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
             {/* Modal Header */}
-            <div className="p-5 border-b border-rule flex items-start justify-between bg-panel">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <FileCode className="w-5 h-5 text-ochre" />
-                  <h2 className="text-base font-bold text-ink">{inspectingComponent.name}</h2>
+            <div className="p-5 border-b border-rule flex items-start justify-between gap-3 bg-panel">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileCode className="w-5 h-5 shrink-0 text-ochre" />
+                  <h2 id="component-detail-title" className="break-words text-base font-bold text-ink">
+                    {inspectingComponent.name}
+                  </h2>
                   {inspectingComponent.dominantRole && (
                     <span
                       className={`text-xs px-2 py-0.5 rounded-sm border capitalize font-medium ${getRoleStyle(
@@ -684,9 +726,12 @@ export function ComponentExplorerViewer({
                     </span>
                   )}
                 </div>
-                <div className="text-xs font-mono text-ink-dim">{inspectingComponent.path}</div>
+                <div className="break-all text-xs font-mono text-ink-dim">{inspectingComponent.path}</div>
               </div>
               <button
+                ref={modalCloseRef}
+                type="button"
+                aria-label="Close component details"
                 onClick={() => setInspectingComponent(null)}
                 className="p-1.5 rounded-sm bg-panel-2 text-ink-dim hover:text-ink hover:bg-rule transition"
               >
@@ -738,6 +783,23 @@ export function ComponentExplorerViewer({
                   <RefreshCw className="w-7 h-7 text-ochre animate-spin" />
                   <p className="text-xs text-ink-dim">Loading structured component intelligence...</p>
                 </div>
+              ) : detailError ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 border border-iron/30 bg-panel px-3 py-2 text-xs text-iron"
+                >
+                  <span className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    {detailError}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDetailReload((n) => n + 1)}
+                    className="font-medium underline underline-offset-2 hover:text-ink"
+                  >
+                    Try again
+                  </button>
+                </div>
               ) : detailTab === "symbols" ? (
                 /* Tab 1: AST Symbols */
                 <div className="space-y-3">
@@ -754,14 +816,12 @@ export function ComponentExplorerViewer({
                   </div>
 
                   <div className="space-y-2">
-                    {detailData?.symbols
-                      ?.filter((sym) =>
-                        symbolSearch.trim()
-                          ? sym.name.toLowerCase().includes(symbolSearch.toLowerCase()) ||
-                            sym.kind.toLowerCase().includes(symbolSearch.toLowerCase())
-                          : true
-                      )
-                      .map((sym) => {
+                    {filteredDetailSymbols.length === 0 && (
+                      <p className="py-8 text-center text-xs text-ink-faint">
+                        No symbols match this filter.
+                      </p>
+                    )}
+                    {filteredDetailSymbols.map((sym) => {
                         const symRoleStyle = getRoleStyle(sym.architecturalRole);
 
                         return (
@@ -875,6 +935,11 @@ export function ComponentExplorerViewer({
               ) : (
                 /* Tab 3: Contained Files */
                 <div className="space-y-2">
+                  {(detailData?.files ?? []).length === 0 && (
+                    <p className="py-8 text-center text-xs text-ink-faint">
+                      No files recorded for this component.
+                    </p>
+                  )}
                   {detailData?.files.map((file) => (
                     <div
                       key={file}

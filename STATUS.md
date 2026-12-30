@@ -26,6 +26,12 @@ developer understand a proposed change before implementation.
 > Test counts recorded in individual entries below are point-in-time snapshots
 > from the session that logged them. The current full backend suite is 325 tests.
 
+- **Frontend UI hardening (2026-12-30)**:
+  - Hardened API error surfacing (FastAPI validation detail formatting), re-index/GitHub connect/index failures, and transient indexing-poll tolerance; added abort/stale-response guards and double-submit guards across repository views, searches, filters, modals, and investigation flows.
+  - Added clipboard fallback (`frontend/src/lib/clipboard.ts`) and safe link filtering (`frontend/src/lib/safeHref.ts`); switched Mermaid to `securityLevel: "strict"`; added live-region/alert roles, modal focus restore and Escape handling, keyboard-accessible controls replacing click-only spans/divs; fixed literal `&bull;`, download revoke timing, and loading-state resets.
+  - Tests: added API error, clipboard, and safeHref tests; `bun run typecheck`, `bun run test` (33 passed), `bun run build` pass; Impeccable detector `--changed` clean.
+  - Open follow-ups from the UI critique remain: verified-claims header contradiction, repository switcher cap (50 of 61), and list pagination/truncation disclosures.
+
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:
   - Added **Phase 7 — Grounding & Decision-Model Value** with PH7-01–PH7-05: visible claim grounding + hybrid verification fallback, pre-reasoning evidence triage, constraint/invariant gate hardening, decision-model reliability/guardrails (circuit breaker, degradation), and opt-in indexing enrichment evaluation.
   - Added `phases/phase-07-grounding-decision-models.md`; renumbered MCP Integration from Phase 7 to **Phase 9**, sequenced after Evaluation & Production Hardening (Phase 8), and updated cross-references in `ROADMAP.md`, `STATUS.md`, `ARCHITECTURE.md`, and Phase 4/8/9 docs.

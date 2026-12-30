@@ -72,7 +72,7 @@ export function UsageDashboard() {
             aria-label="Monthly token budget used"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(summary.tokenBudgetUsedPercent)}
+            aria-valuenow={Math.max(0, Math.min(100, Math.round(summary.tokenBudgetUsedPercent)))}
           >
             <div
               className="h-full bg-ochre"
@@ -99,7 +99,7 @@ export function UsageDashboard() {
             aria-label="Monthly cost budget used"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(summary.costBudgetUsedPercent)}
+            aria-valuenow={Math.max(0, Math.min(100, Math.round(summary.costBudgetUsedPercent)))}
           >
             <div
               className="h-full bg-verd"

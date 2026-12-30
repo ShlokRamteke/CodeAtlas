@@ -37,6 +37,7 @@ import {
   fetchRepositoryPullRequests,
   previewInvestigationImpact,
 } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 
 interface InvestigationEntryFlowProps {
   repository: Repository;
@@ -179,7 +180,7 @@ export function InvestigationEntryFlow({
         id: `file-${f.id}`,
         type: "file" as const,
         title: f.path,
-        subtitle: `${f.language} &bull; ${f.symbolCount} symbols &bull; ${(f.sizeBytes / 1024).toFixed(1)} KB`,
+        subtitle: `${f.language} · ${f.symbolCount} symbols · ${(f.sizeBytes / 1024).toFixed(1)} KB`,
         filePath: f.path,
         symbolCount: f.symbolCount,
       }));
@@ -397,7 +398,11 @@ export function InvestigationEntryFlow({
           diff: diff.trim() || undefined,
         });
         if (!cancelled) {
-          setImpactPreview(preview);
+          if (preview) {
+            setImpactPreview(preview);
+          } else {
+            setPreviewError("Couldn't compute the impact preview for this target.");
+          }
         }
       } catch (err) {
         console.error("Preview impact failed:", err);
@@ -413,9 +418,9 @@ export function InvestigationEntryFlow({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [repository.id, targetPath, targetSymbol, targetFiles.join(","), diff, query, previewReload]);
+  }, [repository.id, targetPath, targetSymbol, JSON.stringify(targetFiles), diff, query, previewReload]);
 
-  function handleCopyImpactSummary() {
+  async function handleCopyImpactSummary() {
     if (!impactPreview) return;
     const br = impactPreview.blastRadius;
     const gt = impactPreview.guardingTests;
@@ -429,7 +434,7 @@ export function InvestigationEntryFlow({
 - **Change Risk**: ${cr.risk_level ?? "MODERATE"} (Defect Pressure: ${(cr.defect_pressure ?? 0).toFixed(2)})
 - **In-Flight PR Collisions**: ${co.overlapping_pr_count ?? 0} open PRs`;
 
-    navigator.clipboard.writeText(summaryText);
+    if (!(await copyText(summaryText))) return;
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2000);
   }
@@ -470,7 +475,7 @@ export function InvestigationEntryFlow({
       {/* Target type + reset */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule-soft pb-3">
         <div
-          role="tablist"
+          role="group"
           aria-label="Choose a target type"
           className="flex flex-wrap items-center gap-1"
         >
@@ -489,8 +494,7 @@ export function InvestigationEntryFlow({
               <button
                 key={mode.id}
                 type="button"
-                role="tab"
-                aria-selected={selected}
+                aria-pressed={selected}
                 onClick={() => setSelectorMode(mode.id)}
                 className={`flex min-h-[44px] items-center gap-1.5 rounded-sm px-2.5 py-2 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ochre ${
                   selected
