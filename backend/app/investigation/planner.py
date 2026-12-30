@@ -29,6 +29,7 @@ from app.history.guarding_tests import (
     build_test_coverage_mapping,
 )
 from app.investigation.blast_radius import BlastRadiusAnalyzer
+from app.investigation.brief_summary import build_brief_summary
 from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.decomposition import ChangeDecomposer
 from app.investigation.evidence_triage import (
@@ -64,32 +65,6 @@ from app.models.symbol import Symbol
 from app.semantic.client import SystemOneClient
 
 logger = logging.getLogger(__name__)
-
-
-def _brief_summary(
-    query: str,
-    claims: List[InvestigationClaim],
-    evidence: List[Dict[str, Any]],
-) -> str:
-    """Build an honest summary from verified citation/support state, never a template claim."""
-    valid_ids = {str(e.get("id") or e.get("source_id")) for e in evidence}
-    cited = 0
-    supported = 0
-    for claim in claims:
-        if any(str(eid) in valid_ids for eid in claim.evidence_ids):
-            cited += 1
-            if claim.support_status == "supported":
-                supported += 1
-    unverified = len(claims) - supported
-    parts = [f"{cited} cited"]
-    if supported:
-        parts.append(f"{supported} supported")
-    parts.append(f"{unverified} unverified")
-    item_label = "item" if len(evidence) == 1 else "items"
-    return (
-        f"Investigation of '{query}' completed with {len(claims)} claims "
-        f"({', '.join(parts)}) across {len(evidence)} evidence {item_label}."
-    )
 
 
 class InvestigationEngine:
@@ -1201,7 +1176,7 @@ class InvestigationEngine:
                     recommended_checks.append(caller_check)
 
         brief = PreChangeBrief(
-            summary=_brief_summary(state.query, state.claims, state.gathered_evidence),
+            summary=build_brief_summary(state.query, state.claims, state.gathered_evidence),
             intent_summary=state.intent.intent_summary if state.intent else state.query,
             target_files=state.intent.target_files if state.intent else [],
             target_symbols=state.intent.target_symbols if state.intent else [],

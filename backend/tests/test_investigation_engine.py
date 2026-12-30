@@ -7,9 +7,10 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.investigation.brief_summary import build_brief_summary
 from app.investigation.intent import IntentNormalizer, NormalizedChangeIntent
 from app.investigation.llm import MockLLMProvider
-from app.investigation.planner import InvestigationEngine, _brief_summary
+from app.investigation.planner import InvestigationEngine
 from app.investigation.state import (
     InvestigationPlan,
     InvestigationState,
@@ -106,7 +107,7 @@ def test_brief_summary_counts_cited_and_supported_claims():
         ),
     ]
     evidence = [{"id": "ev-1"}, {"id": "ev-2"}]
-    assert _brief_summary("Refactor auth", claims, evidence) == (
+    assert build_brief_summary("Refactor auth", claims, evidence) == (
         "Investigation of 'Refactor auth' completed with 4 claims "
         "(3 cited, 1 supported, 3 unverified) across 2 evidence items."
     )
@@ -125,7 +126,7 @@ def test_brief_summary_counts_cited_and_supported_claims():
             evidence_ids=[],
         ),
     ]
-    summary = _brief_summary("Change auth", unsupported_claims, [{"id": "ev-1"}])
+    summary = build_brief_summary("Change auth", unsupported_claims, [{"id": "ev-1"}])
     assert summary == (
         "Investigation of 'Change auth' completed with 2 claims "
         "(1 cited, 2 unverified) across 1 evidence item."

@@ -2,6 +2,138 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.evidence import Evidence, EvidenceSourceType
+from app.models.investigation import Investigation, InvestigationStatus
+from app.models.repository import Repository, RepositoryStatus
+
+
+@pytest.mark.asyncio
+async def test_legacy_verified_claims_summary_is_recomputed(
+    client: AsyncClient, db_session: AsyncSession
+):
+    repo = Repository(
+        id=uuid.uuid4(),
+        owner="acme",
+        name="legacy-summary",
+        full_name="acme/legacy-summary",
+        default_branch="main",
+        status=RepositoryStatus.READY,
+    )
+    db_session.add(repo)
+    await db_session.flush()
+
+    inv = Investigation(
+        id=uuid.uuid4(),
+        repository_id=repo.id,
+        query="Refactor auth flow",
+        status=InvestigationStatus.COMPLETED,
+        summary="Investigation of 'Refactor auth flow' completed with 3 verified claims across 2 evidence items.",
+        claims=[
+            {
+                "id": "claim-1",
+                "classification": "fact",
+                "statement": "Supported claim",
+                "evidence_ids": ["ev-1"],
+                "support_status": "supported",
+                "confidence": 0.9,
+            },
+            {
+                "id": "claim-2",
+                "classification": "fact",
+                "statement": "Unverified cited claim",
+                "evidence_ids": ["ev-2"],
+                "support_status": "not_checked",
+                "confidence": 0.8,
+            },
+            {
+                "id": "claim-3",
+                "classification": "inference",
+                "statement": "Uncited inference",
+                "evidence_ids": [],
+                "support_status": "not_checked",
+                "confidence": 0.5,
+            },
+        ],
+    )
+    db_session.add(inv)
+    await db_session.flush()
+
+    ev1 = Evidence(
+        id=uuid.uuid4(),
+        investigation_id=inv.id,
+        source_type=EvidenceSourceType.CODE,
+        source_id="src/auth.py",
+        title="Code: src/auth.py",
+        snippet="def login(): pass",
+        confidence=1.0,
+    )
+    ev2 = Evidence(
+        id=uuid.uuid4(),
+        investigation_id=inv.id,
+        source_type=EvidenceSourceType.CODE,
+        source_id="src/session.py",
+        title="Code: src/session.py",
+        snippet="def session(): pass",
+        confidence=1.0,
+    )
+    db_session.add_all([ev1, ev2])
+    await db_session.flush()
+    # Rewrite claims to cite real evidence UUIDs (one supported, one unchecked).
+    inv.claims = [
+        {
+            "id": "claim-1",
+            "classification": "fact",
+            "statement": "Supported claim",
+            "evidence_ids": [str(ev1.id)],
+            "support_status": "supported",
+            "confidence": 0.9,
+        },
+        {
+            "id": "claim-2",
+            "classification": "fact",
+            "statement": "Unverified cited claim",
+            "evidence_ids": [str(ev2.id)],
+            "support_status": "not_checked",
+            "confidence": 0.8,
+        },
+        {
+            "id": "claim-3",
+            "classification": "inference",
+            "statement": "Uncited inference",
+            "evidence_ids": [],
+            "support_status": "not_checked",
+            "confidence": 0.5,
+        },
+    ]
+    await db_session.commit()
+
+    expected = (
+        "Investigation of 'Refactor auth flow' completed with 3 claims "
+        "(2 cited, 1 supported, 2 unverified) across 2 evidence items."
+    )
+
+    detail = await client.get(f"/api/v1/investigations/{inv.id}")
+    assert detail.status_code == 200
+    assert detail.json()["summary"] == expected
+    assert "verified claims" not in detail.json()["summary"]
+
+    listing = await client.get(f"/api/v1/investigations/repository/{repo.id}")
+    assert listing.status_code == 200
+    legacy_row = next(item for item in listing.json() if item["id"] == str(inv.id))
+    assert legacy_row["summary"] == expected
+
+    proj_md = await client.get(f"/api/v1/investigations/{inv.id}/projection?format=markdown")
+    assert proj_md.status_code == 200
+    md_text = proj_md.json()["content_text"]
+    assert "verified claims" not in md_text
+
+    proj_json = await client.get(f"/api/v1/investigations/{inv.id}/projection?format=json")
+    assert proj_json.status_code == 200
+    import json
+
+    assert "verified claims" not in json.dumps(proj_json.json())
 
 
 @pytest.mark.asyncio
