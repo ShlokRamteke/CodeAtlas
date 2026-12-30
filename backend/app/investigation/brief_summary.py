@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Iterable
+
+from sqlalchemy import text
 
 LEGACY_EVIDENCE_REF = re.compile(r"^ev-[\w-]*?(\d+)$")
 
@@ -62,3 +65,51 @@ def build_brief_summary(
         f"Investigation of '{query}' completed with {len(claim_list)} claims "
         f"({', '.join(parts)}) across {len(evidence_list)} evidence {item_label}."
     )
+
+
+def backfill_investigation_summaries(connection: Any) -> int:
+    """Rewrite stored summaries for completed/recorded investigations from claims+evidence.
+
+    Idempotent: only rows whose derived summary differs are updated. Expects a
+    synchronous SQLAlchemy Connection (e.g. Alembic op.get_bind()).
+    """
+    rows = connection.execute(
+        text(
+            "SELECT id, query, claims, summary FROM investigations "
+            "WHERE summary IS NOT NULL OR status = 'COMPLETED'"
+        )
+    ).fetchall()
+    if not rows:
+        return 0
+
+    evidence_rows = connection.execute(
+        text("SELECT id, source_id, investigation_id FROM evidence")
+    ).fetchall()
+    evidence_by_investigation: dict[str, list[dict[str, Any]]] = {}
+    for ev_id, source_id, investigation_id in evidence_rows:
+        evidence_by_investigation.setdefault(str(investigation_id), []).append(
+            {"id": ev_id, "source_id": source_id}
+        )
+
+    updated = 0
+    for inv_id, query, raw_claims, current_summary in rows:
+        claims = raw_claims
+        if isinstance(claims, str):
+            try:
+                claims = json.loads(claims)
+            except ValueError:
+                claims = []
+        if not isinstance(claims, list):
+            claims = []
+        summary = build_brief_summary(
+            query or "",
+            claims,
+            evidence_by_investigation.get(str(inv_id), []),
+        )
+        if summary != current_summary:
+            connection.execute(
+                text("UPDATE investigations SET summary = :summary WHERE id = :id"),
+                {"summary": summary, "id": inv_id},
+            )
+            updated += 1
+    return updated
