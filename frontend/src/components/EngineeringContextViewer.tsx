@@ -19,6 +19,8 @@ import {
   fetchDesignConstraints,
   searchEngineeringContext,
 } from "@/lib/api";
+import { humanTitle } from "@/lib/humanText";
+import { HumanText } from "./HumanText";
 import {
   BookOpen,
   FileText,
@@ -469,9 +471,11 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                       {c.category}
                     </span>
                   </div>
-                  <p className="text-xs font-medium text-ink line-clamp-1">{c.title}</p>
+                  <p className="text-xs font-medium text-ink line-clamp-1">
+                    {humanTitle(c.title, c.statement)}
+                  </p>
                   <p className="text-2xs text-ink-dim line-clamp-2 italic">
-                    "{c.statement}"
+                    "<HumanText text={c.statement} />"
                   </p>
                   <div className="text-3xs text-ink-dim font-mono pt-1">
                     {c.sourcePath}:{c.lineStart}
@@ -528,7 +532,9 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                 className="w-full text-left bg-panel hover:bg-well border border-rule hover:border-silt/40 rounded-none p-4 cursor-pointer transition space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h4 className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">{adr.title}</h4>
+                  <h4 className="min-w-0 flex-1 break-words text-sm font-semibold text-ink">
+                    {humanTitle(adr.title, adr.summary)}
+                  </h4>
                   <span
                     className={`text-3xs px-2 py-0.5 rounded-sm border uppercase whitespace-nowrap ${getStatusBadge(
                       adr.status
@@ -538,7 +544,9 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                   </span>
                 </div>
                 {adr.summary && (
-                  <p className="break-words text-xs text-ink-dim line-clamp-2">{adr.summary}</p>
+                  <p className="break-words text-xs text-ink-dim line-clamp-2">
+                    <HumanText text={adr.summary} />
+                  </p>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-dim pt-1 border-t border-rule-soft font-mono">
                   <span className="break-all">{adr.path}</span>
@@ -623,7 +631,9 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                     >
                       {c.level.replace("_", " ")}
                     </span>
-                    <span className="text-xs font-semibold text-ink">{c.title}</span>
+                    <span className="text-xs font-semibold text-ink">
+                      {humanTitle(c.title, c.statement)}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-2xs px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim flex items-center gap-1.5 capitalize font-mono">
@@ -637,7 +647,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                 </div>
 
                 <div className="text-xs text-ink-dim bg-well p-2.5 rounded-sm border border-rule-soft">
-                  {c.statement}
+                  <HumanText text={c.statement} />
                 </div>
 
                 <div className="flex items-center justify-between text-2xs text-ink-dim font-mono pt-1">
@@ -714,7 +724,9 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold">{d.title}</span>
+                    <span className="min-w-0 flex-1 truncate text-xs font-semibold">
+                      {humanTitle(d.title)}
+                    </span>
                     <span className="text-3xs px-1.5 py-0.5 rounded-sm bg-panel-2 text-ink-dim uppercase font-mono">
                       {d.docType}
                     </span>
@@ -745,7 +757,7 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                 <div className="border-b border-rule pb-3 flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-base font-bold text-ink">
-                      {selectedDocDetail.title}
+                      {humanTitle(selectedDocDetail.title)}
                     </h3>
                     <p className="text-xs text-ink-dim font-mono mt-0.5">
                       {selectedDocDetail.path}
@@ -788,8 +800,12 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                             {c.level.replace("_", " ")}
                           </span>
                           <div className="flex-1">
-                            <span className="font-medium text-ink">{c.title}: </span>
-                            <span className="text-ink-dim">{c.statement}</span>
+                            <span className="font-medium text-ink">
+                              {humanTitle(c.title, c.statement)}:{" "}
+                            </span>
+                            <span className="text-ink-dim">
+                              <HumanText text={c.statement} />
+                            </span>
                           </div>
                         </div>
                       ))}
@@ -878,14 +894,16 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                             >
                               {c.level}
                             </span>
-                            <span className="text-xs font-semibold text-ink">{c.title}</span>
+                            <span className="text-xs font-semibold text-ink">
+                              {humanTitle(c.title, c.statement)}
+                            </span>
                           </div>
                           <span className="text-3xs text-verd font-mono">
                             score: {c.relevance_score}
                           </span>
                         </div>
                         <p className="text-xs text-ink-dim bg-well p-2 rounded-sm">
-                          {c.statement}
+                          <HumanText text={c.statement} />
                         </p>
                         <div className="text-3xs text-ink-dim font-mono">
                           {c.source_path}:{c.line_start}
@@ -923,12 +941,16 @@ export function EngineeringContextViewer({ repositoryId }: EngineeringContextVie
                         className="w-full bg-panel hover:bg-well border border-rule rounded-sm p-3 cursor-pointer text-left transition space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="min-w-0 break-words text-xs font-semibold text-ink">{d.title}</span>
+                          <span className="min-w-0 break-words text-xs font-semibold text-ink">
+                            {humanTitle(d.title)}
+                          </span>
                           <span className="text-3xs text-verd font-mono">
                             score: {d.relevance_score}
                           </span>
                         </div>
-                        <p className="break-words text-xs text-ink-dim line-clamp-2">{d.summary}</p>
+                        <p className="break-words text-xs text-ink-dim line-clamp-2">
+                          <HumanText text={d.summary} />
+                        </p>
                         <div className="break-all text-3xs text-ink-dim font-mono">{d.path}</div>
                       </div>
                     ))}

@@ -747,7 +747,11 @@ async def get_component_detail(
 
         indexer = GitHistoryIndexer()
         hist = await indexer.get_component_history(repository_id, target_comp.path, db)
-        origin_commit = hist.get("introducing_commit")
+        introducing = hist.get("introducing_commit")
+        if isinstance(introducing, dict):
+            origin_commit = introducing.get("commit_hash")
+        elif isinstance(introducing, str):
+            origin_commit = introducing
     except Exception:
         pass
 

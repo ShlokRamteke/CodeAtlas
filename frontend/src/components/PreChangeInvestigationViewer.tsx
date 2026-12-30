@@ -70,6 +70,8 @@ import {
 } from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
 import { copyText } from "@/lib/clipboard";
+import { humanPlainText, humanTitle } from "@/lib/humanText";
+import { HumanText } from "./HumanText";
 
 interface PreChangeInvestigationViewerProps {
   repository: Repository;
@@ -585,7 +587,9 @@ export function PreChangeInvestigationViewer({
         const gov = (inv.governing_status || inv.governingStatus || "governing").toLowerCase();
         const lvl = (inv.level || "must").toLowerCase();
         if (gov === "governing" && (lvl === "must" || lvl === "must_not")) {
-          checklist.push(`Verify compliance with governing invariant: ${inv.statement}`);
+          checklist.push(
+            `Verify compliance with governing invariant: ${humanPlainText(inv.statement)}`
+          );
         }
       }
       if (hasDirectConflicts && overlappingPrs.length > 0) {
@@ -2517,7 +2521,7 @@ export function PreChangeInvestigationViewer({
                                       <div className="text-2xs text-ink-dim flex items-center gap-1">
                                         <BookOpen className="w-3 h-3 text-ink-dim" />
                                         <span className="font-medium text-ink-dim">
-                                          {docTitle}
+                                          {humanTitle(docTitle)}
                                         </span>
                                         {docPath && (
                                           <span className="text-ink-dim font-mono text-2xs">
@@ -2531,11 +2535,11 @@ export function PreChangeInvestigationViewer({
                                   <div className="space-y-1">
                                     {title && (
                                       <div className="text-xs font-semibold text-ink">
-                                        {title}
+                                        {humanTitle(title, statement)}
                                       </div>
                                     )}
                                     <div className="p-2.5 rounded-sm bg-panel border border-rule font-mono text-xs text-ochre">
-                                      {statement}
+                                      <HumanText text={statement} />
                                     </div>
                                   </div>
 
@@ -2545,7 +2549,7 @@ export function PreChangeInvestigationViewer({
                                         Rationale:
                                       </span>
                                       <span className="text-2xs leading-relaxed">
-                                        {rationale}
+                                        <HumanText text={rationale} />
                                       </span>
                                     </div>
                                   )}

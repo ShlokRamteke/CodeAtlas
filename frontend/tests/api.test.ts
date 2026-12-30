@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatApiErrorDetail, waitForIndexingJob } from "../src/lib/api";
+import {
+  fetchRepositoriesWithStatus,
+  formatApiErrorDetail,
+  waitForIndexingJob,
+} from "../src/lib/api";
 
 const JOB = {
   id: "job-1",
@@ -17,6 +21,15 @@ function okResponse(body: unknown): Response {
   return {
     ok: true,
     json: async () => body,
+  } as Response;
+}
+
+function statusResponse(status: number, body: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => JSON.stringify(body),
   } as Response;
 }
 
@@ -89,4 +102,44 @@ test("waitForIndexingJob returns null when aborted instead of hanging", async ()
     }
   );
   assert.equal(calls, 1);
+});
+
+test("fetchRepositoriesWithStatus distinguishes 401 from other failures", async () => {
+  await withFetch(
+    async () => statusResponse(401, { detail: "Authentication required." }),
+    async () => {
+      const result = await fetchRepositoriesWithStatus();
+      assert.deepEqual(result.repositories, []);
+      assert.equal(result.error, "unauthorized");
+      assert.match(result.message || "", /Sign in/i);
+    }
+  );
+  await withFetch(
+    async () => statusResponse(500, { detail: "database offline" }),
+    async () => {
+      const result = await fetchRepositoriesWithStatus();
+      assert.equal(result.error, "request_failed");
+      assert.equal(result.message, "database offline");
+    }
+  );
+  await withFetch(
+    async () => {
+      throw new Error("network down");
+    },
+    async () => {
+      const result = await fetchRepositoriesWithStatus();
+      assert.equal(result.error, "request_failed");
+      assert.equal(result.message, "network down");
+    }
+  );
+});
+
+test("fetchRepositoriesWithStatus maps an empty repository list as success", async () => {
+  await withFetch(
+    async () => statusResponse(200, []),
+    async () => {
+      const result = await fetchRepositoriesWithStatus();
+      assert.deepEqual(result, { repositories: [], error: null, message: null });
+    }
+  );
 });

@@ -29,7 +29,8 @@ developer understand a proposed change before implementation.
 - **Frontend UI hardening (2026-12-30)**:
   - Hardened API error surfacing (FastAPI validation detail formatting), re-index/GitHub connect/index failures, and transient indexing-poll tolerance; added abort/stale-response guards and double-submit guards across repository views, searches, filters, modals, and investigation flows.
   - Added clipboard fallback (`frontend/src/lib/clipboard.ts`) and safe link filtering (`frontend/src/lib/safeHref.ts`); switched Mermaid to `securityLevel: "strict"`; added live-region/alert roles, modal focus restore and Escape handling, keyboard-accessible controls replacing click-only spans/divs; fixed literal `&bull;`, download revoke timing, and loading-state resets.
-  - Tests: added API error, clipboard, and safeHref tests; `bun run typecheck`, `bun run test` (33 passed), `bun run build` pass; Impeccable detector `--changed` clean.
+  - Follow-up fixes: component-overview endpoint now returns `origin_commit` as a hash (previously a dict caused HTTP 500); component detail modal traps Tab and exposes tablist/tab/tabpanel semantics; extracted constraints/invariants render cleaned inline markdown (`HumanText`/`humanTitle`, pipes/blockquotes/emoji stripped); repository load failures distinguish sign-in required from request failures with Retry; CORS headers now cover rate-limited 429 responses.
+  - Tests: added API error, clipboard, safeHref, and humanText tests; `bun run typecheck`, `bun run test` (41 passed), `bun run build` pass; backend `pytest` 325 passed, `ruff check` clean; Impeccable detector `--changed` clean.
   - Open follow-ups from the UI critique remain: verified-claims header contradiction, repository switcher cap (50 of 61), and list pagination/truncation disclosures.
 
 - **Roadmap update — Grounding & Decision-Model Value (2026-12-25)**:

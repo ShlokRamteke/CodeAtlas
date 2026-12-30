@@ -18,6 +18,8 @@ import {
   connectGitHubRepository,
   fetchHealth,
   fetchRepositories,
+  fetchRepositoriesWithStatus,
+  type RepositoriesLoadError,
   reindexRepository,
   waitForIndexingJob,
 } from "@/lib/api";
@@ -40,6 +42,10 @@ export default function Home() {
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reposLoadError, setReposLoadError] = useState<{
+    kind: RepositoriesLoadError;
+    message: string;
+  } | null>(null);
   const [reindexing, setReindexing] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
 
@@ -51,26 +57,44 @@ export default function Home() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const reindexAbortRef = useRef<AbortController | null>(null);
+  const loadRequestRef = useRef(0);
+
+  async function loadData() {
+    const requestId = ++loadRequestRef.current;
+    setLoading(true);
+    setReposLoadError(null);
+    try {
+      const [h, result] = await Promise.all([fetchHealth(), fetchRepositoriesWithStatus()]);
+      if (requestId !== loadRequestRef.current) return;
+      setHealth(h);
+      setRepositories(result.repositories);
+      if (result.error) {
+        setReposLoadError({
+          kind: result.error,
+          message:
+            result.message ||
+            (result.error === "unauthorized"
+              ? "Sign in required."
+              : "Could not load repositories."),
+        });
+      } else if (result.repositories.length > 0) {
+        setSelectedRepo((prev) =>
+          prev && result.repositories.some((r) => r.id === prev.id)
+            ? prev
+            : result.repositories[0]
+        );
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    let cancelled = false;
-    async function loadData() {
-      try {
-        const [h, repos] = await Promise.all([fetchHealth(), fetchRepositories()]);
-        if (cancelled) return;
-        setHealth(h);
-        setRepositories(repos);
-        if (repos.length > 0) {
-          setSelectedRepo(repos[0]);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
     loadData();
     return () => {
-      cancelled = true;
+      loadRequestRef.current += 1;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -431,6 +455,34 @@ export default function Home() {
         ) : loading ? (
           <div className="flex min-h-[50vh] items-center justify-center">
             <Lamp tone="ochre" pulse label="Reading the API" />
+          </div>
+        ) : reposLoadError ? (
+          <div className="mx-auto flex min-h-[40vh] max-w-xl items-center justify-center">
+            <div
+              role="alert"
+              className="w-full border border-iron/30 bg-panel px-5 py-4 space-y-2"
+            >
+              <h2 className="text-base font-semibold text-ink">
+                {reposLoadError.kind === "unauthorized"
+                  ? "Sign in required"
+                  : "Could not load repositories"}
+              </h2>
+              <p className="text-xs text-ink-dim">{reposLoadError.message}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {reposLoadError.kind === "unauthorized" && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIntakeOpen(true)}
+                  >
+                    Sign in with GitHub
+                  </Button>
+                )}
+                <Button variant="quiet" size="sm" onClick={loadData} disabled={loading}>
+                  Retry
+                </Button>
+              </div>
+            </div>
           </div>
         ) : (
           <Intake

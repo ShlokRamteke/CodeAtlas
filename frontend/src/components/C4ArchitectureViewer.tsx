@@ -24,6 +24,7 @@ import {
 import type { C4ArchitectureExport } from "@codeatlas/contracts";
 import { fetchRepositoryC4Architecture, exportRepositoryArchitectureUrl } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
+import { HumanText } from "./HumanText";
 import { MermaidViewer } from "./MermaidViewer";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -539,7 +540,9 @@ export function C4ArchitectureViewer({
                         {c.priority || "MUST"}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 leading-relaxed">{c.constraint_text || c.statement}</td>
+                    <td className="py-2.5 px-3 leading-relaxed">
+                      <HumanText text={c.constraint_text || c.statement} />
+                    </td>
                     <td className="py-2.5 px-3 font-mono text-2xs text-ink-faint">
                       {c.source_doc_path || "Repository Invariant"}
                     </td>

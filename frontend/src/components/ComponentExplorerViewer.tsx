@@ -111,6 +111,16 @@ export function ComponentExplorerViewer({
   const [symbolSearch, setSymbolSearch] = useState("");
   const [copiedSymbol, setCopiedSymbol] = useState<string | null>(null);
   const modalCloseRef = useRef<HTMLButtonElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const detailTabs = useMemo(
+    () =>
+      [
+        { id: "symbols", label: "AST Symbols" },
+        { id: "dependencies", label: "Callers & Dependencies" },
+        { id: "files", label: "Contained Files" },
+      ] as const,
+    []
+  );
 
   const components = architecture.majorComponents || [];
 
@@ -227,13 +237,45 @@ export function ComponentExplorerViewer({
     };
   }, [inspectingComponent, repository.id, detailReload]);
 
-  // Close the detail modal with Escape and restore focus to its trigger.
+  // Close with Escape, trap Tab inside the dialog, and restore focus on close.
   useEffect(() => {
     if (!inspectingComponent) return;
     const previousFocus = document.activeElement as HTMLElement | null;
     modalCloseRef.current?.focus();
+    function getFocusable(): HTMLElement[] {
+      const root = modalRef.current;
+      if (!root) return [];
+      return Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+    }
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") setInspectingComponent(null);
+      if (e.key === "Escape") {
+        setInspectingComponent(null);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = getFocusable();
+      const root = modalRef.current;
+      if (items.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!root?.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -241,6 +283,19 @@ export function ComponentExplorerViewer({
       previousFocus?.focus?.();
     };
   }, [inspectingComponent]);
+
+  function handleDetailTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    e.preventDefault();
+    let next = index;
+    if (e.key === "ArrowLeft") next = (index - 1 + detailTabs.length) % detailTabs.length;
+    else if (e.key === "ArrowRight") next = (index + 1) % detailTabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = detailTabs.length - 1;
+    const tab = detailTabs[next];
+    setDetailTab(tab.id);
+    document.getElementById(`component-tab-${tab.id}`)?.focus();
+  }
 
   const handleCopy = async (text: string, id: string) => {
     if (!(await copyText(text))) return;
@@ -690,6 +745,7 @@ export function ComponentExplorerViewer({
       {inspectingComponent && (
         <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4">
           <div
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="component-detail-title"
@@ -740,44 +796,60 @@ export function ComponentExplorerViewer({
             </div>
 
             {/* Modal Tabs Bar */}
-            <div className="px-5 pt-3 border-b border-rule flex items-center gap-4 text-xs font-medium bg-panel">
-              <button
-                onClick={() => setDetailTab("symbols")}
-                className={`pb-2 border-b-2 flex items-center gap-1.5 transition ${
-                  detailTab === "symbols"
-                    ? "border-ochre text-ochre"
-                    : "border-transparent text-ink-dim hover:text-ink"
-                }`}
-              >
-                <Code2 className="w-3.5 h-3.5" />
-                AST Symbols ({detailData?.symbols.length || inspectingComponent.symbolCount})
-              </button>
-              <button
-                onClick={() => setDetailTab("dependencies")}
-                className={`pb-2 border-b-2 flex items-center gap-1.5 transition ${
-                  detailTab === "dependencies"
-                    ? "border-ochre text-ochre"
-                    : "border-transparent text-ink-dim hover:text-ink"
-                }`}
-              >
-                <GitFork className="w-3.5 h-3.5" />
-                Callers &amp; Dependencies
-              </button>
-              <button
-                onClick={() => setDetailTab("files")}
-                className={`pb-2 border-b-2 flex items-center gap-1.5 transition ${
-                  detailTab === "files"
-                    ? "border-ochre text-ochre"
-                    : "border-transparent text-ink-dim hover:text-ink"
-                }`}
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Contained Files ({detailData?.files.length || inspectingComponent.files?.length || 0})
-              </button>
+            <div
+              role="tablist"
+              aria-label="Component detail views"
+              className="px-5 pt-3 border-b border-rule flex items-center gap-4 text-xs font-medium bg-panel"
+            >
+              {detailTabs.map((tab, index) => {
+                const active = detailTab === tab.id;
+                const count =
+                  tab.id === "symbols"
+                    ? detailData?.symbols.length || inspectingComponent.symbolCount
+                    : tab.id === "files"
+                      ? detailData?.files.length || inspectingComponent.files?.length || 0
+                      : null;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`component-tab-${tab.id}`}
+                    aria-selected={active}
+                    aria-controls="component-tabpanel"
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setDetailTab(tab.id)}
+                    onKeyDown={(e) => handleDetailTabKeyDown(e, index)}
+                    className={`pb-2 border-b-2 flex items-center gap-1.5 transition ${
+                      active
+                        ? "border-ochre text-ochre"
+                        : "border-transparent text-ink-dim hover:text-ink"
+                    }`}
+                  >
+                    {tab.id === "symbols" ? (
+                      <Code2 className="w-3.5 h-3.5" />
+                    ) : tab.id === "dependencies" ? (
+                      <GitFork className="w-3.5 h-3.5" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5" />
+                    )}
+                    {tab.id === "symbols"
+                      ? `AST Symbols (${count})`
+                      : tab.id === "files"
+                        ? `Contained Files (${count})`
+                        : tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            <div
+              role="tabpanel"
+              id="component-tabpanel"
+              aria-labelledby={`component-tab-${detailTab}`}
+              className="flex-1 overflow-y-auto p-5 space-y-4"
+            >
               {loadingDetail ? (
                 <div className="py-16 text-center flex flex-col items-center justify-center space-y-3">
                   <RefreshCw className="w-7 h-7 text-ochre animate-spin" />
@@ -808,6 +880,7 @@ export function ComponentExplorerViewer({
                     <Search className="w-3.5 h-3.5 text-ink-dim absolute left-3 top-2.5" />
                     <input
                       type="text"
+                      aria-label="Filter symbols in this component"
                       placeholder="Filter symbols in this component..."
                       value={symbolSearch}
                       onChange={(e) => setSymbolSearch(e.target.value)}

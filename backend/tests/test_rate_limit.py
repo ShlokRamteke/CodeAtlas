@@ -51,10 +51,11 @@ async def test_rate_limit_middleware_returns_429(client: AsyncClient, fake_redis
     monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
     monkeypatch.setattr(settings, "RATE_LIMIT_REQUESTS_PER_MINUTE", 2)
     monkeypatch.setattr(settings, "RATE_LIMIT_WINDOW_SECONDS", 60)
+    origin = {"Origin": "http://localhost:3000"}
 
-    first = await client.get("/api/v1/repositories/")
-    second = await client.get("/api/v1/repositories/")
-    third = await client.get("/api/v1/repositories/")
+    first = await client.get("/api/v1/repositories/", headers=origin)
+    second = await client.get("/api/v1/repositories/", headers=origin)
+    third = await client.get("/api/v1/repositories/", headers=origin)
 
     assert first.status_code == 200
     assert second.status_code == 200
@@ -62,6 +63,7 @@ async def test_rate_limit_middleware_returns_429(client: AsyncClient, fake_redis
     assert third.headers["retry-after"]
     assert third.headers["x-ratelimit-limit"] == "2"
     assert third.headers["x-ratelimit-remaining"] == "0"
+    assert third.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
 async def test_rate_limiter_fails_open_without_redis(client: AsyncClient, monkeypatch):

@@ -104,15 +104,48 @@ function mapRepository(data: any): Repository {
   };
 }
 
-export async function fetchRepositories(): Promise<Repository[]> {
+export type RepositoriesLoadError = "unauthorized" | "request_failed";
+
+export interface RepositoriesLoadResult {
+  repositories: Repository[];
+  error: RepositoriesLoadError | null;
+  message: string | null;
+}
+
+export async function fetchRepositoriesWithStatus(): Promise<RepositoriesLoadResult> {
   try {
     const res = await apiFetch(`${API_BASE}/api/v1/repositories/`, { cache: "no-store" });
-    if (!res.ok) return [];
+    if (res.status === 401 || res.status === 403) {
+      return {
+        repositories: [],
+        error: "unauthorized",
+        message: "Your session may have expired. Sign in with GitHub, then retry.",
+      };
+    }
+    if (!res.ok) {
+      return {
+        repositories: [],
+        error: "request_failed",
+        message: await readApiError(res, "Could not load repositories."),
+      };
+    }
     const data = await res.json();
-    return Array.isArray(data) ? data.map(mapRepository) : [];
-  } catch (error) {
-    return [];
+    return {
+      repositories: Array.isArray(data) ? data.map(mapRepository) : [],
+      error: null,
+      message: null,
+    };
+  } catch (error: any) {
+    return {
+      repositories: [],
+      error: "request_failed",
+      message: error?.message || "Could not reach the API.",
+    };
   }
+}
+
+export async function fetchRepositories(): Promise<Repository[]> {
+  return (await fetchRepositoriesWithStatus()).repositories;
 }
 
 export async function connectGitHubRepository(
