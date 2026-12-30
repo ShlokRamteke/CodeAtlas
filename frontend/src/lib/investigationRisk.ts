@@ -240,6 +240,47 @@ export function claimSupportStatus(claim: InvestigationClaim): ClaimSupportStatu
   return "not_checked";
 }
 
+export interface ClaimVerificationCounts {
+  totalClaims: number;
+  citedClaims: number;
+  supportedClaims: number;
+  unverifiedClaims: number;
+}
+
+/** Counts shown in the Brief header must match the per-claim badges in the Claims table. */
+export function summarizeClaimVerification(
+  claims: InvestigationClaim[],
+  evidence: EvidenceItem[]
+): ClaimVerificationCounts {
+  let citedClaims = 0;
+  let supportedClaims = 0;
+  for (const claim of claims) {
+    if (resolveClaimEvidence(claim, evidence).length > 0) citedClaims += 1;
+    if (claimSupportStatus(claim) === "supported") supportedClaims += 1;
+  }
+  return {
+    totalClaims: claims.length,
+    citedClaims,
+    supportedClaims,
+    unverifiedClaims: claims.length - supportedClaims,
+  };
+}
+
+export function buildBriefSummary(
+  query: string,
+  counts: ClaimVerificationCounts,
+  evidenceCount: number
+): string {
+  const parts = [`${counts.citedClaims} cited`];
+  if (counts.supportedClaims > 0) parts.push(`${counts.supportedClaims} supported`);
+  parts.push(`${counts.unverifiedClaims} unverified`);
+  const itemLabel = evidenceCount === 1 ? "item" : "items";
+  return (
+    `Investigation of '${query}' completed with ${counts.totalClaims} claims ` +
+    `(${parts.join(", ")}) across ${evidenceCount} evidence ${itemLabel}.`
+  );
+}
+
 function componentRole(component: ComponentOverviewItem): string | null {
   if (component.dominantRole) return String(component.dominantRole).toLowerCase();
 

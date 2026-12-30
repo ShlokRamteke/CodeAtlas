@@ -60,6 +60,7 @@ import { InvestigationEntryFlow } from "./InvestigationEntryFlow";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { claimProvenance, evidenceLink } from "@/lib/evidenceLinks";
 import {
+  buildBriefSummary,
   claimSupportStatus,
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
@@ -67,6 +68,7 @@ import {
   extractClaimGroundingReport,
   formatGroundingReason,
   summarizeClaimConfidence,
+  summarizeClaimVerification,
 } from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
 import { copyText } from "@/lib/clipboard";
@@ -690,6 +692,15 @@ export function PreChangeInvestigationViewer({
     [selectedInv?.claims, selectedInv?.evidence, groundingReport]
   );
 
+  const claimVerification = useMemo(
+    () =>
+      summarizeClaimVerification(
+        selectedInv?.claims || [],
+        selectedInv?.evidence || []
+      ),
+    [selectedInv?.claims, selectedInv?.evidence]
+  );
+
   const unresolvedCitedReasons = useMemo(() => {
     const counts = new Map<string, number>();
     for (const claim of selectedInv?.claims || []) {
@@ -1195,8 +1206,15 @@ export function PreChangeInvestigationViewer({
                     {selectedInv.query}
                   </h3>
                   {selectedInv.summary && (
-                    <p className="text-sm text-ink-dim mt-2 leading-relaxed bg-well p-3.5 rounded-sm border border-rule">
-                      {selectedInv.summary}
+                    <p
+                      className="text-sm text-ink-dim mt-2 leading-relaxed bg-well p-3.5 rounded-sm border border-rule"
+                      data-testid="brief-summary"
+                    >
+                      {buildBriefSummary(
+                        selectedInv.query,
+                        claimVerification,
+                        selectedInv.evidence?.length || 0
+                      )}
                     </p>
                   )}
 

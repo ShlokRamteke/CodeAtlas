@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.investigation.intent import IntentNormalizer, NormalizedChangeIntent
 from app.investigation.llm import MockLLMProvider
-from app.investigation.planner import InvestigationEngine
+from app.investigation.planner import InvestigationEngine, _brief_summary
 from app.investigation.state import (
     InvestigationPlan,
     InvestigationState,
@@ -70,6 +70,67 @@ def test_bounded_model_call_enforcement():
     # Exceeding budget raises RuntimeError
     with pytest.raises(RuntimeError, match="Bounded investigation limit exceeded"):
         state.record_model_call(prompt_tokens=10, completion_tokens=10)
+
+
+def test_brief_summary_counts_cited_and_supported_claims():
+    from app.investigation.state import ClaimClassification, InvestigationClaim
+
+    claims = [
+        InvestigationClaim(
+            id="c1",
+            classification=ClaimClassification.FACT,
+            statement="Supported fact",
+            evidence_ids=["ev-1"],
+            support_status="supported",
+        ),
+        InvestigationClaim(
+            id="c2",
+            classification=ClaimClassification.FACT,
+            statement="Unsupported fact",
+            evidence_ids=["ev-2"],
+            support_status="unsupported",
+        ),
+        InvestigationClaim(
+            id="c3",
+            classification=ClaimClassification.INFERENCE,
+            statement="Cited inference",
+            evidence_ids=["ev-1"],
+            support_status="not_checked",
+        ),
+        InvestigationClaim(
+            id="c4",
+            classification=ClaimClassification.INFERENCE,
+            statement="Uncited inference",
+            evidence_ids=["missing"],
+            support_status="not_checked",
+        ),
+    ]
+    evidence = [{"id": "ev-1"}, {"id": "ev-2"}]
+    assert _brief_summary("Refactor auth", claims, evidence) == (
+        "Investigation of 'Refactor auth' completed with 4 claims "
+        "(3 cited, 1 supported, 3 unverified) across 2 evidence items."
+    )
+
+    unsupported_claims = [
+        InvestigationClaim(
+            id="c1",
+            classification=ClaimClassification.FACT,
+            statement="Cited but unchecked",
+            evidence_ids=["ev-1"],
+        ),
+        InvestigationClaim(
+            id="c2",
+            classification=ClaimClassification.FACT,
+            statement="Uncited",
+            evidence_ids=[],
+        ),
+    ]
+    summary = _brief_summary("Change auth", unsupported_claims, [{"id": "ev-1"}])
+    assert summary == (
+        "Investigation of 'Change auth' completed with 2 claims "
+        "(1 cited, 2 unverified) across 1 evidence item."
+    )
+    assert "verified claims" not in summary
 
 
 @pytest.mark.asyncio
@@ -1242,3 +1303,7 @@ async def test_investigation_verify_clef_semantic_groundedness(
 
     brief = await engine.synthesize(state, db_session)
     assert any("claim-unsupported" in u for u in brief.unknowns)
+    assert brief.summary == (
+        "Investigation of 'Modify AuthService' completed with 2 claims "
+        "(2 cited, 1 supported, 1 unverified) across 1 evidence item."
+    )
