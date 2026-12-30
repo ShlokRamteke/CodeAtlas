@@ -39,6 +39,7 @@ import type {
   ComponentTimelineResponse,
 } from "@codeatlas/contracts";
 import { fetchComponentTimeline, fetchRepositoryTimeline } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 
 export interface HistoricalTimelineViewerProps {
   repository: Repository;
@@ -181,6 +182,7 @@ export function HistoricalTimelineViewer({
   const [timelineData, setTimelineData] = useState<ComponentTimelineResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Filters & display state
   const [selectedEventType, setSelectedEventType] = useState<string>("all");
@@ -232,14 +234,14 @@ export function HistoricalTimelineViewer({
     return () => {
       isMounted = false;
     };
-  }, [repository.id, selectedPath]);
+  }, [repository.id, selectedPath, reloadKey]);
 
   const toggleExpand = (id: string) => {
     setExpandedEvents((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard?.writeText(text);
+  const handleCopy = async (text: string, id: string) => {
+    if (!(await copyText(text))) return;
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -567,10 +569,19 @@ export function HistoricalTimelineViewer({
               return (
                 <div
                   key={v.month}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
                   onClick={() =>
                     setSelectedMonth(isSelected ? null : v.month)
                   }
-                  className={`p-2 rounded-sm cursor-pointer transition flex flex-col justify-between border ${
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedMonth(isSelected ? null : v.month);
+                    }
+                  }}
+                  className={`p-2 rounded-sm cursor-pointer text-left transition flex flex-col justify-between border ${
                     isSelected
                       ? "bg-ochre/20 border-ochre/70"
                       : "bg-panel border-rule hover:border-ink-faint"
@@ -738,12 +749,20 @@ export function HistoricalTimelineViewer({
           </p>
         </div>
       ) : error ? (
-        <div className="py-12 text-center bg-panel rounded-none border border-rule">
-          <History className="w-8 h-8 text-ink-faint mx-auto mb-2" />
+        <div role="alert" className="py-12 text-center bg-panel rounded-none border border-rule space-y-3">
+          <History className="w-8 h-8 text-ink-faint mx-auto" />
           <p className="text-ink-dim text-sm">{error}</p>
-          <p className="text-xs text-ink-faint mt-1">
+          <p className="text-xs text-ink-faint">
             Select another component or check if Git commits and documentation are indexed.
           </p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-panel-2 hover:bg-rule text-xs text-ink-dim rounded-sm transition"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Try again
+          </button>
         </div>
       ) : filteredMilestones.length === 0 ? (
         <div className="py-12 text-center bg-panel rounded-none border border-rule space-y-3">
@@ -783,7 +802,7 @@ export function HistoricalTimelineViewer({
                 <div className="p-4 rounded-none bg-panel border border-rule hover:border-rule transition space-y-3">
                   {/* Header Row */}
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm text-2xs font-semibold ${cfg.badgeBg} ${cfg.badgeText} border ${cfg.border}`}
@@ -792,7 +811,7 @@ export function HistoricalTimelineViewer({
                           {cfg.label}
                         </span>
 
-                        <span className="text-sm font-semibold text-ink leading-snug">
+                        <span className="break-words text-sm font-semibold text-ink leading-snug">
                           {milestone.title}
                         </span>
                       </div>
@@ -866,7 +885,7 @@ export function HistoricalTimelineViewer({
 
                   {/* Summary / Message Preview */}
                   {milestone.summary && (
-                    <div className="text-xs text-ink-dim leading-relaxed font-sans">
+                    <div className="break-words text-xs text-ink-dim leading-relaxed font-sans">
                       {isExpanded ? (
                         <p className="whitespace-pre-wrap">{milestone.summary}</p>
                       ) : (
@@ -897,15 +916,16 @@ export function HistoricalTimelineViewer({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-2xs text-ink-faint font-medium">Touched Files:</span>
                         {milestone.touchedFiles.map((file, fIdx) => (
-                          <span
+                          <button
                             key={`f-${fIdx}`}
+                            type="button"
                             onClick={() => onInvestigateFiles && onInvestigateFiles([file], milestone.title)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-well hover:bg-ochre/10 hover:text-ochre-bright border border-rule text-3xs font-mono text-ink-dim transition cursor-pointer"
+                            className="inline-flex max-w-full items-center gap-1 truncate px-2 py-0.5 rounded-sm bg-well hover:bg-ochre/10 hover:text-ochre-bright border border-rule text-3xs font-mono text-ink-dim transition cursor-pointer"
                             title={`Investigate changes on ${file}`}
                           >
-                            <FileCode className="w-2.5 h-2.5 text-ink-faint" />
+                            <FileCode className="w-2.5 h-2.5 shrink-0 text-ink-faint" />
                             {file}
-                          </span>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -919,29 +939,31 @@ export function HistoricalTimelineViewer({
                       {/* Linked PRs */}
                       {milestone.linkedPullRequests &&
                         milestone.linkedPullRequests.map((pr, prIdx) => (
-                          <span
+                          <button
                             key={`pr-${prIdx}`}
+                            type="button"
                             onClick={() => onNavigateToPR && onNavigateToPR(pr.pr_number)}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-silt/10 hover:bg-silt/10 text-silt border border-silt/30 text-2xs font-mono cursor-pointer transition"
                             title={`PR #${pr.pr_number} (${pr.link_type})`}
                           >
                             <GitPullRequest className="w-3 h-3 text-silt" />
                             PR #{pr.pr_number}
-                          </span>
+                          </button>
                         ))}
 
                       {/* Linked Issues */}
                       {milestone.linkedIssues &&
                         milestone.linkedIssues.map((iss, issIdx) => (
-                          <span
+                          <button
                             key={`iss-${issIdx}`}
+                            type="button"
                             onClick={() => onNavigateToIssue && onNavigateToIssue(iss.issue_number)}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-verd/10 hover:bg-verd/10 text-verd border border-verd/30 text-2xs font-mono cursor-pointer transition"
                             title={`Issue #${iss.issue_number} (${iss.link_type})`}
                           >
                             <CircleDot className="w-3 h-3 text-verd" />
                             Issue #{iss.issue_number}
-                          </span>
+                          </button>
                         ))}
 
                       {/* Linked ADRs */}

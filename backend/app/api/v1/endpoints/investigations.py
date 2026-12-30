@@ -23,10 +23,11 @@ from app.investigation import (
     IntentNormalizer,
     InvestigationEngine,
 )
+from app.investigation.brief_summary import build_brief_summary
 from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.distillation import GLOBAL_OMISSION_REGISTRY, TokenBudgetDistiller
 from app.models.dependency import CodeDependency
-from app.models.investigation import Investigation
+from app.models.investigation import Investigation, InvestigationStatus
 from app.schemas.investigation import (
     ChangeDecompositionReportSchema,
     CodeOwnershipReportSchema,
@@ -46,11 +47,24 @@ from app.tenancy.usage import assert_within_budget, record_investigation_usage
 router = APIRouter(dependencies=[Depends(authorize_tenant_path)])
 
 
+def _investigation_summary(inv: Investigation) -> Optional[str]:
+    """Recompute honest counts from claims/evidence so legacy stored summaries are not served."""
+    if inv.claims or inv.status == InvestigationStatus.COMPLETED:
+        return build_brief_summary(inv.query, inv.claims or [], inv.evidence or [])
+    return inv.summary
+
+
+def _investigation_read(inv: Investigation) -> InvestigationRead:
+    return InvestigationRead.model_validate(inv).model_copy(
+        update={"summary": _investigation_summary(inv)}
+    )
+
+
 @router.get("/repository/{repository_id}", response_model=list[InvestigationRead])
 async def list_repository_investigations(
     repository_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-) -> list[Investigation]:
+) -> list[InvestigationRead]:
     query = (
         select(Investigation)
         .where(Investigation.repository_id == repository_id)
@@ -58,7 +72,7 @@ async def list_repository_investigations(
         .order_by(Investigation.created_at.desc())
     )
     result = await db.execute(query)
-    return list(result.scalars().all())
+    return [_investigation_read(inv) for inv in result.scalars().all()]
 
 
 @router.post("", response_model=InvestigationRead, status_code=status.HTTP_201_CREATED)
@@ -90,7 +104,7 @@ async def create_investigation(
 async def get_investigation(
     investigation_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-) -> Investigation:
+) -> InvestigationRead:
     query = (
         select(Investigation)
         .where(Investigation.id == investigation_id)
@@ -103,7 +117,7 @@ async def get_investigation(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Investigation not found",
         )
-    return inv
+    return _investigation_read(inv)
 
 
 @router.post("/preview-intent", response_model=NormalizedChangeIntentSchema)
@@ -405,7 +419,7 @@ def _reconstruct_brief_data(inv: Investigation) -> dict:
         ]
 
     return {
-        "summary": inv.summary or inv.query,
+        "summary": _investigation_summary(inv) or inv.query,
         "intent_summary": inv.answer or inv.query,
         "target_files": target_files,
         "target_symbols": target_symbols,

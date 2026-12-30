@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import type { C4ArchitectureExport } from "@codeatlas/contracts";
 import { fetchRepositoryC4Architecture, exportRepositoryArchitectureUrl } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
+import { HumanText } from "./HumanText";
 import { MermaidViewer } from "./MermaidViewer";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -48,29 +50,39 @@ export function C4ArchitectureViewer({
   const [copiedDiagram, setCopiedDiagram] = useState(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState(false);
   const [expandedContainer, setExpandedContainer] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     async function loadC4() {
       setLoading(true);
       setError(null);
       try {
         const data = await fetchRepositoryC4Architecture(repositoryId, selectedComponent || undefined);
+        if (cancelled) return;
         if (data) {
           setC4Data(data);
           if (data.containers && data.containers.length > 0) {
             setExpandedContainer(data.containers[0].id);
+          } else {
+            setExpandedContainer(null);
           }
         } else {
           setError("Failed to generate C4 architectural export.");
         }
       } catch (err: any) {
-        setError(err.message || "An error occurred fetching C4 architecture.");
+        if (!cancelled) {
+          setError(err?.message || "An error occurred fetching C4 architecture.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadC4();
-  }, [repositoryId, selectedComponent]);
+    return () => {
+      cancelled = true;
+    };
+  }, [repositoryId, selectedComponent, reloadKey]);
 
   const getCurrentDiagramCode = (): string => {
     if (!c4Data || !c4Data.diagrams) return "";
@@ -106,8 +118,8 @@ export function C4ArchitectureViewer({
     }
   };
 
-  const handleCopy = (text: string, setCopied: (v: boolean) => void) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (text: string, setCopied: (v: boolean) => void) => {
+    if (!(await copyText(text))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -125,11 +137,19 @@ export function C4ArchitectureViewer({
 
   if (error || !c4Data) {
     return (
-      <div className="p-8 rounded-none bg-panel border border-rule text-center space-y-3">
+      <div role="alert" className="p-8 rounded-none bg-panel border border-rule text-center space-y-3">
         <div className="text-iron text-sm font-semibold">Architecture Export Unavailable</div>
         <p className="text-xs text-ink-dim max-w-md mx-auto">
           {error || "Unable to extract C4 models for this repository."}
         </p>
+        <button
+          type="button"
+          onClick={() => setReloadKey((key) => key + 1)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-rule bg-panel-2 text-xs font-medium text-ink hover:bg-rule transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Try again
+        </button>
       </div>
     );
   }
@@ -386,19 +406,28 @@ export function C4ArchitectureViewer({
                 }`}
               >
                 <div
-                  className="cursor-pointer"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  className="w-full cursor-pointer text-left"
                   onClick={() => setExpandedContainer(isExpanded ? null : c.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setExpandedContainer(isExpanded ? null : c.id);
+                    }
+                  }}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-sm font-semibold text-ink">{c.name}</span>
-                      <div className="text-2xs font-mono text-ochre mt-0.5">{c.technology}</div>
+                    <div className="min-w-0">
+                      <span className="break-words text-sm font-semibold text-ink">{c.name}</span>
+                      <div className="break-words text-2xs font-mono text-ochre mt-0.5">{c.technology}</div>
                     </div>
-                    <span className="text-3xs uppercase font-bold px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
+                    <span className="shrink-0 text-3xs uppercase font-bold px-2 py-0.5 rounded-sm bg-panel-2 text-ink-dim border border-rule">
                       {c.container_type || c.containerType || "container"}
                     </span>
                   </div>
-                  <p className="text-xs text-ink-dim mt-2">{c.description}</p>
+                  <p className="break-words text-xs text-ink-dim mt-2">{c.description}</p>
                   <div className="flex items-center justify-between text-xs text-ink-dim mt-3 pt-2 border-t border-rule">
                     <span>{c.components ? c.components.length : 0} Components</span>
                     <span className="text-ochre hover:underline">
@@ -511,7 +540,9 @@ export function C4ArchitectureViewer({
                         {c.priority || "MUST"}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 leading-relaxed">{c.constraint_text || c.statement}</td>
+                    <td className="py-2.5 px-3 leading-relaxed">
+                      <HumanText text={c.constraint_text || c.statement} />
+                    </td>
                     <td className="py-2.5 px-3 font-mono text-2xs text-ink-faint">
                       {c.source_doc_path || "Repository Invariant"}
                     </td>

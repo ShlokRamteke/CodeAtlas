@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -18,6 +18,8 @@ import {
   connectGitHubRepository,
   fetchHealth,
   fetchRepositories,
+  fetchRepositoriesWithStatus,
+  type RepositoriesLoadError,
   reindexRepository,
   waitForIndexingJob,
 } from "@/lib/api";
@@ -40,6 +42,10 @@ export default function Home() {
   const [repositories, setRepositories] = useState<Repository[]>([]);
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reposLoadError, setReposLoadError] = useState<{
+    kind: RepositoriesLoadError;
+    message: string;
+  } | null>(null);
   const [reindexing, setReindexing] = useState(false);
   const [intakeOpen, setIntakeOpen] = useState(false);
 
@@ -50,63 +56,111 @@ export default function Home() {
   const [connecting, setConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const reindexAbortRef = useRef<AbortController | null>(null);
+  const loadRequestRef = useRef(0);
+
+  async function loadData() {
+    const requestId = ++loadRequestRef.current;
+    setLoading(true);
+    setReposLoadError(null);
+    try {
+      const [h, result] = await Promise.all([fetchHealth(), fetchRepositoriesWithStatus()]);
+      if (requestId !== loadRequestRef.current) return;
+      setHealth(h);
+      setRepositories(result.repositories);
+      if (result.error) {
+        setReposLoadError({
+          kind: result.error,
+          message:
+            result.message ||
+            (result.error === "unauthorized"
+              ? "Sign in required."
+              : "Could not load repositories."),
+        });
+      } else if (result.repositories.length > 0) {
+        setSelectedRepo((prev) =>
+          prev && result.repositories.some((r) => r.id === prev.id)
+            ? prev
+            : result.repositories[0]
+        );
+      }
+    } finally {
+      if (requestId === loadRequestRef.current) setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function loadData() {
-      const [h, repos] = await Promise.all([fetchHealth(), fetchRepositories()]);
-      setHealth(h);
-      setRepositories(repos);
-      if (repos.length > 0) {
-        setSelectedRepo(repos[0]);
-      }
-      setLoading(false);
-    }
     loadData();
+    return () => {
+      loadRequestRef.current += 1;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    return () => reindexAbortRef.current?.abort();
   }, []);
 
   async function handleReindex() {
-    if (!selectedRepo) return;
+    if (!selectedRepo || reindexing) return;
+    const repo = selectedRepo;
+    reindexAbortRef.current?.abort();
+    const controller = new AbortController();
+    reindexAbortRef.current = controller;
     setReindexing(true);
     setErrorMsg(null);
     setSuccessMsg(null);
 
     try {
-      const job = await reindexRepository(selectedRepo.id);
+      const job = await reindexRepository(repo.id);
       if (!job) throw new Error("Failed to queue re-index.");
+      if (controller.signal.aborted) return;
       setSuccessMsg("Re-index queued. Watching progress...");
 
-      const finished = await waitForIndexingJob(selectedRepo.id, (latest) => {
-        setSuccessMsg(
-          `Re-indexing ${selectedRepo.fullName}: ${latest.stage.replace(
-            /_/g,
-            " "
-          )} (${latest.progress}%)`
-        );
-      });
+      const finished = await waitForIndexingJob(
+        repo.id,
+        (latest) => {
+          if (controller.signal.aborted) return;
+          setSuccessMsg(
+            `Re-indexing ${repo.fullName}: ${latest.stage.replace(
+              /_/g,
+              " "
+            )} (${latest.progress}%)`
+          );
+        },
+        undefined,
+        controller.signal
+      );
 
+      if (controller.signal.aborted) return;
       if (!finished || finished.status !== "complete") {
         throw new Error(finished?.error || "Re-index did not complete.");
       }
 
       const repos = await fetchRepositories();
+      if (controller.signal.aborted) return;
       setRepositories(repos);
-      const updated = repos.find((r) => r.id === selectedRepo.id);
+      const updated = repos.find((r) => r.id === repo.id);
       if (updated) setSelectedRepo(updated);
       setSuccessMsg(
-        `Successfully re-indexed ${selectedRepo.fullName}! (${
+        `Successfully re-indexed ${repo.fullName}! (${
           updated?.symbolCount ?? 0
         } symbols updated)`
       );
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to re-index repository.");
+      if (controller.signal.aborted) return;
+      setErrorMsg(err?.message || "Failed to re-index repository.");
     } finally {
-      setReindexing(false);
+      if (reindexAbortRef.current === controller) {
+        reindexAbortRef.current = null;
+        setReindexing(false);
+      }
     }
   }
 
   async function handleConnectGitHub(e: React.FormEvent) {
     e.preventDefault();
-    if (!githubInput.trim()) return;
+    if (connecting || !githubInput.trim()) return;
 
     setConnecting(true);
     setErrorMsg(null);
@@ -130,7 +184,9 @@ export default function Home() {
         );
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to fetch and parse repository from GitHub.");
+      setErrorMsg(
+        err?.message || "Failed to fetch and parse repository from GitHub."
+      );
     } finally {
       setConnecting(false);
     }
@@ -340,13 +396,20 @@ export default function Home() {
                 </Button>
               </div>
               {errorMsg && (
-                <div className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-2.5 py-2 text-2xs text-iron">
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-2.5 py-2 text-2xs text-iron"
+                >
                   <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
                   <span>{errorMsg}</span>
                 </div>
               )}
               {successMsg && (
-                <div className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-2.5 py-2 text-2xs text-verd">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-2.5 py-2 text-2xs text-verd"
+                >
                   <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" />
                   <span>{successMsg}</span>
                 </div>
@@ -368,17 +431,58 @@ export default function Home() {
         <h1 className="sr-only">CodeAtlas repository investigation</h1>
         {selectedRepo ? (
           <>
+            {errorMsg && !intakeOpen && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 border border-iron/30 bg-iron/10 px-3 py-2 text-2xs text-iron"
+              >
+                <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
             {successMsg && !intakeOpen && (
-              <div className="mb-4 flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd">
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-4 flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-2xs text-verd"
+              >
                 <CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" />
                 <span>{successMsg}</span>
               </div>
             )}
-            <ArchitectureExplorer repository={selectedRepo} />
+            <ArchitectureExplorer key={selectedRepo.id} repository={selectedRepo} />
           </>
         ) : loading ? (
           <div className="flex min-h-[50vh] items-center justify-center">
             <Lamp tone="ochre" pulse label="Reading the API" />
+          </div>
+        ) : reposLoadError ? (
+          <div className="mx-auto flex min-h-[40vh] max-w-xl items-center justify-center">
+            <div
+              role="alert"
+              className="w-full border border-iron/30 bg-panel px-5 py-4 space-y-2"
+            >
+              <h2 className="text-base font-semibold text-ink">
+                {reposLoadError.kind === "unauthorized"
+                  ? "Sign in required"
+                  : "Could not load repositories"}
+              </h2>
+              <p className="text-xs text-ink-dim">{reposLoadError.message}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {reposLoadError.kind === "unauthorized" && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIntakeOpen(true)}
+                  >
+                    Sign in with GitHub
+                  </Button>
+                )}
+                <Button variant="quiet" size="sm" onClick={loadData} disabled={loading}>
+                  Retry
+                </Button>
+              </div>
+            </div>
           </div>
         ) : (
           <Intake
@@ -405,13 +509,20 @@ export default function Home() {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
                 {errorMsg && (
-                  <div className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-3 py-2 text-xs text-iron">
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 border border-iron/30 bg-iron/10 px-3 py-2 text-xs text-iron"
+                  >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{errorMsg}</span>
                   </div>
                 )}
                 {successMsg && (
-                  <div className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-xs text-verd">
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-start gap-2 border border-verd/30 bg-verd/10 px-3 py-2 text-xs text-verd"
+                  >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{successMsg}</span>
                   </div>

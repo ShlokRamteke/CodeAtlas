@@ -7,6 +7,7 @@ import type {
   InvestigationClaim,
 } from "@codeatlas/contracts";
 import {
+  buildBriefSummary,
   claimSupportStatus,
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
@@ -14,6 +15,7 @@ import {
   extractClaimGroundingReport,
   formatGroundingReason,
   summarizeClaimConfidence,
+  summarizeClaimVerification,
 } from "../src/lib/investigationRisk";
 
 function evidence(partial: Partial<EvidenceItem> & { id: string }): EvidenceItem {
@@ -524,4 +526,80 @@ test("inference-only claims do not pull down the fact support ratio", () => {
   assert.equal(summary.citationCoverage, 5 / 7);
   // Groundedness is min(citation coverage, fact support) => 5/7 = PARTIAL.
   assert.equal(summary.groundedness, "PARTIAL");
+});
+
+// ---------------- summarizeClaimVerification / buildBriefSummary ----------------
+
+test("brief header summary matches per-claim support badges", () => {
+  const ev = [evidence({ id: "e1" }), evidence({ id: "e2" })];
+  const claims = [
+    claim({
+      id: "s1",
+      evidenceIds: ["e1"],
+      supportStatus: "supported",
+    }),
+    claim({
+      id: "u1",
+      evidenceIds: ["e2"],
+      supportStatus: "unsupported",
+    }),
+    claim({
+      id: "i1",
+      classification: "inference",
+      evidenceIds: ["e1"],
+      supportStatus: "not_checked",
+    }),
+    claim({
+      id: "i2",
+      classification: "inference",
+      evidenceIds: [],
+    }),
+  ];
+  const counts = summarizeClaimVerification(claims, ev);
+  const supportedBadges = claims.filter(
+    (c) => claimSupportStatus(c) === "supported"
+  ).length;
+
+  assert.deepEqual(counts, {
+    totalClaims: 4,
+    citedClaims: 3,
+    supportedClaims: 1,
+    unverifiedClaims: 3,
+  });
+  assert.equal(counts.supportedClaims, supportedBadges);
+  assert.equal(
+    counts.unverifiedClaims,
+    claims.length - supportedBadges
+  );
+  assert.equal(
+    buildBriefSummary("Refactor auth", counts, ev.length),
+    "Investigation of 'Refactor auth' completed with 4 claims (3 cited, 1 supported, 3 unverified) across 2 evidence items."
+  );
+});
+
+test("brief header reports all claims unverified when no semantic support exists", () => {
+  const ev = Array.from({ length: 5 }, (_, i) => evidence({ id: `e${i + 1}` }));
+  const claims = [
+    ...Array.from({ length: 7 }, (_, i) =>
+      claim({ id: `c${i + 1}`, evidenceIds: [`e${(i % 5) + 1}`] })
+    ),
+    ...Array.from({ length: 5 }, (_, i) =>
+      claim({
+        id: `n${i + 1}`,
+        classification: "inference",
+        evidenceIds: [],
+      })
+    ),
+  ];
+  const counts = summarizeClaimVerification(claims, ev);
+  const summary = buildBriefSummary("Move to openai based llms", counts, ev.length);
+
+  assert.equal(counts.citedClaims, 7);
+  assert.equal(counts.supportedClaims, 0);
+  assert.equal(counts.unverifiedClaims, 12);
+  assert.equal(
+    summary,
+    "Investigation of 'Move to openai based llms' completed with 12 claims (7 cited, 12 unverified) across 5 evidence items."
+  );
+  assert.equal(summary.includes("verified claims"), false);
 });

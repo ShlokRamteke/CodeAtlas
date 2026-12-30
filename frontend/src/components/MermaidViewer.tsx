@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Copy, Check, Download, AlertCircle, RefreshCw, Code2, Eye } from "lucide-react";
+import { copyText } from "@/lib/clipboard";
 
 interface MermaidViewerProps {
   chart: string;
@@ -77,7 +78,8 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
             tertiaryColor: isDark ? "#232d31" : "#ded5c0",
             fontFamily: '"Archivo", system-ui, sans-serif',
           },
-          securityLevel: "loose",
+          // Repository content drives these labels; never allow raw HTML/script in them.
+          securityLevel: "strict",
         });
 
         const cleanChart = sanitizeMermaidSource(chart);
@@ -92,7 +94,7 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
       } catch (err: any) {
         if (isMounted) {
           console.warn("Mermaid render error:", err);
-          setError(err.message || "Failed to render Mermaid diagram.");
+          setError(err?.message || "Failed to render Mermaid diagram.");
           setLoading(false);
         }
       }
@@ -105,8 +107,8 @@ export function MermaidViewer({ chart, className = "", title }: MermaidViewerPro
     };
   }, [chart, isDark]);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(chart);
+  const handleCopy = async () => {
+    if (!(await copyText(chart))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

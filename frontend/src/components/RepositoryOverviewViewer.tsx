@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type {
   ArchitectureOverview,
   CommitItem,
@@ -54,8 +54,10 @@ export function RepositoryOverviewViewer({
   const [commits, setCommits] = useState<CommitItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeq = useRef(0);
 
   async function loadOverview() {
+    const seq = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -63,6 +65,7 @@ export function RepositoryOverviewViewer({
         fetchRepositoryOverview(repository.id),
         fetchRepositoryCommits(repository.id),
       ]);
+      if (seq !== requestSeq.current) return;
       if (res) {
         setData(res);
       } else {
@@ -70,9 +73,10 @@ export function RepositoryOverviewViewer({
       }
       setCommits(Array.isArray(commitRows) ? commitRows : []);
     } catch (err: any) {
+      if (seq !== requestSeq.current) return;
       setError(err?.message || "Error fetching repository overview.");
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
   }
 

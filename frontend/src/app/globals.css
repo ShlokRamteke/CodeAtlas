@@ -253,6 +253,11 @@
     max-width: 75ch;
   }
 
+  /* Long paths, identifiers and URLs wrap instead of widening the brief. */
+  .brief-doc {
+    overflow-wrap: anywhere;
+  }
+
   .brief-doc [id] {
     scroll-margin-top: 96px;
   }

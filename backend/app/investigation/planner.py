@@ -29,6 +29,7 @@ from app.history.guarding_tests import (
     build_test_coverage_mapping,
 )
 from app.investigation.blast_radius import BlastRadiusAnalyzer
+from app.investigation.brief_summary import build_brief_summary
 from app.investigation.concurrent_overlap import ConcurrentOverlapDetector
 from app.investigation.decomposition import ChangeDecomposer
 from app.investigation.evidence_triage import (
@@ -1175,10 +1176,7 @@ class InvestigationEngine:
                     recommended_checks.append(caller_check)
 
         brief = PreChangeBrief(
-            summary=(
-                f"Investigation of '{state.query}' completed with {len(state.claims)} verified claims "
-                f"across {len(state.gathered_evidence)} evidence items."
-            ),
+            summary=build_brief_summary(state.query, state.claims, state.gathered_evidence),
             intent_summary=state.intent.intent_summary if state.intent else state.query,
             target_files=state.intent.target_files if state.intent else [],
             target_symbols=state.intent.target_symbols if state.intent else [],

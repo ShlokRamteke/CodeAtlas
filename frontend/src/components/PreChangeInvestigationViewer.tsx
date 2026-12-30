@@ -60,6 +60,7 @@ import { InvestigationEntryFlow } from "./InvestigationEntryFlow";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { claimProvenance, evidenceLink } from "@/lib/evidenceLinks";
 import {
+  buildBriefSummary,
   claimSupportStatus,
   deriveClaimEvidenceGaps,
   deriveRoleImpacts,
@@ -67,8 +68,12 @@ import {
   extractClaimGroundingReport,
   formatGroundingReason,
   summarizeClaimConfidence,
+  summarizeClaimVerification,
 } from "@/lib/investigationRisk";
 import { highlightCode } from "@/lib/syntaxHighlight";
+import { copyText } from "@/lib/clipboard";
+import { humanPlainText, humanTitle } from "@/lib/humanText";
+import { HumanText } from "./HumanText";
 
 interface PreChangeInvestigationViewerProps {
   repository: Repository;
@@ -136,9 +141,13 @@ export function PreChangeInvestigationViewer({
   const [tokenBudget, setTokenBudget] = useState<number | null>(null);
   const [projection, setProjection] = useState<InvestigationProjectionResponse | null>(null);
   const [loadingProjection, setLoadingProjection] = useState(false);
+  const [projectionError, setProjectionError] = useState<string | null>(null);
+  const [projectionReload, setProjectionReload] = useState(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [inspectRef, setInspectRef] = useState<ReferenceDetailResponse | null>(null);
   const [loadingRef, setLoadingRef] = useState(false);
+  const [refError, setRefError] = useState<string | null>(null);
+  const refCloseRef = useRef<HTMLButtonElement | null>(null);
   const [sourceEvidence, setSourceEvidence] = useState<EvidenceItem | null>(null);
   const sourceCloseRef = useRef<HTMLButtonElement | null>(null);
   const [riskAlertsDismissed, setRiskAlertsDismissed] = useState(false);
@@ -176,6 +185,14 @@ export function PreChangeInvestigationViewer({
     return () => previousFocus?.focus?.();
   }, [sourceEvidence]);
 
+  // Move focus into the reference inspector and restore it on dismiss.
+  useEffect(() => {
+    if (!inspectRef) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    refCloseRef.current?.focus();
+    return () => previousFocus?.focus?.();
+  }, [inspectRef]);
+
   // Reset checklist and drawer states when switching investigation
   useEffect(() => {
     setCheckedItems({});
@@ -183,6 +200,8 @@ export function PreChangeInvestigationViewer({
     setShowFileOwnershipDrawer(false);
     setShowEvidenceDrawer(false);
     setSourceEvidence(null);
+    setInspectRef(null);
+    setRefError(null);
     setRiskAlertsDismissed(false);
     setTargetDependencies([]);
   }, [selectedInv?.id]);
@@ -191,6 +210,7 @@ export function PreChangeInvestigationViewer({
   useEffect(() => {
     if (!selectedInv) {
       setOwnershipReport(null);
+      setLoadingOwnership(false);
       return;
     }
 
@@ -199,6 +219,7 @@ export function PreChangeInvestigationViewer({
     );
     if (ownershipEv && ownershipEv.metadata) {
       const meta = ownershipEv.metadata as any;
+      setLoadingOwnership(false);
       setOwnershipReport({
         target_files: meta.target_files || meta.targetFiles || [],
         blast_radius_files: meta.blast_radius_files || meta.blastRadiusFiles || [],
@@ -214,10 +235,11 @@ export function PreChangeInvestigationViewer({
     let cancelled = false;
     async function loadOwnership() {
       setLoadingOwnership(true);
-      const rep = await fetchInvestigationOwnership(selectedInv!.id);
-      if (!cancelled) {
-        setOwnershipReport(rep);
-        setLoadingOwnership(false);
+      try {
+        const rep = await fetchInvestigationOwnership(selectedInv!.id);
+        if (!cancelled) setOwnershipReport(rep);
+      } finally {
+        if (!cancelled) setLoadingOwnership(false);
       }
     }
     loadOwnership();
@@ -228,56 +250,82 @@ export function PreChangeInvestigationViewer({
 
   // Load repository investigations
   useEffect(() => {
+    let cancelled = false;
     async function load() {
       setLoadingList(true);
-      const items = await fetchRepositoryInvestigations(repository.id);
-      setInvestigations(items);
-      if (items.length > 0) {
-        setSelectedInv(items[0]);
-      } else {
-        setSelectedInv(null);
+      try {
+        const items = await fetchRepositoryInvestigations(repository.id);
+        if (cancelled) return;
+        setInvestigations(items);
+        if (items.length > 0) {
+          setSelectedInv(items[0]);
+        } else {
+          setSelectedInv(null);
+        }
+      } finally {
+        if (!cancelled) setLoadingList(false);
       }
-      setLoadingList(false);
     }
     load();
+    return () => {
+      cancelled = true;
+    };
   }, [repository.id]);
 
   // Fetch projection on tab / budget / selectedInv change
   useEffect(() => {
     if (!selectedInv) {
       setProjection(null);
+      setProjectionError(null);
+      setLoadingProjection(false);
       return;
     }
     let cancelled = false;
     async function loadProj() {
       setLoadingProjection(true);
+      setProjectionError(null);
       const fmt = activeTab === "markdown" ? "markdown" : "json";
-      const proj = await fetchInvestigationProjection(
-        selectedInv!.id,
-        fmt,
-        tokenBudget !== null ? tokenBudget : undefined
-      );
-      if (!cancelled) {
+      try {
+        const proj = await fetchInvestigationProjection(
+          selectedInv!.id,
+          fmt,
+          tokenBudget !== null ? tokenBudget : undefined
+        );
+        if (cancelled) return;
         setProjection(proj);
-        setLoadingProjection(false);
+        if (!proj) setProjectionError("Could not load the projected brief.");
+      } catch {
+        if (!cancelled) setProjectionError("Could not load the projected brief.");
+      } finally {
+        if (!cancelled) setLoadingProjection(false);
       }
     }
     loadProj();
     return () => {
       cancelled = true;
     };
-  }, [selectedInv?.id, tokenBudget, activeTab]);
+  }, [selectedInv?.id, tokenBudget, activeTab, projectionReload]);
 
   async function handleOpenReference(refId: string) {
     if (!selectedInv) return;
     setLoadingRef(true);
-    const detail = await fetchInvestigationReference(selectedInv.id, refId);
-    setInspectRef(detail);
-    setLoadingRef(false);
+    setRefError(null);
+    try {
+      const detail = await fetchInvestigationReference(selectedInv.id, refId);
+      if (detail) {
+        setInspectRef(detail);
+      } else {
+        setRefError("Could not load that omitted reference.");
+      }
+    } catch {
+      setRefError("Could not load that omitted reference.");
+    } finally {
+      setLoadingRef(false);
+    }
   }
 
-  function handleCopyText(text: string, key = "main") {
-    navigator.clipboard.writeText(text);
+  async function handleCopyText(text: string, key = "main") {
+    if (!(await copyText(text))) return;
     setCopiedKey(key);
     setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
   }
@@ -292,7 +340,8 @@ export function PreChangeInvestigationViewer({
     a.href = url;
     a.download = `pre-change-brief-${selectedInv.id.slice(0, 8)}.${ext}`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoke after the click tick so Safari has time to start the download.
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   function toggleChecklistItem(key: string) {
@@ -306,7 +355,7 @@ export function PreChangeInvestigationViewer({
     targetFiles?: string[];
     diff?: string;
   }) {
-    if (!params.query.trim()) return;
+    if (running || !params.query.trim()) return;
 
     setRunning(true);
     setErrorMsg(null);
@@ -540,7 +589,9 @@ export function PreChangeInvestigationViewer({
         const gov = (inv.governing_status || inv.governingStatus || "governing").toLowerCase();
         const lvl = (inv.level || "must").toLowerCase();
         if (gov === "governing" && (lvl === "must" || lvl === "must_not")) {
-          checklist.push(`Verify compliance with governing invariant: ${inv.statement}`);
+          checklist.push(
+            `Verify compliance with governing invariant: ${humanPlainText(inv.statement)}`
+          );
         }
       }
       if (hasDirectConflicts && overlappingPrs.length > 0) {
@@ -639,6 +690,15 @@ export function PreChangeInvestigationViewer({
         groundingReport
       ),
     [selectedInv?.claims, selectedInv?.evidence, groundingReport]
+  );
+
+  const claimVerification = useMemo(
+    () =>
+      summarizeClaimVerification(
+        selectedInv?.claims || [],
+        selectedInv?.evidence || []
+      ),
+    [selectedInv?.claims, selectedInv?.evidence]
   );
 
   const unresolvedCitedReasons = useMemo(() => {
@@ -1146,8 +1206,15 @@ export function PreChangeInvestigationViewer({
                     {selectedInv.query}
                   </h3>
                   {selectedInv.summary && (
-                    <p className="text-sm text-ink-dim mt-2 leading-relaxed bg-well p-3.5 rounded-sm border border-rule">
-                      {selectedInv.summary}
+                    <p
+                      className="text-sm text-ink-dim mt-2 leading-relaxed bg-well p-3.5 rounded-sm border border-rule"
+                      data-testid="brief-summary"
+                    >
+                      {buildBriefSummary(
+                        selectedInv.query,
+                        claimVerification,
+                        selectedInv.evidence?.length || 0
+                      )}
                     </p>
                   )}
 
@@ -1514,8 +1581,9 @@ export function PreChangeInvestigationViewer({
                       <button
                         key={idx}
                         type="button"
+                        disabled={loadingRef}
                         onClick={() => handleOpenReference(om.refId)}
-                        className="px-2 py-0.5 rounded-sm bg-ochre/10 hover:bg-ochre/10 border border-ochre/40 text-ochre font-mono text-3xs flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
+                        className="px-2 py-0.5 rounded-sm bg-ochre/10 hover:bg-ochre/10 border border-ochre/40 text-ochre font-mono text-3xs flex items-center gap-1 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre disabled:opacity-60"
                         title={`Click to inspect shed detail: ${om.title}`}
                       >
                         <span>{om.refId}</span>
@@ -1524,6 +1592,24 @@ export function PreChangeInvestigationViewer({
                         </span>
                       </button>
                     ))}
+                  </div>
+                )}
+                {refError && (
+                  <div
+                    role="alert"
+                    className="mt-2 flex items-center justify-between gap-2 border border-iron/30 bg-panel px-3 py-2 text-2xs text-iron"
+                  >
+                    <span className="flex items-center gap-2">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      {refError}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRefError(null)}
+                      className="font-medium underline underline-offset-2 hover:text-ink"
+                    >
+                      Dismiss
+                    </button>
                   </div>
                 )}
               </div>
@@ -2453,7 +2539,7 @@ export function PreChangeInvestigationViewer({
                                       <div className="text-2xs text-ink-dim flex items-center gap-1">
                                         <BookOpen className="w-3 h-3 text-ink-dim" />
                                         <span className="font-medium text-ink-dim">
-                                          {docTitle}
+                                          {humanTitle(docTitle)}
                                         </span>
                                         {docPath && (
                                           <span className="text-ink-dim font-mono text-2xs">
@@ -2467,11 +2553,11 @@ export function PreChangeInvestigationViewer({
                                   <div className="space-y-1">
                                     {title && (
                                       <div className="text-xs font-semibold text-ink">
-                                        {title}
+                                        {humanTitle(title, statement)}
                                       </div>
                                     )}
                                     <div className="p-2.5 rounded-sm bg-panel border border-rule font-mono text-xs text-ochre">
-                                      {statement}
+                                      <HumanText text={statement} />
                                     </div>
                                   </div>
 
@@ -2481,7 +2567,7 @@ export function PreChangeInvestigationViewer({
                                         Rationale:
                                       </span>
                                       <span className="text-2xs leading-relaxed">
-                                        {rationale}
+                                        <HumanText text={rationale} />
                                       </span>
                                     </div>
                                   )}
@@ -3527,6 +3613,23 @@ export function PreChangeInvestigationViewer({
                     <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
                       Distilling Markdown projection under token budget…
                     </div>
+                  ) : projectionError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-2 border border-iron/30 bg-panel px-3 py-2 text-xs text-iron"
+                    >
+                      <span className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        {projectionError}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setProjectionReload((n) => n + 1)}
+                        className="font-medium underline underline-offset-2 hover:text-ink"
+                      >
+                        Try again
+                      </button>
+                    </div>
                   ) : markdownRenderMode === "rendered" && projection?.contentText ? (
                     <div className="p-5 bg-well border border-rule">
                       <MarkdownRenderer content={projection.contentText} />
@@ -3566,6 +3669,23 @@ export function PreChangeInvestigationViewer({
                     <div className="p-12 text-center text-ink-dim text-xs animate-pulse">
                       Distilling dense JSON under token budget…
                     </div>
+                  ) : projectionError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-wrap items-center justify-between gap-2 border border-iron/30 bg-panel px-3 py-2 text-xs text-iron"
+                    >
+                      <span className="flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        {projectionError}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setProjectionReload((n) => n + 1)}
+                        className="font-medium underline underline-offset-2 hover:text-ink"
+                      >
+                        Try again
+                      </button>
+                    </div>
                   ) : (
                     <pre className="p-4 rounded-sm bg-well border border-rule text-silt font-mono text-xs overflow-x-auto whitespace-pre-wrap leading-relaxed">
                       {projection?.contentText}
@@ -3603,9 +3723,9 @@ export function PreChangeInvestigationViewer({
           aria-labelledby="ref-modal-title"
           className="fixed inset-0 z-50 bg-well backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="bg-panel border border-rule rounded-none max-w-2xl w-full p-6 space-y-4 shadow-lift animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
+          <div className="bg-panel border border-rule rounded-none max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-4 shadow-lift animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-sm bg-ochre/10 border border-ochre/30 text-ochre font-mono text-xs font-bold">
                   {inspectRef.refId}
                 </span>
@@ -3614,27 +3734,28 @@ export function PreChangeInvestigationViewer({
                 </span>
               </div>
               <button
+                ref={refCloseRef}
                 type="button"
                 aria-label="Close reference modal"
                 onClick={() => setInspectRef(null)}
-                className="text-ink-dim hover:text-ink p-1 rounded-sm hover:bg-panel-2 transition-colors"
+                className="text-ink-dim hover:text-ink p-1 rounded-sm hover:bg-panel-2 transition-colors focus:outline-none focus:ring-2 focus:ring-ochre"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div>
-              <h4 id="ref-modal-title" className="text-sm font-bold text-ink">
+              <h4 id="ref-modal-title" className="break-words text-sm font-bold text-ink">
                 {inspectRef.title}
               </h4>
-              <p className="text-xs text-ink-dim mt-1">{inspectRef.summary}</p>
+              <p className="break-words text-xs text-ink-dim mt-1">{inspectRef.summary}</p>
             </div>
 
             <div className="space-y-1.5">
               <div className="text-2xs font-semibold text-ink-dim uppercase tracking-wider">
                 Recovered Original Payload:
               </div>
-              <pre className="p-3.5 rounded-sm bg-well border border-rule text-ink font-mono text-xs whitespace-pre-wrap">
+              <pre className="max-h-[45vh] overflow-y-auto break-words p-3.5 rounded-sm bg-well border border-rule text-ink font-mono text-xs whitespace-pre-wrap">
                 {JSON.stringify(inspectRef.originalPayload, null, 2)}
               </pre>
             </div>
@@ -3678,7 +3799,7 @@ export function PreChangeInvestigationViewer({
                   </span>
                   <span className="text-ochre">Evidence</span>
                 </nav>
-                <h4 id="source-modal-title" className="text-sm font-bold text-ink truncate">
+                <h4 id="source-modal-title" className="break-words text-sm font-bold text-ink">
                   {sourceEvidence.title}
                 </h4>
               </div>

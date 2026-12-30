@@ -1,9 +1,12 @@
 import uuid
+from datetime import datetime, timezone
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.commit import Commit
+from app.models.commit_file_change import ChangeType, CommitFileChange
 from app.models.repository import Repository, RepositoryStatus
 from app.models.source_file import SourceFile
 from app.models.symbol import ArchitecturalRole, Symbol, SymbolKind
@@ -182,6 +185,25 @@ async def test_get_component_detail_endpoint(client: AsyncClient, db_session: As
         architectural_role=ArchitecturalRole.SERVICE,
     )
     db_session.add(s1)
+    commit = Commit(
+        id=uuid.uuid4(),
+        repository_id=repo.id,
+        commit_hash="abcdef1234567890abcdef1234567890abcdef12",
+        author_name="Test Author",
+        author_email="test@example.com",
+        committed_at=datetime.now(timezone.utc),
+        message="Add billing invoice generator",
+    )
+    db_session.add(commit)
+    await db_session.flush()
+    db_session.add(
+        CommitFileChange(
+            id=uuid.uuid4(),
+            commit_id=commit.id,
+            file_path="src/billing/invoice.py",
+            change_type=ChangeType.ADDED,
+        )
+    )
     await db_session.commit()
 
     # Success case
@@ -191,6 +213,7 @@ async def test_get_component_detail_endpoint(client: AsyncClient, db_session: As
     assert data["name"] == "src > billing"
     assert data["path"] == "src/billing"
     assert data["dominant_role"] == "service"
+    assert data["origin_commit"] == "abcdef1234567890abcdef1234567890abcdef12"
     assert len(data["symbols"]) == 1
     assert data["symbols"][0]["name"] == "InvoiceGenerator"
     assert data["symbols"][0]["file_path"] == "src/billing/invoice.py"
