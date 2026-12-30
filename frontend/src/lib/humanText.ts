@@ -53,6 +53,7 @@ export function humanPlainText(raw: string | null | undefined): string {
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/__([^_]+)__/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -114,6 +115,10 @@ export type InlineToken =
 const INLINE_RE =
   /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
 
+function sanitizeText(text: string): string {
+  return text.replace(/\*\*|__|`/g, "");
+}
+
 export function parseInlineMarkdown(raw: string): InlineToken[] {
   const tokens: InlineToken[] = [];
   let lastIndex = 0;
@@ -121,12 +126,13 @@ export function parseInlineMarkdown(raw: string): InlineToken[] {
   INLINE_RE.lastIndex = 0;
   while ((match = INLINE_RE.exec(raw)) !== null) {
     if (match.index > lastIndex) {
-      tokens.push({ type: "text", text: raw.slice(lastIndex, match.index) });
+      const text = sanitizeText(raw.slice(lastIndex, match.index));
+      if (text) tokens.push({ type: "text", text });
     }
     if (match[1] !== undefined && match[2] !== undefined) {
       const href = safeHref(match[2]);
       if (href) tokens.push({ type: "link", text: match[1], href });
-      else tokens.push({ type: "text", text: match[1] });
+      else tokens.push({ type: "text", text: sanitizeText(match[1]) });
     } else if (match[3] !== undefined) {
       tokens.push({ type: "strong", text: match[3] });
     } else if (match[4] !== undefined) {
@@ -135,7 +141,8 @@ export function parseInlineMarkdown(raw: string): InlineToken[] {
     lastIndex = INLINE_RE.lastIndex;
   }
   if (lastIndex < raw.length) {
-    tokens.push({ type: "text", text: raw.slice(lastIndex) });
+    const text = sanitizeText(raw.slice(lastIndex));
+    if (text) tokens.push({ type: "text", text });
   }
   return tokens;
 }

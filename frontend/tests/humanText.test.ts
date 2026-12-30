@@ -76,3 +76,20 @@ test("parseInlineMarkdown renders bold, code, and safe links only", () => {
     { type: "text", text: "x" },
   ]);
 });
+
+test("stray markdown markers are stripped from extracted prose and titles", () => {
+  assert.equal(
+    humanPlainText("Precision over hype:** Focus on **real** decisions"),
+    "Precision over hype: Focus on real decisions"
+  );
+  assert.equal(
+    humanTitle("Web3Forms Contact Gateway**", "Web3Forms Contact Gateway**"),
+    "Web3Forms Contact Gateway"
+  );
+  const tokens = parseInlineMarkdown("CipherForm**: Zero-knowledge");
+  assert.ok(tokens.every((t) => !t.text.includes("**")));
+  assert.equal(
+    tokens.map((t) => t.text).join(""),
+    "CipherForm: Zero-knowledge"
+  );
+});
